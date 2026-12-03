@@ -59,6 +59,8 @@ type ProfilePayload struct {
 	OS        string   `json:"os,omitempty"`
 	Arch      string   `json:"arch,omitempty"`
 	Version   string   `json:"version,omitempty"`
+	// Capabilities are what the node offers specialists (see specialist.DetectCapabilities).
+	Capabilities []string `json:"capabilities,omitempty"`
 }
 
 const idDomain = "teletype-network-v1\x00"

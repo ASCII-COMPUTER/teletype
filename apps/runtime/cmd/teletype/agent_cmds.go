@@ -12,11 +12,13 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"text/tabwriter"
 
 	"connectrpc.com/connect"
 
 	teletypev1 "github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1"
 	"github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1/teletypev1connect"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/specialist"
 )
 
 // streamClient has no overall timeout: Watch streams last as long as a turn.
@@ -61,6 +63,9 @@ type chatUI struct {
 	// thoughtLive is set once thinking has streamed in this model call, so the
 	// stored copy that follows isn't printed again.
 	thoughtLive bool
+	// textLive is the same for text: when following a turn that started before the
+	// watch, the deltas were missed and the stored text is printed instead.
+	textLive bool
 }
 
 func (u *chatUI) paint(code, s string) string {
@@ -154,6 +159,15 @@ func firstLines(s string, n int) string {
 
 // turn sends text and shows the session's events until the turn ends.
 func (u *chatUI) turn(ctx context.Context, sessionID, text string) error {
+	return u.follow(ctx, sessionID, func(ctx context.Context) error {
+		_, err := u.client.SendMessage(ctx, connect.NewRequest(&teletypev1.SendMessageRequest{SessionId: sessionID, Text: text}))
+		return err
+	})
+}
+
+// follow shows a session's events after u.lastSeq until its turn ends. If send is
+// set, it's called once the watch is live, to start the turn.
+func (u *chatUI) follow(ctx context.Context, sessionID string, send func(context.Context) error) error {
 	watchCtx, stopWatch := context.WithCancel(ctx)
 	defer stopWatch()
 	stream, err := u.client.Watch(watchCtx, connect.NewRequest(&teletypev1.WatchRequest{SessionId: sessionID, AfterSeq: u.lastSeq}))
@@ -165,17 +179,26 @@ func (u *chatUI) turn(ctx context.Context, sessionID, text string) error {
 	if !stream.Receive() {
 		return stream.Err()
 	}
-	if _, err := u.client.SendMessage(ctx, connect.NewRequest(&teletypev1.SendMessageRequest{SessionId: sessionID, Text: text})); err != nil {
-		return err
+	idle := stream.Msg().GetSession().GetStatus() == teletypev1.SessionStatus_SESSION_STATUS_IDLE
+	if send != nil {
+		if err := send(ctx); err != nil {
+			return err
+		}
 	}
 
+	// The turn is over once it has finished (DONE or ERROR) and the session is idle
+	// again. When following a turn that already ended, its events come from the
+	// backlog after an idle status.
 	finished := false
-	u.thoughtLive = false
+	u.thoughtLive, u.textLive = false, false
 events:
 	for stream.Receive() {
 		msg := stream.Msg()
-		if s := msg.GetSession(); s != nil && finished && s.GetStatus() == teletypev1.SessionStatus_SESSION_STATUS_IDLE {
-			return nil
+		if s := msg.GetSession(); s != nil {
+			idle = s.GetStatus() == teletypev1.SessionStatus_SESSION_STATUS_IDLE
+			if finished && idle {
+				return nil
+			}
 		}
 		ev := msg.GetEvent()
 		if ev == nil {
@@ -190,6 +213,7 @@ events:
 		switch ev.GetKind() {
 		case teletypev1.EventKind_EVENT_KIND_TEXT_DELTA:
 			u.stream("text", ev.GetText())
+			u.textLive = true
 		case teletypev1.EventKind_EVENT_KIND_THINKING_DELTA:
 			u.stream("thinking", ev.GetText())
 			u.thoughtLive = true
@@ -199,7 +223,13 @@ events:
 				fmt.Println(u.paint(dim, "✻ "+strings.ReplaceAll(strings.TrimSpace(ev.GetText()), "\n", "\n  ")))
 			}
 		case teletypev1.EventKind_EVENT_KIND_ASSISTANT:
+			if !u.textLive {
+				u.endLine()
+				fmt.Print(ev.GetText())
+				u.midLine = !strings.HasSuffix(ev.GetText(), "\n")
+			}
 			u.endLine()
+			u.textLive = false
 		case teletypev1.EventKind_EVENT_KIND_TOOL_CALL:
 			u.endLine()
 			fmt.Println(u.paint(cyan, "⏺ "+ev.GetTool()) + " " + summarizeInput(ev.GetTool(), ev.GetInputJson()))
@@ -214,6 +244,7 @@ events:
 		case teletypev1.EventKind_EVENT_KIND_TOOL_RESULT:
 			// The next model call starts after the tool results.
 			u.thoughtLive = false
+			u.textLive = false
 			code := dim
 			if ev.GetIsError() {
 				code = red
@@ -243,6 +274,9 @@ events:
 				fmt.Println(u.paint(dim, "  cancelled"))
 			}
 			finished = true
+		}
+		if finished && idle {
+			return nil
 		}
 	}
 	if ctx.Err() != nil {
@@ -284,23 +318,48 @@ func (u *chatUI) approve(ctx context.Context, sessionID string, ev *teletypev1.S
 	}
 }
 
-func newSession(ctx context.Context, c teletypev1connect.AgentServiceClient, model string) (*teletypev1.Session, error) {
-	res, err := c.CreateSession(ctx, connect.NewRequest(&teletypev1.CreateSessionRequest{Model: model}))
-	if err != nil {
-		return nil, fmt.Errorf("can't start a session on the daemon at %s: %w", apiAddr(), err)
+func (u *chatUI) header(s *teletypev1.Session) {
+	who := "general agent"
+	if s.GetSpecialist() != "" {
+		who = "@" + s.GetSpecialist()
 	}
-	return res.Msg.GetSession(), nil
+	fmt.Println(u.paint(dim, fmt.Sprintf("session %s · %s · %s · %s", s.GetId(), who, s.GetModel(), s.GetWorkdir())))
+}
+
+// start begins a session from its first message (routing "@id ..." to a specialist)
+// and shows the turn. It returns the new session.
+func (u *chatUI) start(ctx context.Context, text, model string) (*teletypev1.Session, error) {
+	res, err := u.client.StartSession(ctx, connect.NewRequest(&teletypev1.StartSessionRequest{Text: text, Model: model}))
+	if err != nil {
+		var ce *connect.Error
+		if errors.As(err, &ce) && ce.Code() == connect.CodeUnavailable {
+			return nil, fmt.Errorf("can't reach the daemon at %s: %w", apiAddr(), err)
+		}
+		return nil, err
+	}
+	s := res.Msg.GetSession()
+	u.lastSeq = 0
+	u.header(s)
+	if _, rest, _ := specialist.ParseMention(text); rest == "" {
+		return s, nil // a bare @id only opens the session
+	}
+	return s, u.follow(ctx, s.GetId(), nil)
 }
 
 func runChat(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("chat", flag.ExitOnError)
-	model := fs.String("model", "", "model as provider:model (default: the node's default)")
+	model := fs.String("model", "", "model as provider:model (default: the specialist's or node's)")
 	resume := fs.String("session", "", "continue an existing session")
+	spec := fs.String("specialist", "", "chat with a specialist (or pass @id)")
 	_ = fs.Parse(args)
+	if a := fs.Arg(0); strings.HasPrefix(a, "@") && *spec == "" {
+		*spec = strings.TrimPrefix(a, "@")
+	}
 
 	u := newChatUI()
 	var session *teletypev1.Session
-	if *resume != "" {
+	switch {
+	case *resume != "":
 		res, err := u.client.GetSession(ctx, connect.NewRequest(&teletypev1.GetSessionRequest{Id: *resume}))
 		if err != nil {
 			return err
@@ -309,14 +368,16 @@ func runChat(ctx context.Context, args []string) error {
 		if evs := res.Msg.GetEvents(); len(evs) > 0 {
 			u.lastSeq = evs[len(evs)-1].GetSeq()
 		}
-	} else {
-		var err error
-		if session, err = newSession(ctx, u.client, *model); err != nil {
+		u.header(session)
+	case *spec != "":
+		res, err := u.client.CreateSession(ctx, connect.NewRequest(&teletypev1.CreateSessionRequest{Model: *model, Specialist: *spec}))
+		if err != nil {
 			return err
 		}
+		session = res.Msg.GetSession()
+		u.header(session)
 	}
-	fmt.Println(u.paint(dim, fmt.Sprintf("session %s · %s · %s", session.GetId(), session.GetModel(), session.GetWorkdir())))
-	fmt.Println(u.paint(dim, "Type a message. Ctrl-C stops a turn; Ctrl-D or /exit quits."))
+	fmt.Println(u.paint(dim, "Type a message; start it with @name to switch to a specialist. Ctrl-C stops a turn; Ctrl-D or /exit quits."))
 	for {
 		line, err := u.readLine(ctx, "› ")
 		if errors.Is(err, io.EOF) {
@@ -334,7 +395,15 @@ func runChat(ctx context.Context, args []string) error {
 		}
 		// Ctrl-C stops the turn, not the chat (main leaves SIGINT alone for chat).
 		turnCtx, stop := signal.NotifyContext(ctx, os.Interrupt)
-		err = u.turn(turnCtx, session.GetId(), line)
+		if _, _, mention := specialist.ParseMention(line); mention || session == nil {
+			var s *teletypev1.Session
+			s, err = u.start(turnCtx, line, *model)
+			if s != nil {
+				session = s
+			}
+		} else {
+			err = u.turn(turnCtx, session.GetId(), line)
+		}
 		stop()
 		if ctx.Err() != nil {
 			return nil
@@ -347,18 +416,14 @@ func runChat(ctx context.Context, args []string) error {
 
 func runAsk(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("ask", flag.ExitOnError)
-	model := fs.String("model", "", "model as provider:model (default: the node's default)")
+	model := fs.String("model", "", "model as provider:model (default: the specialist's or node's)")
 	_ = fs.Parse(args)
 	prompt := strings.TrimSpace(strings.Join(fs.Args(), " "))
 	if prompt == "" {
-		return errors.New(`usage: teletype ask "question"`)
+		return errors.New(`usage: teletype ask [@specialist] "question"`)
 	}
-	u := newChatUI()
-	session, err := newSession(ctx, u.client, *model)
-	if err != nil {
-		return err
-	}
-	return u.turn(ctx, session.GetId(), prompt)
+	_, err := newChatUI().start(ctx, prompt, *model)
+	return err
 }
 
 func runSessions(ctx context.Context) error {
@@ -370,9 +435,15 @@ func runSessions(ctx context.Context) error {
 		fmt.Println("No sessions yet. Start one with `teletype chat`.")
 		return nil
 	}
+	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(tw, "ID\tSTATUS\tAGENT\tMODEL\tTITLE")
 	for _, s := range res.Msg.GetSessions() {
 		status := strings.ToLower(strings.TrimPrefix(s.GetStatus().String(), "SESSION_STATUS_"))
-		fmt.Printf("%s  %-8s %-28s %s\n", s.GetId(), status, s.GetModel(), s.GetTitle())
+		who := "-"
+		if s.GetSpecialist() != "" {
+			who = "@" + s.GetSpecialist()
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", s.GetId(), status, who, s.GetModel(), s.GetTitle())
 	}
-	return nil
+	return tw.Flush()
 }

@@ -78,6 +78,24 @@ unless you allow it (approvals are recorded in the KB). Agent settings go in
 Built-in providers are `anthropic`, `openai` (`OPENAI_API_KEY`), `openrouter`
 (`OPENROUTER_API_KEY`), `ollama` and `lmstudio`.
 
+**Specialists** are permanent agents with their own instructions, model, tools,
+permissions and memory. They live in the shared knowledge base, so every node knows them.
+Create them in the web UI or from JSON:
+
+```sh
+echo '{"id":"netadmin","name":"Net Admin","description":"Home server, VPN and network",
+       "instructions":"Prefer docker compose.","requires":["docker"]}' | teletype specialist put -
+teletype specialist ls                  # and where each one can run
+teletype ask "@netadmin is the VPN up?"
+teletype chat @netadmin                 # or switch mid-chat with "@netadmin ..."
+teletype specialist memory netadmin     # what it has remembered
+```
+
+A specialist runs on nodes that have the capabilities it `requires`. Nodes detect their
+OS, architecture and tools on the PATH, and you can add more with `"capabilities": [...]`
+in `config.json`. Set `"router_model"` (a small, fast model) to have new chats without an
+`@mention` routed to the best specialist automatically.
+
 Link two nodes so they share one knowledge base:
 
 ```sh

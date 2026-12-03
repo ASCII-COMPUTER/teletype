@@ -23,6 +23,9 @@ type Env struct {
 	Store *kb.Store
 	// OnAppend is called after a tool writes to the knowledge base.
 	OnAppend func()
+	// Specialist is the ID of the specialist the session runs as ("" for the
+	// general agent); memory is kept per specialist.
+	Specialist string
 }
 
 // Resolve turns a tool path into an absolute path, relative to WorkDir.
@@ -49,7 +52,10 @@ type Tool struct {
 	Schema json.RawMessage
 	// ReadOnly tools don't change anything; the default policy allows them.
 	ReadOnly bool
-	Run      func(ctx context.Context, env *Env, input json.RawMessage) (string, error)
+	// AutoAllow tools change only the agent's own state (e.g. its memory); the
+	// default policy allows them too. Calls are still audited.
+	AutoAllow bool
+	Run       func(ctx context.Context, env *Env, input json.RawMessage) (string, error)
 }
 
 // Def is the tool's definition for a model.
@@ -128,7 +134,7 @@ func NewSet(ts ...*Tool) *Set {
 
 // Default is every built-in tool.
 func Default() *Set {
-	return NewSet(fsRead(), fsList(), fsWrite(), fsEdit(), shell(), kbSearch(), kbRecord())
+	return NewSet(fsRead(), fsList(), fsWrite(), fsEdit(), shell(), kbSearch(), kbRecord(), memorySave())
 }
 
 // Get looks a tool up by name.

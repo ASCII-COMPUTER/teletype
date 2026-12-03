@@ -39,6 +39,8 @@ message Member {
   PeerStatus status = 6;
   // Relays the member is reachable through.
   repeated string relays = 7;
+  // What the node offers specialists (e.g. "docker", "os:linux").
+  repeated string capabilities = 8;
 }
 
 message GetNetworkRequest {}

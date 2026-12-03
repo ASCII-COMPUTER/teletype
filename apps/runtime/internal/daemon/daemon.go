@@ -19,6 +19,7 @@ import (
 	"github.com/ascii-computer/teletype/apps/runtime/internal/network"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/peer"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/policy"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/specialist"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/tools"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/version"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/webui"
@@ -52,16 +53,18 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		return fmt.Errorf("network state: %w", err)
 	}
 
+	capabilities := specialist.DetectCapabilities(cfg.Capabilities)
 	peers, err := peer.New(peer.Config{
-		Identity:   ident,
-		Store:      store,
-		State:      state,
-		Name:       cfg.Name,
-		ListenAddr: cfg.PeerListen,
-		Advertise:  cfg.Advertise,
-		RelayURL:   cfg.RelayURL,
-		DisableLAN: cfg.DisableLAN,
-		Log:        log.With("component", "peer"),
+		Identity:     ident,
+		Store:        store,
+		State:        state,
+		Name:         cfg.Name,
+		ListenAddr:   cfg.PeerListen,
+		Advertise:    cfg.Advertise,
+		RelayURL:     cfg.RelayURL,
+		DisableLAN:   cfg.DisableLAN,
+		Capabilities: capabilities,
+		Log:          log.With("component", "peer"),
 	})
 	if err != nil {
 		return err
@@ -80,6 +83,11 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	}
 	if _, _, err := providers.Resolve(defaultModel); err != nil {
 		return fmt.Errorf("default_model: %w", err)
+	}
+	if cfg.RouterModel != "" {
+		if _, _, err := providers.Resolve(cfg.RouterModel); err != nil {
+			return fmt.Errorf("router_model: %w", err)
+		}
 	}
 	workDir := cfg.WorkDir
 	if workDir == "" {
@@ -103,6 +111,9 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		Policy:       policy.Rules{Allow: cfg.Policy.Allow, Ask: cfg.Policy.Ask, Deny: cfg.Policy.Deny},
 		NodeName:     cfg.Name,
 		OnAppend:     peers.NotifyPeers,
+		Self:         specialist.Node{ID: ident.ID(), Name: cfg.Name, Capabilities: capabilities},
+		Members:      memberNodes(peers, ident.ID(), cfg.Name, capabilities),
+		RouterModel:  cfg.RouterModel,
 		Log:          log.With("component", "agent"),
 	})
 	if err != nil {

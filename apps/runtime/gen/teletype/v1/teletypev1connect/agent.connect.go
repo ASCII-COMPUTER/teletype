@@ -38,6 +38,9 @@ const (
 	// AgentServiceCreateSessionProcedure is the fully-qualified name of the AgentService's
 	// CreateSession RPC.
 	AgentServiceCreateSessionProcedure = "/teletype.v1.AgentService/CreateSession"
+	// AgentServiceStartSessionProcedure is the fully-qualified name of the AgentService's StartSession
+	// RPC.
+	AgentServiceStartSessionProcedure = "/teletype.v1.AgentService/StartSession"
 	// AgentServiceListSessionsProcedure is the fully-qualified name of the AgentService's ListSessions
 	// RPC.
 	AgentServiceListSessionsProcedure = "/teletype.v1.AgentService/ListSessions"
@@ -52,6 +55,18 @@ const (
 	AgentServiceCancelProcedure = "/teletype.v1.AgentService/Cancel"
 	// AgentServiceWatchProcedure is the fully-qualified name of the AgentService's Watch RPC.
 	AgentServiceWatchProcedure = "/teletype.v1.AgentService/Watch"
+	// AgentServiceListSpecialistsProcedure is the fully-qualified name of the AgentService's
+	// ListSpecialists RPC.
+	AgentServiceListSpecialistsProcedure = "/teletype.v1.AgentService/ListSpecialists"
+	// AgentServicePutSpecialistProcedure is the fully-qualified name of the AgentService's
+	// PutSpecialist RPC.
+	AgentServicePutSpecialistProcedure = "/teletype.v1.AgentService/PutSpecialist"
+	// AgentServiceDeleteSpecialistProcedure is the fully-qualified name of the AgentService's
+	// DeleteSpecialist RPC.
+	AgentServiceDeleteSpecialistProcedure = "/teletype.v1.AgentService/DeleteSpecialist"
+	// AgentServiceListMemoriesProcedure is the fully-qualified name of the AgentService's ListMemories
+	// RPC.
+	AgentServiceListMemoriesProcedure = "/teletype.v1.AgentService/ListMemories"
 )
 
 // AgentServiceClient is a client for the teletype.v1.AgentService service.
@@ -59,6 +74,10 @@ type AgentServiceClient interface {
 	// ListModels returns the configured model providers and the default model.
 	ListModels(context.Context, *connect.Request[v1.ListModelsRequest]) (*connect.Response[v1.ListModelsResponse], error)
 	CreateSession(context.Context, *connect.Request[v1.CreateSessionRequest]) (*connect.Response[v1.CreateSessionResponse], error)
+	// StartSession creates a session from its first message and sends it. "@id ..."
+	// runs it as that specialist; otherwise the node's router model (if configured)
+	// may pick one. A bare "@id" creates the session without sending anything.
+	StartSession(context.Context, *connect.Request[v1.StartSessionRequest]) (*connect.Response[v1.StartSessionResponse], error)
 	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
 	// GetSession returns a session and its full event history.
 	GetSession(context.Context, *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.GetSessionResponse], error)
@@ -73,6 +92,13 @@ type AgentServiceClient interface {
 	// (including incremental text, which has seq 0 and isn't stored) until the client
 	// disconnects.
 	Watch(context.Context, *connect.Request[v1.WatchRequest]) (*connect.ServerStreamForClient[v1.WatchResponse], error)
+	// Specialists are permanent named agents, stored in the shared knowledge base.
+	ListSpecialists(context.Context, *connect.Request[v1.ListSpecialistsRequest]) (*connect.Response[v1.ListSpecialistsResponse], error)
+	// PutSpecialist creates or replaces a specialist (by id).
+	PutSpecialist(context.Context, *connect.Request[v1.PutSpecialistRequest]) (*connect.Response[v1.PutSpecialistResponse], error)
+	DeleteSpecialist(context.Context, *connect.Request[v1.DeleteSpecialistRequest]) (*connect.Response[v1.DeleteSpecialistResponse], error)
+	// ListMemories returns a specialist's memory notes, newest first.
+	ListMemories(context.Context, *connect.Request[v1.ListMemoriesRequest]) (*connect.Response[v1.ListMemoriesResponse], error)
 }
 
 // NewAgentServiceClient constructs a client for the teletype.v1.AgentService service. By default,
@@ -97,6 +123,12 @@ func NewAgentServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+AgentServiceCreateSessionProcedure,
 			connect.WithSchema(agentServiceMethods.ByName("CreateSession")),
+			connect.WithClientOptions(opts...),
+		),
+		startSession: connect.NewClient[v1.StartSessionRequest, v1.StartSessionResponse](
+			httpClient,
+			baseURL+AgentServiceStartSessionProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("StartSession")),
 			connect.WithClientOptions(opts...),
 		),
 		listSessions: connect.NewClient[v1.ListSessionsRequest, v1.ListSessionsResponse](
@@ -137,19 +169,50 @@ func NewAgentServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(agentServiceMethods.ByName("Watch")),
 			connect.WithClientOptions(opts...),
 		),
+		listSpecialists: connect.NewClient[v1.ListSpecialistsRequest, v1.ListSpecialistsResponse](
+			httpClient,
+			baseURL+AgentServiceListSpecialistsProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("ListSpecialists")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		putSpecialist: connect.NewClient[v1.PutSpecialistRequest, v1.PutSpecialistResponse](
+			httpClient,
+			baseURL+AgentServicePutSpecialistProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("PutSpecialist")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteSpecialist: connect.NewClient[v1.DeleteSpecialistRequest, v1.DeleteSpecialistResponse](
+			httpClient,
+			baseURL+AgentServiceDeleteSpecialistProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("DeleteSpecialist")),
+			connect.WithClientOptions(opts...),
+		),
+		listMemories: connect.NewClient[v1.ListMemoriesRequest, v1.ListMemoriesResponse](
+			httpClient,
+			baseURL+AgentServiceListMemoriesProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("ListMemories")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // agentServiceClient implements AgentServiceClient.
 type agentServiceClient struct {
-	listModels    *connect.Client[v1.ListModelsRequest, v1.ListModelsResponse]
-	createSession *connect.Client[v1.CreateSessionRequest, v1.CreateSessionResponse]
-	listSessions  *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
-	getSession    *connect.Client[v1.GetSessionRequest, v1.GetSessionResponse]
-	sendMessage   *connect.Client[v1.SendMessageRequest, v1.SendMessageResponse]
-	respond       *connect.Client[v1.RespondRequest, v1.RespondResponse]
-	cancel        *connect.Client[v1.CancelRequest, v1.CancelResponse]
-	watch         *connect.Client[v1.WatchRequest, v1.WatchResponse]
+	listModels       *connect.Client[v1.ListModelsRequest, v1.ListModelsResponse]
+	createSession    *connect.Client[v1.CreateSessionRequest, v1.CreateSessionResponse]
+	startSession     *connect.Client[v1.StartSessionRequest, v1.StartSessionResponse]
+	listSessions     *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
+	getSession       *connect.Client[v1.GetSessionRequest, v1.GetSessionResponse]
+	sendMessage      *connect.Client[v1.SendMessageRequest, v1.SendMessageResponse]
+	respond          *connect.Client[v1.RespondRequest, v1.RespondResponse]
+	cancel           *connect.Client[v1.CancelRequest, v1.CancelResponse]
+	watch            *connect.Client[v1.WatchRequest, v1.WatchResponse]
+	listSpecialists  *connect.Client[v1.ListSpecialistsRequest, v1.ListSpecialistsResponse]
+	putSpecialist    *connect.Client[v1.PutSpecialistRequest, v1.PutSpecialistResponse]
+	deleteSpecialist *connect.Client[v1.DeleteSpecialistRequest, v1.DeleteSpecialistResponse]
+	listMemories     *connect.Client[v1.ListMemoriesRequest, v1.ListMemoriesResponse]
 }
 
 // ListModels calls teletype.v1.AgentService.ListModels.
@@ -160,6 +223,11 @@ func (c *agentServiceClient) ListModels(ctx context.Context, req *connect.Reques
 // CreateSession calls teletype.v1.AgentService.CreateSession.
 func (c *agentServiceClient) CreateSession(ctx context.Context, req *connect.Request[v1.CreateSessionRequest]) (*connect.Response[v1.CreateSessionResponse], error) {
 	return c.createSession.CallUnary(ctx, req)
+}
+
+// StartSession calls teletype.v1.AgentService.StartSession.
+func (c *agentServiceClient) StartSession(ctx context.Context, req *connect.Request[v1.StartSessionRequest]) (*connect.Response[v1.StartSessionResponse], error) {
+	return c.startSession.CallUnary(ctx, req)
 }
 
 // ListSessions calls teletype.v1.AgentService.ListSessions.
@@ -192,11 +260,35 @@ func (c *agentServiceClient) Watch(ctx context.Context, req *connect.Request[v1.
 	return c.watch.CallServerStream(ctx, req)
 }
 
+// ListSpecialists calls teletype.v1.AgentService.ListSpecialists.
+func (c *agentServiceClient) ListSpecialists(ctx context.Context, req *connect.Request[v1.ListSpecialistsRequest]) (*connect.Response[v1.ListSpecialistsResponse], error) {
+	return c.listSpecialists.CallUnary(ctx, req)
+}
+
+// PutSpecialist calls teletype.v1.AgentService.PutSpecialist.
+func (c *agentServiceClient) PutSpecialist(ctx context.Context, req *connect.Request[v1.PutSpecialistRequest]) (*connect.Response[v1.PutSpecialistResponse], error) {
+	return c.putSpecialist.CallUnary(ctx, req)
+}
+
+// DeleteSpecialist calls teletype.v1.AgentService.DeleteSpecialist.
+func (c *agentServiceClient) DeleteSpecialist(ctx context.Context, req *connect.Request[v1.DeleteSpecialistRequest]) (*connect.Response[v1.DeleteSpecialistResponse], error) {
+	return c.deleteSpecialist.CallUnary(ctx, req)
+}
+
+// ListMemories calls teletype.v1.AgentService.ListMemories.
+func (c *agentServiceClient) ListMemories(ctx context.Context, req *connect.Request[v1.ListMemoriesRequest]) (*connect.Response[v1.ListMemoriesResponse], error) {
+	return c.listMemories.CallUnary(ctx, req)
+}
+
 // AgentServiceHandler is an implementation of the teletype.v1.AgentService service.
 type AgentServiceHandler interface {
 	// ListModels returns the configured model providers and the default model.
 	ListModels(context.Context, *connect.Request[v1.ListModelsRequest]) (*connect.Response[v1.ListModelsResponse], error)
 	CreateSession(context.Context, *connect.Request[v1.CreateSessionRequest]) (*connect.Response[v1.CreateSessionResponse], error)
+	// StartSession creates a session from its first message and sends it. "@id ..."
+	// runs it as that specialist; otherwise the node's router model (if configured)
+	// may pick one. A bare "@id" creates the session without sending anything.
+	StartSession(context.Context, *connect.Request[v1.StartSessionRequest]) (*connect.Response[v1.StartSessionResponse], error)
 	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
 	// GetSession returns a session and its full event history.
 	GetSession(context.Context, *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.GetSessionResponse], error)
@@ -211,6 +303,13 @@ type AgentServiceHandler interface {
 	// (including incremental text, which has seq 0 and isn't stored) until the client
 	// disconnects.
 	Watch(context.Context, *connect.Request[v1.WatchRequest], *connect.ServerStream[v1.WatchResponse]) error
+	// Specialists are permanent named agents, stored in the shared knowledge base.
+	ListSpecialists(context.Context, *connect.Request[v1.ListSpecialistsRequest]) (*connect.Response[v1.ListSpecialistsResponse], error)
+	// PutSpecialist creates or replaces a specialist (by id).
+	PutSpecialist(context.Context, *connect.Request[v1.PutSpecialistRequest]) (*connect.Response[v1.PutSpecialistResponse], error)
+	DeleteSpecialist(context.Context, *connect.Request[v1.DeleteSpecialistRequest]) (*connect.Response[v1.DeleteSpecialistResponse], error)
+	// ListMemories returns a specialist's memory notes, newest first.
+	ListMemories(context.Context, *connect.Request[v1.ListMemoriesRequest]) (*connect.Response[v1.ListMemoriesResponse], error)
 }
 
 // NewAgentServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -231,6 +330,12 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 		AgentServiceCreateSessionProcedure,
 		svc.CreateSession,
 		connect.WithSchema(agentServiceMethods.ByName("CreateSession")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceStartSessionHandler := connect.NewUnaryHandler(
+		AgentServiceStartSessionProcedure,
+		svc.StartSession,
+		connect.WithSchema(agentServiceMethods.ByName("StartSession")),
 		connect.WithHandlerOptions(opts...),
 	)
 	agentServiceListSessionsHandler := connect.NewUnaryHandler(
@@ -271,12 +376,40 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(agentServiceMethods.ByName("Watch")),
 		connect.WithHandlerOptions(opts...),
 	)
+	agentServiceListSpecialistsHandler := connect.NewUnaryHandler(
+		AgentServiceListSpecialistsProcedure,
+		svc.ListSpecialists,
+		connect.WithSchema(agentServiceMethods.ByName("ListSpecialists")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServicePutSpecialistHandler := connect.NewUnaryHandler(
+		AgentServicePutSpecialistProcedure,
+		svc.PutSpecialist,
+		connect.WithSchema(agentServiceMethods.ByName("PutSpecialist")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceDeleteSpecialistHandler := connect.NewUnaryHandler(
+		AgentServiceDeleteSpecialistProcedure,
+		svc.DeleteSpecialist,
+		connect.WithSchema(agentServiceMethods.ByName("DeleteSpecialist")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceListMemoriesHandler := connect.NewUnaryHandler(
+		AgentServiceListMemoriesProcedure,
+		svc.ListMemories,
+		connect.WithSchema(agentServiceMethods.ByName("ListMemories")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/teletype.v1.AgentService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AgentServiceListModelsProcedure:
 			agentServiceListModelsHandler.ServeHTTP(w, r)
 		case AgentServiceCreateSessionProcedure:
 			agentServiceCreateSessionHandler.ServeHTTP(w, r)
+		case AgentServiceStartSessionProcedure:
+			agentServiceStartSessionHandler.ServeHTTP(w, r)
 		case AgentServiceListSessionsProcedure:
 			agentServiceListSessionsHandler.ServeHTTP(w, r)
 		case AgentServiceGetSessionProcedure:
@@ -289,6 +422,14 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 			agentServiceCancelHandler.ServeHTTP(w, r)
 		case AgentServiceWatchProcedure:
 			agentServiceWatchHandler.ServeHTTP(w, r)
+		case AgentServiceListSpecialistsProcedure:
+			agentServiceListSpecialistsHandler.ServeHTTP(w, r)
+		case AgentServicePutSpecialistProcedure:
+			agentServicePutSpecialistHandler.ServeHTTP(w, r)
+		case AgentServiceDeleteSpecialistProcedure:
+			agentServiceDeleteSpecialistHandler.ServeHTTP(w, r)
+		case AgentServiceListMemoriesProcedure:
+			agentServiceListMemoriesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -304,6 +445,10 @@ func (UnimplementedAgentServiceHandler) ListModels(context.Context, *connect.Req
 
 func (UnimplementedAgentServiceHandler) CreateSession(context.Context, *connect.Request[v1.CreateSessionRequest]) (*connect.Response[v1.CreateSessionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("teletype.v1.AgentService.CreateSession is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) StartSession(context.Context, *connect.Request[v1.StartSessionRequest]) (*connect.Response[v1.StartSessionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("teletype.v1.AgentService.StartSession is not implemented"))
 }
 
 func (UnimplementedAgentServiceHandler) ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error) {
@@ -328,4 +473,20 @@ func (UnimplementedAgentServiceHandler) Cancel(context.Context, *connect.Request
 
 func (UnimplementedAgentServiceHandler) Watch(context.Context, *connect.Request[v1.WatchRequest], *connect.ServerStream[v1.WatchResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("teletype.v1.AgentService.Watch is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) ListSpecialists(context.Context, *connect.Request[v1.ListSpecialistsRequest]) (*connect.Response[v1.ListSpecialistsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("teletype.v1.AgentService.ListSpecialists is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) PutSpecialist(context.Context, *connect.Request[v1.PutSpecialistRequest]) (*connect.Response[v1.PutSpecialistResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("teletype.v1.AgentService.PutSpecialist is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) DeleteSpecialist(context.Context, *connect.Request[v1.DeleteSpecialistRequest]) (*connect.Response[v1.DeleteSpecialistResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("teletype.v1.AgentService.DeleteSpecialist is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) ListMemories(context.Context, *connect.Request[v1.ListMemoriesRequest]) (*connect.Response[v1.ListMemoriesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("teletype.v1.AgentService.ListMemories is not implemented"))
 }

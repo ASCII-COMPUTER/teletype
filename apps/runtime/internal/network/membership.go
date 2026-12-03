@@ -21,6 +21,7 @@ type Member struct {
 	AddedBy identity.NodeID
 	// Profile fields, from the node's own latest node.profile entry.
 	OS, Arch, Version string
+	Capabilities      []string
 }
 
 // Membership is the member list of one network, derived from the knowledge base.
@@ -156,6 +157,7 @@ func Derive(entries []*kb.Entry, networkID string) *Membership {
 		}
 		mem.Relays = p.Relays
 		mem.OS, mem.Arch, mem.Version = p.OS, p.Arch, p.Version
+		mem.Capabilities = p.Capabilities
 	}
 	return m
 }

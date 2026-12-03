@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { Decision, EventKind, SessionStatus, type Session, type SessionEvent } from "@teletype/proto";
+import { Decision, EventKind, SessionStatus, type Session, type SessionEvent, type Specialist } from "@teletype/proto";
 import { agentClient } from "./api.ts";
+import { SpecialistPanel } from "./SpecialistPanel.tsx";
 
 function errorText(err: unknown): string {
   return err instanceof ConnectError ? err.rawMessage : String(err);
@@ -64,103 +65,146 @@ function timeline(events: SessionEvent[]): Item[] {
   return items;
 }
 
+const MENTION = /^@([a-z][a-z0-9-]{0,31})(?:\s|$)/;
+
+type Main = { kind: "new" } | { kind: "session"; id: string } | { kind: "specialist"; id?: string };
+
 export function ChatPanel() {
   const [sessions, setSessions] = useState<Session[]>([]);
-  const [selected, setSelected] = useState<string>();
+  const [specialists, setSpecialists] = useState<Specialist[]>([]);
+  const [main, setMain] = useState<Main>({ kind: "new" });
   const [defaultModel, setDefaultModel] = useState("");
   const [providers, setProviders] = useState<string[]>([]);
   const [model, setModel] = useState("");
   const [error, setError] = useState<string>();
 
-  const loadSessions = useCallback(async () => {
+  const load = useCallback(async () => {
     try {
-      const res = await agentClient.listSessions({ limit: 50 });
-      setSessions(res.sessions);
+      const [ses, specs] = await Promise.all([agentClient.listSessions({ limit: 50 }), agentClient.listSpecialists({})]);
+      setSessions(ses.sessions);
+      setSpecialists(specs.specialists);
     } catch (err) {
       setError(errorText(err));
     }
   }, []);
 
   useEffect(() => {
-    void loadSessions();
+    void load();
     agentClient
       .listModels({})
       .then((res) => {
         setDefaultModel(res.defaultModel);
         setProviders(res.providers);
-        setModel((m) => m || res.defaultModel);
       })
       .catch((err: unknown) => setError(errorText(err)));
-    const timer = setInterval(() => void loadSessions(), 5000);
+    const timer = setInterval(() => void load(), 5000);
     return () => clearInterval(timer);
-  }, [loadSessions]);
+  }, [load]);
 
   const onSession = useCallback((s: Session) => {
-    setSessions((list) => {
-      const rest = list.filter((x) => x.id !== s.id);
-      return [s, ...rest];
-    });
+    setSessions((list) => [s, ...list.filter((x) => x.id !== s.id)]);
   }, []);
 
-  async function create(text?: string): Promise<string | undefined> {
-    try {
-      const res = await agentClient.createSession({ model: model.trim() });
-      if (!res.session) return undefined;
-      onSession(res.session);
-      setSelected(res.session.id);
+  const opened = useCallback(
+    (s: Session) => {
+      onSession(s);
+      setMain({ kind: "session", id: s.id });
       setError(undefined);
-      if (text) await agentClient.sendMessage({ sessionId: res.session.id, text });
-      return res.session.id;
+    },
+    [onSession],
+  );
+
+  // start begins a session from its first message; "@id ..." goes to that specialist.
+  const start = useCallback(
+    async (text: string) => {
+      const res = await agentClient.startSession({ text, model: model.trim() });
+      if (res.session) opened(res.session);
+    },
+    [model, opened],
+  );
+
+  async function chatWith(id: string) {
+    try {
+      const res = await agentClient.createSession({ specialist: id, model: model.trim() });
+      if (res.session) opened(res.session);
     } catch (err) {
       setError(errorText(err));
-      return undefined;
     }
   }
+
+  const selectedSpecialist = main.kind === "specialist" && main.id ? specialists.find((s) => s.id === main.id) : undefined;
 
   return (
     <div className="chat">
       <aside className="panel chat-side">
-        <form
-          className="new-chat"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void create();
-          }}
-        >
-          <label>
-            Model
-            <input
-              value={model}
-              onChange={(e) => setModel(e.target.value)}
-              placeholder={defaultModel}
-              list="providers"
-              spellCheck={false}
-            />
-            <datalist id="providers">
-              {providers.map((p) => (
-                <option key={p} value={`${p}:`} />
-              ))}
-            </datalist>
-          </label>
-          <button type="submit">New chat</button>
-        </form>
+        <button type="button" onClick={() => setMain({ kind: "new" })}>
+          New chat
+        </button>
+        <label className="model-pick">
+          Model
+          <input
+            value={model}
+            onChange={(e) => setModel(e.target.value)}
+            placeholder={defaultModel ? `default (${defaultModel})` : "default"}
+            list="providers"
+            spellCheck={false}
+          />
+          <datalist id="providers">
+            {providers.map((p) => (
+              <option key={p} value={`${p}:`} />
+            ))}
+          </datalist>
+        </label>
         {error && <p className="error">{error}</p>}
+
+        <div className="side-head">
+          <h2>Specialists</h2>
+          <button type="button" className="link" onClick={() => setMain({ kind: "specialist" })}>
+            + New
+          </button>
+        </div>
+        {specialists.length === 0 ? (
+          <p className="muted small">None yet. Specialists are permanent agents you can @mention.</p>
+        ) : (
+          <ul className="sessions">
+            {specialists.map((s) => (
+              <li key={s.id}>
+                <button
+                  type="button"
+                  className={main.kind === "specialist" && main.id === s.id ? "session active" : "session"}
+                  onClick={() => setMain({ kind: "specialist", id: s.id })}
+                  title={s.runsHere ? s.description : `Can't run here: ${s.placementNote}`}
+                >
+                  <span className="session-title">
+                    @{s.id}
+                    {s.name && <span className="muted"> · {s.name}</span>}
+                  </span>
+                  <span className="session-meta">
+                    <span className={s.runsHere ? "dot" : "dot dot-idle"} />
+                    {s.runsHere ? "runs here" : s.runsOn.length ? `runs on ${s.runsOn.join(", ")}` : "no node can run it"}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
         <h2>Sessions</h2>
         {sessions.length === 0 ? (
-          <p className="muted">No sessions yet.</p>
+          <p className="muted small">No sessions yet.</p>
         ) : (
           <ul className="sessions">
             {sessions.map((s) => (
               <li key={s.id}>
                 <button
                   type="button"
-                  className={s.id === selected ? "session active" : "session"}
-                  onClick={() => setSelected(s.id)}
+                  className={main.kind === "session" && main.id === s.id ? "session active" : "session"}
+                  onClick={() => setMain({ kind: "session", id: s.id })}
                 >
                   <span className="session-title">{s.title || "Untitled"}</span>
                   <span className="session-meta">
                     <span className={s.status === SessionStatus.IDLE ? "dot dot-idle" : "dot"} />
-                    {statusLabel(s.status)} · {s.model}
+                    {statusLabel(s.status)} · {s.specialist ? `@${s.specialist}` : s.model}
                   </span>
                 </button>
               </li>
@@ -169,23 +213,69 @@ export function ChatPanel() {
         )}
       </aside>
       <section className="panel chat-main">
-        {selected ? (
-          <Conversation key={selected} sessionId={selected} onSession={onSession} />
-        ) : (
-          <Composer
-            placeholder={`Ask anything. Runs on this node with ${model || defaultModel || "the default model"}.`}
-            busy={false}
-            onSend={async (text) => {
-              await create(text);
+        {main.kind === "session" ? (
+          <Conversation key={main.id} sessionId={main.id} onSession={onSession} onStart={start} />
+        ) : main.kind === "specialist" ? (
+          <SpecialistPanel
+            key={main.id ?? "new"}
+            existing={selectedSpecialist}
+            onSaved={(s) => {
+              setSpecialists((list) => [...list.filter((x) => x.id !== s.id), s].sort((a, b) => a.id.localeCompare(b.id)));
+              setMain({ kind: "specialist", id: s.id });
             }}
+            onDeleted={() => {
+              setSpecialists((list) => list.filter((x) => x.id !== main.id));
+              setMain({ kind: "new" });
+            }}
+            onChat={(id) => void chatWith(id)}
           />
+        ) : (
+          <>
+            <div className="empty">
+              <p className="muted">
+                Ask anything. Runs on this node with {model || defaultModel || "the default model"}.
+                {specialists.length > 0 && (
+                  <>
+                    {" "}Start with{" "}
+                    {specialists.slice(0, 3).map((s, i) => (
+                      <span key={s.id}>
+                        {i > 0 && ", "}
+                        <code>@{s.id}</code>
+                      </span>
+                    ))}{" "}
+                    to ask a specialist.
+                  </>
+                )}
+              </p>
+            </div>
+            <Composer
+              placeholder="Message, or @specialist message…"
+              busy={false}
+              onSend={async (text) => {
+                try {
+                  await start(text);
+                } catch (err) {
+                  setError(errorText(err));
+                  throw err;
+                }
+              }}
+            />
+          </>
         )}
       </section>
     </div>
   );
 }
 
-function Conversation({ sessionId, onSession }: { sessionId: string; onSession: (s: Session) => void }) {
+function Conversation({
+  sessionId,
+  onSession,
+  onStart,
+}: {
+  sessionId: string;
+  onSession: (s: Session) => void;
+  onStart: (text: string) => Promise<void>;
+}) {
   const [session, setSession] = useState<Session>();
   const [events, setEvents] = useState<SessionEvent[]>([]);
   const [live, setLive] = useState({ text: "", thinking: "" });
@@ -268,7 +358,8 @@ function Conversation({ sessionId, onSession }: { sessionId: string; onSession: 
         <div className="muted chat-sub">
           {session ? (
             <>
-              {session.model} · <code>{session.workdir}</code> · {statusLabel(session.status)}
+              {session.specialist ? `@${session.specialist}` : "general agent"} · {session.model} · <code>{session.workdir}</code> ·{" "}
+              {statusLabel(session.status)}
             </>
           ) : (
             "Connecting…"
@@ -308,7 +399,7 @@ function Conversation({ sessionId, onSession }: { sessionId: string; onSession: 
       </div>
       {error && <p className="error">{error}</p>}
       <Composer
-        placeholder="Reply…"
+        placeholder="Reply, or @specialist to start a new session with one…"
         busy={busy}
         onStop={async () => {
           try {
@@ -320,6 +411,10 @@ function Conversation({ sessionId, onSession }: { sessionId: string; onSession: 
         onSend={async (text) => {
           pinned.current = true;
           try {
+            if (MENTION.test(text)) {
+              await onStart(text);
+              return;
+            }
             await agentClient.sendMessage({ sessionId, text });
             setError(undefined);
           } catch (err) {

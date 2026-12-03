@@ -25,7 +25,8 @@ CREATE TABLE IF NOT EXISTS sessions (
 	workdir    TEXT NOT NULL,
 	status     TEXT NOT NULL,
 	created_at INTEGER NOT NULL,
-	updated_at INTEGER NOT NULL
+	updated_at INTEGER NOT NULL,
+	specialist TEXT    NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS messages (
 	session_id TEXT    NOT NULL,
@@ -55,13 +56,15 @@ const (
 
 // Info describes a session.
 type Info struct {
-	ID        string
-	Title     string
-	Model     string
-	WorkDir   string
-	Status    Status
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID    string
+	Title string
+	Model string
+	// Specialist is the ID of the specialist the session runs as ("" for the general agent).
+	Specialist string
+	WorkDir    string
+	Status     Status
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 // Store persists sessions in SQLite.
@@ -83,15 +86,30 @@ func OpenStore(path string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("agent store: init schema: %w", err)
 	}
+	if err := migrate(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("agent store: migrate: %w", err)
+	}
 	return &Store{db: db}, nil
+}
+
+// migrate brings databases created by older versions up to the current schema.
+func migrate(db *sql.DB) error {
+	var n int
+	err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('sessions') WHERE name = 'specialist'`).Scan(&n)
+	if err != nil || n > 0 {
+		return err
+	}
+	_, err = db.Exec(`ALTER TABLE sessions ADD COLUMN specialist TEXT NOT NULL DEFAULT ''`)
+	return err
 }
 
 func (s *Store) Close() error { return s.db.Close() }
 
 func (s *Store) create(ctx context.Context, in Info) error {
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO sessions (id, title, model, workdir, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		in.ID, in.Title, in.Model, in.WorkDir, string(in.Status), in.CreatedAt.UnixMilli(), in.UpdatedAt.UnixMilli())
+		`INSERT INTO sessions (id, title, model, workdir, status, created_at, updated_at, specialist) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		in.ID, in.Title, in.Model, in.WorkDir, string(in.Status), in.CreatedAt.UnixMilli(), in.UpdatedAt.UnixMilli(), in.Specialist)
 	return err
 }
 
@@ -110,7 +128,7 @@ func scanInfo(row interface{ Scan(...any) error }) (Info, error) {
 	var in Info
 	var status string
 	var created, updated int64
-	if err := row.Scan(&in.ID, &in.Title, &in.Model, &in.WorkDir, &status, &created, &updated); err != nil {
+	if err := row.Scan(&in.ID, &in.Title, &in.Model, &in.WorkDir, &status, &created, &updated, &in.Specialist); err != nil {
 		return in, err
 	}
 	in.Status = Status(status)
@@ -120,7 +138,7 @@ func scanInfo(row interface{ Scan(...any) error }) (Info, error) {
 
 func (s *Store) get(ctx context.Context, id string) (Info, error) {
 	in, err := scanInfo(s.db.QueryRowContext(ctx,
-		`SELECT id, title, model, workdir, status, created_at, updated_at FROM sessions WHERE id = ?`, id))
+		`SELECT id, title, model, workdir, status, created_at, updated_at, specialist FROM sessions WHERE id = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return in, ErrNotFound
 	}
@@ -129,7 +147,7 @@ func (s *Store) get(ctx context.Context, id string) (Info, error) {
 
 func (s *Store) list(ctx context.Context, limit int) ([]Info, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, title, model, workdir, status, created_at, updated_at FROM sessions ORDER BY updated_at DESC LIMIT ?`, limit)
+		`SELECT id, title, model, workdir, status, created_at, updated_at, specialist FROM sessions ORDER BY updated_at DESC LIMIT ?`, limit)
 	if err != nil {
 		return nil, err
 	}

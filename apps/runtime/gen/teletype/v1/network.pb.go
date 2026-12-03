@@ -101,7 +101,9 @@ type Member struct {
 	// Unset for this node.
 	Status *PeerStatus `protobuf:"bytes,6,opt,name=status,proto3" json:"status,omitempty"`
 	// Relays the member is reachable through.
-	Relays        []string `protobuf:"bytes,7,rep,name=relays,proto3" json:"relays,omitempty"`
+	Relays []string `protobuf:"bytes,7,rep,name=relays,proto3" json:"relays,omitempty"`
+	// What the node offers specialists (e.g. "docker", "os:linux").
+	Capabilities  []string `protobuf:"bytes,8,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -181,6 +183,13 @@ func (x *Member) GetStatus() *PeerStatus {
 func (x *Member) GetRelays() []string {
 	if x != nil {
 		return x.Relays
+	}
+	return nil
+}
+
+func (x *Member) GetCapabilities() []string {
+	if x != nil {
+		return x.Capabilities
 	}
 	return nil
 }
@@ -599,7 +608,7 @@ const file_teletype_v1_network_proto_rawDesc = "" +
 	"\x04addr\x18\x02 \x01(\tR\x04addr\x127\n" +
 	"\tlast_seen\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\blastSeen\x12\x1d\n" +
 	"\n" +
-	"last_error\x18\x04 \x01(\tR\tlastError\"\xcc\x01\n" +
+	"last_error\x18\x04 \x01(\tR\tlastError\"\xf0\x01\n" +
 	"\x06Member\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -608,7 +617,8 @@ const file_teletype_v1_network_proto_rawDesc = "" +
 	"\n" +
 	"is_founder\x18\x05 \x01(\bR\tisFounder\x12/\n" +
 	"\x06status\x18\x06 \x01(\v2\x17.teletype.v1.PeerStatusR\x06status\x12\x16\n" +
-	"\x06relays\x18\a \x03(\tR\x06relays\"\x13\n" +
+	"\x06relays\x18\a \x03(\tR\x06relays\x12\"\n" +
+	"\fcapabilities\x18\b \x03(\tR\fcapabilities\"\x13\n" +
 	"\x11GetNetworkRequest\"\xdd\x01\n" +
 	"\x12GetNetworkResponse\x12\x1d\n" +
 	"\n" +

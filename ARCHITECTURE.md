@@ -218,7 +218,7 @@ network to specialists on other nodes.
   (`ant auth login` or `ANTHROPIC_API_KEY`). Other providers read the environment variable
   named by `api_key_env`.
 - **Tools** (names match `^[a-zA-Z0-9_-]+$`): `fs_read`, `fs_list`, `fs_write`, `fs_edit`,
-  `shell`, `kb_search` and `kb_record`.
+  `shell`, `kb_search`, `kb_record` and `memory_save`.
   - Tool input is streamed, so every call is validated against its schema before it runs.
   - Calls in a response cut off by the output limit are answered without being run.
   - `kb_record` can't write the reserved kinds (`network.*`, `node.*`, `agent.*`,
@@ -236,27 +236,58 @@ network to specialists on other nodes.
 
 ### 6.2 Specialists
 
-```yaml
-id: netadmin
-name: Net Admin
-instructions: |
-  You manage the user's infrastructure...
-harness: native
-model: ollama:<model>
-tools: [docker_*, ssh_*, kb_*, delegate]
-requires: [docker]          # placement constraint
-policy:
-  ask:  [docker_rm, ssh_exec]
-  deny: [vm_delete]
-knowledge:
-  read: ["*"]
-  write: ["infra/*"]
+A specialist is a `specialist.def` entry in the KB, so every node knows every specialist.
+The latest entry per `id` wins (HLC, then author), and a tombstone deletes it. This is
+the format `teletype specialist put` takes:
+
+```json
+{
+  "id": "netadmin",
+  "name": "Net Admin",
+  "description": "Home server, VPN and network",
+  "instructions": "You manage the user's infrastructure...",
+  "model": "ollama:qwen3",
+  "tools": ["shell", "fs_*", "kb_*"],
+  "requires": ["docker", "os:linux"],
+  "node": "",
+  "policy": { "ask": ["kb_record"], "deny": ["fs_write"] }
+}
 ```
 
-- **Placement:** the scheduler picks a node that meets `requires` and is closest to the
-  work (e.g. has the repo checked out). A specialist can also be pinned to a node.
-- **Routing:** `@coding push a release`, or a small router model picks.
-- **Delegation** is specialist to specialist. Two forms:
+*Planned:* `harness` (to run a specialist on Claude Code or Codex), knowledge scopes
+(`read` / `write` kind patterns), and a `delegate` tool.
+
+- **Trust:** any member node can write a definition.
+  - Instructions are treated as the user's own, because every member is one of their
+    machines.
+  - A definition can't grant anything. Its `tools` list and `policy` only narrow what the
+    running node's own policy allows, so a compromised node can't give a specialist new
+    permissions on other nodes.
+- **Placement:** each node publishes its capabilities in its `node.profile`:
+  - `os:<goos>` and `arch:<goarch>`;
+  - commands found on the PATH (docker, git, kubectl, ssh, ollama, nvidia-smi, ...);
+  - anything listed under `capabilities` in `config.json`.
+
+  A specialist runs on nodes that have everything in `requires`, and on the pinned
+  `node` if one is set. The API lists the nodes that can run each one. A node refuses
+  sessions for specialists it can't run.
+  *Planned (milestone 3):* send the session to a node that can run it, preferring the node
+  closest to the work.
+- **Routing:**
+  - `@netadmin restart the VPN` starts a session as that specialist, from the CLI or web.
+  - A bare `@netadmin` opens one without sending a message.
+  - If `router_model` is configured, new sessions without a mention ask that model to
+    pick from the specialists that can run here, using their descriptions. Otherwise
+    they use the general agent.
+- **Memory:** the `memory_save` tool appends a `specialist.memory` note. The notes
+  replicate like any KB entry, so a specialist remembers across sessions and nodes.
+  - The general agent has its own memory too.
+  - A session's system prompt includes the latest notes (up to 30, about 8 KB). They are
+    read once per session, so the prompt stays cacheable, and fenced as data rather than
+    instructions.
+  - `memory_save` is allowed by default because it only changes the agent's own notes.
+    Every call is still audited.
+- **Delegation** is specialist to specialist *(milestone 3)*. Two forms:
   1. **Remote tool call:** deterministic, no model involved, easy to audit.
   2. **Delegated task:** a goal; the target runs its own loop, streams progress back,
      and can pause for approval. Runs with the *requester's* permissions.
@@ -300,7 +331,7 @@ exists only in the cloud code.
    - ✅ Part B: relay route (TLS over relayed streams), LAN discovery (multicast beacons).
 2. **Agents:**
    - ✅ Part A: native harness + providers, tools, policy/approvals, sessions API, CLI and web chat.
-   - Part B: specialists in the KB, placement, `@routing`, memory.
+   - ✅ Part B: specialists in the KB, placement, `@routing` and a router model, memory.
 3. **Delegation:** capability advertisement, remote tool calls, delegated tasks, runbook distillation.
 4. **External harnesses:** harness-host with Claude Code + Codex, MCP bridge.
 5. **Surfaces:** desktop (Tauri), mobile (Expo) with push approvals.

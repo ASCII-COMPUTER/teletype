@@ -31,18 +31,63 @@ func matchAny(patterns []string, name string) bool {
 	return false
 }
 
-// Decide returns the decision for calling t and why. Without a matching rule,
-// read-only tools are allowed and everything else asks.
-func (r Rules) Decide(t *tools.Tool) (Decision, string) {
+// Match returns the most restrictive rule matching a tool name, if any.
+func (r Rules) Match(name string) (Decision, bool) {
 	switch {
-	case matchAny(r.Deny, t.Name):
-		return Deny, "denied by policy"
-	case matchAny(r.Ask, t.Name):
-		return Ask, "policy requires approval"
-	case matchAny(r.Allow, t.Name):
+	case matchAny(r.Deny, name):
+		return Deny, true
+	case matchAny(r.Ask, name):
+		return Ask, true
+	case matchAny(r.Allow, name):
+		return Allow, true
+	}
+	return "", false
+}
+
+// Decide returns the decision for calling t and why. Without a matching rule,
+// read-only (and auto-allowed) tools are allowed and everything else asks.
+func (r Rules) Decide(t *tools.Tool) (Decision, string) {
+	if d, ok := r.Match(t.Name); ok {
+		switch d {
+		case Deny:
+			return Deny, "denied by policy"
+		case Ask:
+			return Ask, "policy requires approval"
+		}
 		return Allow, "allowed by policy"
+	}
+	switch {
 	case t.ReadOnly:
 		return Allow, "read-only tool"
+	case t.AutoAllow:
+		return Allow, "only changes the agent's own memory"
 	}
 	return Ask, "changes things on this node"
+}
+
+func rank(d Decision) int {
+	switch d {
+	case Deny:
+		return 2
+	case Ask:
+		return 1
+	}
+	return 0
+}
+
+// Stricter reports whether a is more restrictive than b.
+func Stricter(a, b Decision) bool { return rank(a) > rank(b) }
+
+// Narrowed applies extra rules on top of the node's decision. They can make a
+// decision stricter but never looser: a specialist's rules (which any member node can
+// write) can't grant what this node's own policy doesn't.
+func Narrowed(node Rules, extra Rules, t *tools.Tool) (Decision, string) {
+	d, reason := node.Decide(t)
+	if e, ok := extra.Match(t.Name); ok && Stricter(e, d) {
+		if e == Deny {
+			return Deny, "denied by the specialist's policy"
+		}
+		return Ask, "the specialist's policy requires approval"
+	}
+	return d, reason
 }

@@ -42,12 +42,13 @@ func (s *NetworkService) GetNetwork(ctx context.Context, _ *connect.Request[tele
 	}
 	for _, m := range mem.Sorted() {
 		pm := &teletypev1.Member{
-			NodeId:    m.ID.String(),
-			Name:      m.Name,
-			Addrs:     m.Addrs,
-			Relays:    m.Relays,
-			IsSelf:    m.ID == self,
-			IsFounder: m.Founder,
+			NodeId:       m.ID.String(),
+			Name:         m.Name,
+			Addrs:        m.Addrs,
+			Relays:       m.Relays,
+			Capabilities: m.Capabilities,
+			IsSelf:       m.ID == self,
+			IsFounder:    m.Founder,
 		}
 		if !pm.IsSelf {
 			st := s.Peers.PeerStatus(m.ID)

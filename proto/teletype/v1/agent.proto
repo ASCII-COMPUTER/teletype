@@ -14,6 +14,10 @@ service AgentService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
   rpc CreateSession(CreateSessionRequest) returns (CreateSessionResponse);
+  // StartSession creates a session from its first message and sends it. "@id ..."
+  // runs it as that specialist; otherwise the node's router model (if configured)
+  // may pick one. A bare "@id" creates the session without sending anything.
+  rpc StartSession(StartSessionRequest) returns (StartSessionResponse);
   rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -32,6 +36,18 @@ service AgentService {
   // (including incremental text, which has seq 0 and isn't stored) until the client
   // disconnects.
   rpc Watch(WatchRequest) returns (stream WatchResponse);
+
+  // Specialists are permanent named agents, stored in the shared knowledge base.
+  rpc ListSpecialists(ListSpecialistsRequest) returns (ListSpecialistsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // PutSpecialist creates or replaces a specialist (by id).
+  rpc PutSpecialist(PutSpecialistRequest) returns (PutSpecialistResponse);
+  rpc DeleteSpecialist(DeleteSpecialistRequest) returns (DeleteSpecialistResponse);
+  // ListMemories returns a specialist's memory notes, newest first.
+  rpc ListMemories(ListMemoriesRequest) returns (ListMemoriesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 enum SessionStatus {
@@ -51,6 +67,8 @@ message Session {
   SessionStatus status = 5;
   google.protobuf.Timestamp created_at = 6;
   google.protobuf.Timestamp updated_at = 7;
+  // The specialist the session runs as; empty for the general agent.
+  string specialist = 8;
 }
 
 enum EventKind {
@@ -119,9 +137,22 @@ message CreateSessionRequest {
   string title = 2;
   // Working directory for file and shell tools; defaults to the node's.
   string workdir = 3;
+  // Run as this specialist (its model is the default for the session).
+  string specialist = 4;
 }
 
 message CreateSessionResponse {
+  Session session = 1;
+}
+
+message StartSessionRequest {
+  string text = 1;
+  // Overrides the specialist's or node's default model.
+  string model = 2;
+  string workdir = 3;
+}
+
+message StartSessionResponse {
   Session session = 1;
 }
 
@@ -175,4 +206,77 @@ message WatchResponse {
   SessionEvent event = 1;
   // Set whenever the session's status changes.
   Session session = 2;
+}
+
+// SpecialistPolicy tightens the running node's policy for a specialist. It can make a
+// tool ask or be denied, never allow what the node's own policy doesn't.
+message SpecialistPolicy {
+  repeated string allow = 1;
+  repeated string ask = 2;
+  repeated string deny = 3;
+}
+
+message Specialist {
+  // How users address it: @id. Lowercase letters, digits and dashes.
+  string id = 1;
+  string name = 2;
+  // What it's for; routing uses it.
+  string description = 3;
+  // Standing instructions from the user.
+  string instructions = 4;
+  // "provider:model"; empty uses the running node's default.
+  string model = 5;
+  // Tool-name patterns it may use; empty means all.
+  repeated string tools = 6;
+  // Capabilities a node needs to run it (e.g. "docker", "os:linux").
+  repeated string requires = 7;
+  // Pins it to one node (ID or name).
+  string node = 8;
+  SpecialistPolicy policy = 9;
+
+  // Output only.
+  // The node that wrote the current definition, and when.
+  string author = 10;
+  google.protobuf.Timestamp updated_at = 11;
+  // Whether this node can run it, and if not, why.
+  bool runs_here = 12;
+  string placement_note = 13;
+  // Names of the network's nodes that can run it.
+  repeated string runs_on = 14;
+}
+
+message ListSpecialistsRequest {}
+
+message ListSpecialistsResponse {
+  repeated Specialist specialists = 1;
+}
+
+message PutSpecialistRequest {
+  Specialist specialist = 1;
+}
+
+message PutSpecialistResponse {
+  Specialist specialist = 1;
+}
+
+message DeleteSpecialistRequest {
+  string id = 1;
+}
+
+message DeleteSpecialistResponse {}
+
+message ListMemoriesRequest {
+  // Empty for the general agent's memory.
+  string specialist = 1;
+  uint32 limit = 2;
+}
+
+message Memory {
+  string text = 1;
+  string author = 2;
+  google.protobuf.Timestamp time = 3;
+}
+
+message ListMemoriesResponse {
+  repeated Memory memories = 1;
 }

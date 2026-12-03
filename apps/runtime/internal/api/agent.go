@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -12,6 +13,7 @@ import (
 	"github.com/ascii-computer/teletype/apps/runtime/internal/agent"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/llm"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/policy"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/specialist"
 )
 
 // AgentService exposes agent sessions to local surfaces.
@@ -22,12 +24,13 @@ type AgentService struct {
 var _ teletypev1connect.AgentServiceHandler = (*AgentService)(nil)
 
 func agentError(err error) error {
+	var placement *agent.PlacementError
 	switch {
-	case errors.Is(err, agent.ErrNotFound), errors.Is(err, agent.ErrNoApproval):
+	case errors.Is(err, agent.ErrNotFound), errors.Is(err, agent.ErrNoApproval), errors.Is(err, specialist.ErrNotFound):
 		return connect.NewError(connect.CodeNotFound, err)
-	case errors.Is(err, agent.ErrBusy):
+	case errors.Is(err, agent.ErrBusy), errors.As(err, &placement):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
-	case errors.Is(err, agent.ErrEmpty), errors.Is(err, llm.ErrUnknownProvider):
+	case errors.Is(err, agent.ErrEmpty), errors.Is(err, llm.ErrUnknownProvider), errors.Is(err, specialist.ErrInvalid):
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	return connect.NewError(connect.CodeInternal, err)
@@ -42,13 +45,14 @@ func sessionToProto(in agent.Info) *teletypev1.Session {
 		st = teletypev1.SessionStatus_SESSION_STATUS_WAITING
 	}
 	return &teletypev1.Session{
-		Id:        in.ID,
-		Title:     in.Title,
-		Model:     in.Model,
-		Workdir:   in.WorkDir,
-		Status:    st,
-		CreatedAt: timestamppb.New(in.CreatedAt),
-		UpdatedAt: timestamppb.New(in.UpdatedAt),
+		Id:         in.ID,
+		Title:      in.Title,
+		Model:      in.Model,
+		Workdir:    in.WorkDir,
+		Status:     st,
+		CreatedAt:  timestamppb.New(in.CreatedAt),
+		UpdatedAt:  timestamppb.New(in.UpdatedAt),
+		Specialist: in.Specialist,
 	}
 }
 
@@ -103,11 +107,112 @@ func (s *AgentService) ListModels(context.Context, *connect.Request[teletypev1.L
 }
 
 func (s *AgentService) CreateSession(ctx context.Context, req *connect.Request[teletypev1.CreateSessionRequest]) (*connect.Response[teletypev1.CreateSessionResponse], error) {
-	in, err := s.Agents.Create(ctx, req.Msg.GetModel(), req.Msg.GetTitle(), req.Msg.GetWorkdir())
+	in, err := s.Agents.Create(ctx, agent.CreateOptions{
+		Model:      req.Msg.GetModel(),
+		Title:      req.Msg.GetTitle(),
+		WorkDir:    req.Msg.GetWorkdir(),
+		Specialist: req.Msg.GetSpecialist(),
+	})
 	if err != nil {
 		return nil, agentError(err)
 	}
 	return connect.NewResponse(&teletypev1.CreateSessionResponse{Session: sessionToProto(in)}), nil
+}
+
+func (s *AgentService) StartSession(ctx context.Context, req *connect.Request[teletypev1.StartSessionRequest]) (*connect.Response[teletypev1.StartSessionResponse], error) {
+	in, err := s.Agents.Start(ctx, agent.StartOptions{
+		Text:    req.Msg.GetText(),
+		Model:   req.Msg.GetModel(),
+		WorkDir: req.Msg.GetWorkdir(),
+	})
+	if err != nil {
+		return nil, agentError(err)
+	}
+	return connect.NewResponse(&teletypev1.StartSessionResponse{Session: sessionToProto(in)}), nil
+}
+
+func specialistToProto(v agent.SpecialistView) *teletypev1.Specialist {
+	return &teletypev1.Specialist{
+		Id:           v.ID,
+		Name:         v.Name,
+		Description:  v.Description,
+		Instructions: v.Instructions,
+		Model:        v.Model,
+		Tools:        v.Tools,
+		Requires:     v.Requires,
+		Node:         v.Node,
+		Policy: &teletypev1.SpecialistPolicy{
+			Allow: v.Policy.Allow,
+			Ask:   v.Policy.Ask,
+			Deny:  v.Policy.Deny,
+		},
+		Author:        v.Author.String(),
+		UpdatedAt:     timestamppb.New(time.UnixMilli(int64(v.HLC >> 16))),
+		RunsHere:      v.RunsHere,
+		PlacementNote: v.Reason,
+		RunsOn:        v.RunsOn,
+	}
+}
+
+func (s *AgentService) ListSpecialists(ctx context.Context, _ *connect.Request[teletypev1.ListSpecialistsRequest]) (*connect.Response[teletypev1.ListSpecialistsResponse], error) {
+	list, err := s.Agents.Specialists(ctx)
+	if err != nil {
+		return nil, agentError(err)
+	}
+	res := &teletypev1.ListSpecialistsResponse{}
+	for _, v := range list {
+		res.Specialists = append(res.Specialists, specialistToProto(v))
+	}
+	return connect.NewResponse(res), nil
+}
+
+func (s *AgentService) PutSpecialist(ctx context.Context, req *connect.Request[teletypev1.PutSpecialistRequest]) (*connect.Response[teletypev1.PutSpecialistResponse], error) {
+	p := req.Msg.GetSpecialist()
+	if p == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("specialist is required"))
+	}
+	v, err := s.Agents.PutSpecialist(ctx, specialist.Spec{
+		ID:           p.GetId(),
+		Name:         p.GetName(),
+		Description:  p.GetDescription(),
+		Instructions: p.GetInstructions(),
+		Model:        p.GetModel(),
+		Tools:        p.GetTools(),
+		Requires:     p.GetRequires(),
+		Node:         p.GetNode(),
+		Policy: policy.Rules{
+			Allow: p.GetPolicy().GetAllow(),
+			Ask:   p.GetPolicy().GetAsk(),
+			Deny:  p.GetPolicy().GetDeny(),
+		},
+	})
+	if err != nil {
+		return nil, agentError(err)
+	}
+	return connect.NewResponse(&teletypev1.PutSpecialistResponse{Specialist: specialistToProto(v)}), nil
+}
+
+func (s *AgentService) DeleteSpecialist(ctx context.Context, req *connect.Request[teletypev1.DeleteSpecialistRequest]) (*connect.Response[teletypev1.DeleteSpecialistResponse], error) {
+	if err := s.Agents.DeleteSpecialist(ctx, req.Msg.GetId()); err != nil {
+		return nil, agentError(err)
+	}
+	return connect.NewResponse(&teletypev1.DeleteSpecialistResponse{}), nil
+}
+
+func (s *AgentService) ListMemories(ctx context.Context, req *connect.Request[teletypev1.ListMemoriesRequest]) (*connect.Response[teletypev1.ListMemoriesResponse], error) {
+	limit := int(req.Msg.GetLimit())
+	if limit <= 0 || limit > 500 {
+		limit = 100
+	}
+	mems, err := s.Agents.Memories(ctx, req.Msg.GetSpecialist(), limit)
+	if err != nil {
+		return nil, agentError(err)
+	}
+	res := &teletypev1.ListMemoriesResponse{}
+	for _, m := range mems {
+		res.Memories = append(res.Memories, &teletypev1.Memory{Text: m.Text, Author: m.Author.String(), Time: timestamppb.New(m.Time)})
+	}
+	return connect.NewResponse(res), nil
 }
 
 func (s *AgentService) ListSessions(ctx context.Context, req *connect.Request[teletypev1.ListSessionsRequest]) (*connect.Response[teletypev1.ListSessionsResponse], error) {

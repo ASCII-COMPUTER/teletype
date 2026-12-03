@@ -1,12 +1,16 @@
 package daemon
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"sort"
 
 	"github.com/ascii-computer/teletype/apps/runtime/internal/config"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/identity"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/llm"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/peer"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/specialist"
 )
 
 // builtinProviders are available without configuration. Credentials come from the
@@ -56,4 +60,23 @@ func providerRegistry(cfg *config.Config) (*llm.Registry, error) {
 		}
 	}
 	return reg, nil
+}
+
+// memberNodes lists the network's nodes for specialist placement. This node's entry
+// uses its live capabilities (its published profile may lag); outside a network it's
+// the only node.
+func memberNodes(peers *peer.Manager, self identity.NodeID, name string, caps []string) func(context.Context) ([]specialist.Node, error) {
+	return func(ctx context.Context) ([]specialist.Node, error) {
+		nodes := []specialist.Node{{ID: self, Name: name, Capabilities: caps}}
+		mem, err := peers.Membership(ctx)
+		if err != nil {
+			return nodes, err
+		}
+		for _, m := range mem.Sorted() {
+			if m.ID != self {
+				nodes = append(nodes, specialist.Node{ID: m.ID, Name: m.Name, Capabilities: m.Capabilities})
+			}
+		}
+		return nodes, nil
+	}
 }

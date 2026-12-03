@@ -33,9 +33,11 @@ const usage = `teletype: an AI agent that runs on all your machines.
 Usage:
   teletype daemon [--data-dir DIR] [--listen ADDR] [--peer-listen ADDR] [--name NAME]
                                                                    run this node
-  teletype chat [--model PROVIDER:MODEL] [--session ID]            chat with the agent on this node
-  teletype ask [--model PROVIDER:MODEL] "QUESTION"                 one-shot question
+  teletype chat [@SPECIALIST] [--model PROVIDER:MODEL] [--session ID]
+                                                                   chat with the agent on this node
+  teletype ask [--model PROVIDER:MODEL] "[@SPECIALIST] QUESTION"   one-shot question
   teletype sessions                                                list recent agent sessions
+  teletype specialist ls|show|put|rm|memory                        manage specialists (permanent agents)
   teletype status                                                  show node + knowledge base status
   teletype invite [--ttl 15m]                                      create a one-time invite code
   teletype join CODE                                               join another node's network
@@ -68,6 +70,8 @@ func main() {
 		err = runChat(ctx, args)
 	case "ask":
 		err = runAsk(ctx, args)
+	case "specialist", "specialists":
+		err = runSpecialist(ctx, args)
 	case "sessions":
 		err = runSessions(ctx)
 	case "daemon":

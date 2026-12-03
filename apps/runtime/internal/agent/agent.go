@@ -17,6 +17,7 @@ import (
 	"github.com/ascii-computer/teletype/apps/runtime/internal/kb"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/llm"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/policy"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/specialist"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/tools"
 )
 
@@ -83,7 +84,14 @@ type Config struct {
 	OnAppend func()
 	// MaxSteps caps model calls per turn (default 200).
 	MaxSteps int
-	Log      *slog.Logger
+	// Self is this node, for specialist placement.
+	Self specialist.Node
+	// Members lists the network's nodes (with capabilities) to show where specialists
+	// can run. Optional.
+	Members func(ctx context.Context) ([]specialist.Node, error)
+	// RouterModel, if set, picks a specialist for new sessions that don't @mention one.
+	RouterModel string
+	Log         *slog.Logger
 }
 
 // Manager owns this node's sessions.
@@ -112,6 +120,10 @@ type session struct {
 	pending  map[string]chan approval
 	grants   map[string]bool // tools approved for the rest of the session
 	subs     map[chan Update]struct{}
+	// memory is the memory block of the system prompt, read once per loaded session
+	// so the prompt stays byte-stable (and cached) while new notes are saved.
+	memory       string
+	memoryLoaded bool
 }
 
 // NewManager creates a Manager. Sessions a previous run left mid-turn are marked
@@ -166,19 +178,39 @@ func newID() string {
 	return hex.EncodeToString(b)
 }
 
+// CreateOptions configure a new session. Zero values use the defaults.
+type CreateOptions struct {
+	Model   string
+	Title   string
+	WorkDir string
+	// Specialist runs the session as that specialist.
+	Specialist string
+}
+
 // Create starts a new, empty session.
-func (m *Manager) Create(ctx context.Context, model, title, workdir string) (Info, error) {
+func (m *Manager) Create(ctx context.Context, o CreateOptions) (Info, error) {
+	model := o.Model
+	if o.Specialist != "" {
+		d, err := m.placeHere(ctx, o.Specialist)
+		if err != nil {
+			return Info{}, err
+		}
+		if model == "" {
+			model = d.Model
+		}
+	}
 	if model == "" {
 		model = m.cfg.DefaultModel
 	}
 	if _, _, err := m.cfg.Providers.Resolve(model); err != nil {
 		return Info{}, err
 	}
+	workdir := o.WorkDir
 	if workdir == "" {
 		workdir = m.cfg.WorkDir
 	}
 	now := time.Now()
-	in := Info{ID: newID(), Title: title, Model: model, WorkDir: workdir, Status: StatusIdle, CreatedAt: now, UpdatedAt: now}
+	in := Info{ID: newID(), Title: o.Title, Model: model, WorkDir: workdir, Specialist: o.Specialist, Status: StatusIdle, CreatedAt: now, UpdatedAt: now}
 	if err := m.cfg.Store.create(ctx, in); err != nil {
 		return Info{}, err
 	}
@@ -428,7 +460,12 @@ func (s *session) runTurn(ctx context.Context) {
 		s.emit(Event{Kind: EventError, Text: err.Error()})
 		return
 	}
-	env := &tools.Env{WorkDir: s.info.WorkDir, Store: m.cfg.KB, OnAppend: m.cfg.OnAppend}
+	rt, err := s.prepare(ctx)
+	if err != nil {
+		s.emit(Event{Kind: EventError, Text: err.Error()})
+		return
+	}
+	env := &tools.Env{WorkDir: s.info.WorkDir, Store: m.cfg.KB, OnAppend: m.cfg.OnAppend, Specialist: s.info.Specialist}
 	var usage llm.Usage
 	// answeredBy is the model that actually answered (it can differ after a server-side fallback).
 	answeredBy := model
@@ -442,9 +479,9 @@ func (s *session) runTurn(ctx context.Context) {
 		s.mu.Unlock()
 		res, err := provider.Stream(ctx, llm.Request{
 			Model:    model,
-			System:   m.systemPrompt(s.info),
+			System:   rt.system,
 			Messages: msgs,
-			Tools:    m.cfg.Tools.Defs(),
+			Tools:    rt.tools.Defs(),
 			Effort:   m.cfg.Effort,
 		}, func(ev llm.Event) {
 			kind := EventTextDelta
@@ -521,7 +558,7 @@ func (s *session) runTurn(ctx context.Context) {
 		}
 		results := make([]llm.Block, 0, len(uses))
 		for _, tu := range uses {
-			results = append(results, s.callTool(ctx, env, tu))
+			results = append(results, s.callTool(ctx, env, rt, tu))
 		}
 		if err := s.addMessage(llm.Message{Role: llm.RoleUser, Blocks: results}); err != nil {
 			s.emit(Event{Kind: EventError, Text: "storing message: " + err.Error()})
@@ -548,7 +585,7 @@ func (s *session) answerAll(uses []llm.Block, reason string) error {
 }
 
 // callTool runs one tool call through validation and policy, and returns its result.
-func (s *session) callTool(ctx context.Context, env *tools.Env, tu llm.Block) llm.Block {
+func (s *session) callTool(ctx context.Context, env *tools.Env, rt *turnSetup, tu llm.Block) llm.Block {
 	m := s.m
 	fail := func(msg string) llm.Block {
 		s.emit(Event{Kind: EventToolResult, CallID: tu.ID, Tool: tu.Name, Text: msg, IsError: true})
@@ -557,7 +594,7 @@ func (s *session) callTool(ctx context.Context, env *tools.Env, tu llm.Block) ll
 	if ctx.Err() != nil {
 		return llm.Block{Type: llm.BlockToolResult, ToolUseID: tu.ID, Text: "not run: cancelled", IsError: true}
 	}
-	tool, ok := m.cfg.Tools.Get(tu.Name)
+	tool, ok := rt.tools.Get(tu.Name)
 	if !ok {
 		s.emit(Event{Kind: EventToolCall, CallID: tu.ID, Tool: tu.Name, Input: tu.Input, Decision: policy.Deny})
 		return fail(fmt.Sprintf("unknown tool %q", tu.Name))
@@ -567,7 +604,7 @@ func (s *session) callTool(ctx context.Context, env *tools.Env, tu llm.Block) ll
 		return fail(err.Error() + "; call the tool again with valid arguments")
 	}
 
-	decision, reason := m.cfg.Policy.Decide(tool)
+	decision, reason := policy.Narrowed(m.cfg.Policy, rt.policy, tool)
 	s.mu.Lock()
 	if decision == policy.Ask && s.grants[tool.Name] {
 		decision, reason = policy.Allow, "approved for this session"

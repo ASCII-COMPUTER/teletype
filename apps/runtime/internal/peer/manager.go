@@ -53,6 +53,8 @@ type Config struct {
 	RelayURL string
 	// DisableLAN turns off LAN discovery.
 	DisableLAN bool
+	// Capabilities are published in this node's profile, for specialist placement.
+	Capabilities []string
 	// LANGroup overrides the LAN discovery multicast group and port (tests).
 	LANGroup netip.AddrPort
 	// SyncInterval is how often to sync with every member (default 30s). Notifications
@@ -285,13 +287,14 @@ func (m *Manager) PublishProfile(ctx context.Context) error {
 		return nil
 	}
 	p := network.ProfilePayload{
-		NetworkID: networkID,
-		Name:      m.cfg.Name,
-		Addrs:     m.AdvertisedAddrs(),
-		Relays:    m.advertisedRelays(),
-		OS:        runtime.GOOS,
-		Arch:      runtime.GOARCH,
-		Version:   version.String(),
+		NetworkID:    networkID,
+		Name:         m.cfg.Name,
+		Addrs:        m.AdvertisedAddrs(),
+		Relays:       m.advertisedRelays(),
+		OS:           runtime.GOOS,
+		Arch:         runtime.GOARCH,
+		Version:      version.String(),
+		Capabilities: m.cfg.Capabilities,
 	}
 	entries, err := m.cfg.Store.ListKinds(ctx, network.KindNodeProfile)
 	if err != nil {
@@ -299,7 +302,7 @@ func (m *Manager) PublishProfile(ctx context.Context) error {
 	}
 	if prev, ok := network.LatestOwnProfile(entries, m.cfg.Identity.ID(), networkID); ok &&
 		prev.Name == p.Name && slices.Equal(prev.Addrs, p.Addrs) && slices.Equal(prev.Relays, p.Relays) &&
-		prev.Version == p.Version &&
+		prev.Version == p.Version && slices.Equal(prev.Capabilities, p.Capabilities) &&
 		prev.OS == p.OS && prev.Arch == p.Arch {
 		return nil
 	}

@@ -55,6 +55,12 @@ type Config struct {
 	WorkDir string `json:"workdir,omitempty"`
 	// Policy overrides which tools run without asking: lists of tool-name patterns.
 	Policy Policy `json:"policy,omitempty"`
+	// Capabilities adds to the capabilities this node detects (os:..., arch:..., and
+	// commands like docker or git on the PATH). Specialists list what they require.
+	Capabilities []string `json:"capabilities,omitempty"`
+	// RouterModel, if set, picks a specialist for new sessions that don't @mention one
+	// (a small, fast model is enough).
+	RouterModel string `json:"router_model,omitempty"`
 }
 
 // Provider configures a model provider.

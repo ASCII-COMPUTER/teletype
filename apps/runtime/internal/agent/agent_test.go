@@ -15,6 +15,7 @@ import (
 	"github.com/ascii-computer/teletype/apps/runtime/internal/kb"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/llm"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/policy"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/specialist"
 )
 
 // script is a fake provider that replays canned responses and records requests.
@@ -77,9 +78,16 @@ type harness struct {
 	store  *Store
 	dir    string
 	dbPath string
+	tweak  func(*Config)
 }
 
 func newHarness(t *testing.T, rules policy.Rules, responses ...*llm.Response) *harness {
+	t.Helper()
+	return newHarnessCfg(t, rules, nil, responses...)
+}
+
+// newHarnessCfg is newHarness with a hook to adjust the manager config.
+func newHarnessCfg(t *testing.T, rules policy.Rules, tweak func(*Config), responses ...*llm.Response) *harness {
 	t.Helper()
 	dir := t.TempDir()
 	ident, _ := identity.FromSeed(bytes.Repeat([]byte{1}, 32))
@@ -88,7 +96,7 @@ func newHarness(t *testing.T, rules policy.Rules, responses ...*llm.Response) *h
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { kbs.Close() })
-	h := &harness{p: &script{responses: responses}, kb: kbs, dir: dir, dbPath: filepath.Join(dir, "agent.db")}
+	h := &harness{p: &script{responses: responses}, kb: kbs, dir: dir, dbPath: filepath.Join(dir, "agent.db"), tweak: tweak}
 	h.open(t, rules)
 	return h
 }
@@ -101,7 +109,12 @@ func (h *harness) open(t *testing.T, rules policy.Rules) {
 	}
 	reg := llm.NewRegistry()
 	reg.Add(h.p)
-	m, err := NewManager(Config{Store: store, KB: h.kb, Providers: reg, DefaultModel: "fake:model", WorkDir: h.dir, Policy: rules, NodeName: "test"})
+	cfg := Config{Store: store, KB: h.kb, Providers: reg, DefaultModel: "fake:model", WorkDir: h.dir, Policy: rules, NodeName: "test"}
+	cfg.Self = specialist.Node{ID: h.kb.Self(), Name: "test", Capabilities: []string{"os:linux", "docker"}}
+	if h.tweak != nil {
+		h.tweak(&cfg)
+	}
+	m, err := NewManager(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +193,7 @@ func TestTurnWithReadOnlyTool(t *testing.T) {
 	h := newHarness(t, policy.Rules{}, toolCall("c1", "fs_list", `{}`), text("Your directory has notes.txt."))
 	os.WriteFile(filepath.Join(h.dir, "notes.txt"), []byte("hi"), 0o644)
 
-	s, err := h.m.Create(ctx, "", "", "")
+	s, err := h.m.Create(ctx, CreateOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,7 +243,7 @@ func TestApprovals(t *testing.T) {
 		toolCall("c4", "fs_write", `{"path":"d.txt","content":"four"}`),
 		text("done"),
 	)
-	s, _ := h.m.Create(ctx, "", "", "")
+	s, _ := h.m.Create(ctx, CreateOptions{})
 	if err := h.m.Send(ctx, s.ID, "write files"); err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +298,7 @@ func TestPolicyRules(t *testing.T) {
 		toolCall("c2", "shell", `{"command":"echo hi"}`),
 		text("ok"),
 	)
-	s, _ := h.m.Create(ctx, "", "", "")
+	s, _ := h.m.Create(ctx, CreateOptions{})
 	h.m.Send(ctx, s.ID, "go")
 	evs := collect(t, h.m, s.ID, isDone)
 	var results []Event
@@ -308,7 +321,7 @@ func TestInvalidInputAndTruncatedCallsDontRun(t *testing.T) {
 		truncated,
 		text("ok"),
 	)
-	s, _ := h.m.Create(ctx, "", "", "")
+	s, _ := h.m.Create(ctx, CreateOptions{})
 	h.m.Send(ctx, s.ID, "go")
 	collect(t, h.m, s.ID, isDone)
 	for _, name := range []string{"x.txt", "t.txt"} {
@@ -334,7 +347,7 @@ func TestInvalidInputAndTruncatedCallsDontRun(t *testing.T) {
 func TestCancelWhileWaitingThenContinue(t *testing.T) {
 	ctx := context.Background()
 	h := newHarness(t, policy.Rules{}, toolCall("c1", "shell", `{"command":"echo hi"}`), text("fine"))
-	s, _ := h.m.Create(ctx, "", "", "")
+	s, _ := h.m.Create(ctx, CreateOptions{})
 	h.m.Send(ctx, s.ID, "run something")
 	waitPending(t, h.m, s.ID, "c1")
 	if err := h.m.Cancel(s.ID); err != nil {
@@ -357,7 +370,7 @@ func TestCancelWhileWaitingThenContinue(t *testing.T) {
 func TestRestartMarksInterruptedAndRecovers(t *testing.T) {
 	ctx := context.Background()
 	h := newHarness(t, policy.Rules{}, toolCall("c1", "shell", `{"command":"echo hi"}`), text("ok"))
-	s, _ := h.m.Create(ctx, "", "", "")
+	s, _ := h.m.Create(ctx, CreateOptions{})
 	h.m.Send(ctx, s.ID, "run something")
 	waitPending(t, h.m, s.ID, "c1")
 
@@ -385,7 +398,7 @@ func TestWatchStreamsDeltasAndStatus(t *testing.T) {
 	ctx := context.Background()
 	h := newHarness(t, policy.Rules{}, text("hello there"))
 	h.p.block = make(chan struct{})
-	s, _ := h.m.Create(ctx, "", "", "")
+	s, _ := h.m.Create(ctx, CreateOptions{})
 	wctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	_, ch, err := h.m.Watch(wctx, s.ID, 0)
@@ -412,7 +425,7 @@ func TestWatchStreamsDeltasAndStatus(t *testing.T) {
 
 func TestUnknownModelRejected(t *testing.T) {
 	h := newHarness(t, policy.Rules{})
-	if _, err := h.m.Create(context.Background(), "nope:model", "", ""); err == nil {
+	if _, err := h.m.Create(context.Background(), CreateOptions{Model: "nope:model"}); err == nil {
 		t.Fatal("created a session with an unknown provider")
 	}
 }

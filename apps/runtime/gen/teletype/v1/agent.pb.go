@@ -213,11 +213,13 @@ type Session struct {
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Title string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
 	// "provider:model", e.g. "anthropic:claude-opus-5-5".
-	Model         string                 `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`
-	Workdir       string                 `protobuf:"bytes,4,opt,name=workdir,proto3" json:"workdir,omitempty"`
-	Status        SessionStatus          `protobuf:"varint,5,opt,name=status,proto3,enum=teletype.v1.SessionStatus" json:"status,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	Model     string                 `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`
+	Workdir   string                 `protobuf:"bytes,4,opt,name=workdir,proto3" json:"workdir,omitempty"`
+	Status    SessionStatus          `protobuf:"varint,5,opt,name=status,proto3,enum=teletype.v1.SessionStatus" json:"status,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// The specialist the session runs as; empty for the general agent.
+	Specialist    string `protobuf:"bytes,8,opt,name=specialist,proto3" json:"specialist,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -299,6 +301,13 @@ func (x *Session) GetUpdatedAt() *timestamppb.Timestamp {
 		return x.UpdatedAt
 	}
 	return nil
+}
+
+func (x *Session) GetSpecialist() string {
+	if x != nil {
+		return x.Specialist
+	}
+	return ""
 }
 
 type Usage struct {
@@ -590,7 +599,9 @@ type CreateSessionRequest struct {
 	Model string `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
 	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
 	// Working directory for file and shell tools; defaults to the node's.
-	Workdir       string `protobuf:"bytes,3,opt,name=workdir,proto3" json:"workdir,omitempty"`
+	Workdir string `protobuf:"bytes,3,opt,name=workdir,proto3" json:"workdir,omitempty"`
+	// Run as this specialist (its model is the default for the session).
+	Specialist    string `protobuf:"bytes,4,opt,name=specialist,proto3" json:"specialist,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -646,6 +657,13 @@ func (x *CreateSessionRequest) GetWorkdir() string {
 	return ""
 }
 
+func (x *CreateSessionRequest) GetSpecialist() string {
+	if x != nil {
+		return x.Specialist
+	}
+	return ""
+}
+
 type CreateSessionResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Session       *Session               `protobuf:"bytes,1,opt,name=session,proto3" json:"session,omitempty"`
@@ -690,6 +708,111 @@ func (x *CreateSessionResponse) GetSession() *Session {
 	return nil
 }
 
+type StartSessionRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Text  string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	// Overrides the specialist's or node's default model.
+	Model         string `protobuf:"bytes,2,opt,name=model,proto3" json:"model,omitempty"`
+	Workdir       string `protobuf:"bytes,3,opt,name=workdir,proto3" json:"workdir,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartSessionRequest) Reset() {
+	*x = StartSessionRequest{}
+	mi := &file_teletype_v1_agent_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartSessionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartSessionRequest) ProtoMessage() {}
+
+func (x *StartSessionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_agent_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartSessionRequest.ProtoReflect.Descriptor instead.
+func (*StartSessionRequest) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *StartSessionRequest) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *StartSessionRequest) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *StartSessionRequest) GetWorkdir() string {
+	if x != nil {
+		return x.Workdir
+	}
+	return ""
+}
+
+type StartSessionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Session       *Session               `protobuf:"bytes,1,opt,name=session,proto3" json:"session,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartSessionResponse) Reset() {
+	*x = StartSessionResponse{}
+	mi := &file_teletype_v1_agent_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartSessionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartSessionResponse) ProtoMessage() {}
+
+func (x *StartSessionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_agent_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartSessionResponse.ProtoReflect.Descriptor instead.
+func (*StartSessionResponse) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *StartSessionResponse) GetSession() *Session {
+	if x != nil {
+		return x.Session
+	}
+	return nil
+}
+
 type ListSessionsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Limit         uint32                 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
@@ -699,7 +822,7 @@ type ListSessionsRequest struct {
 
 func (x *ListSessionsRequest) Reset() {
 	*x = ListSessionsRequest{}
-	mi := &file_teletype_v1_agent_proto_msgTypes[7]
+	mi := &file_teletype_v1_agent_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -711,7 +834,7 @@ func (x *ListSessionsRequest) String() string {
 func (*ListSessionsRequest) ProtoMessage() {}
 
 func (x *ListSessionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_teletype_v1_agent_proto_msgTypes[7]
+	mi := &file_teletype_v1_agent_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -724,7 +847,7 @@ func (x *ListSessionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSessionsRequest.ProtoReflect.Descriptor instead.
 func (*ListSessionsRequest) Descriptor() ([]byte, []int) {
-	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{7}
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListSessionsRequest) GetLimit() uint32 {
@@ -743,7 +866,7 @@ type ListSessionsResponse struct {
 
 func (x *ListSessionsResponse) Reset() {
 	*x = ListSessionsResponse{}
-	mi := &file_teletype_v1_agent_proto_msgTypes[8]
+	mi := &file_teletype_v1_agent_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -755,7 +878,7 @@ func (x *ListSessionsResponse) String() string {
 func (*ListSessionsResponse) ProtoMessage() {}
 
 func (x *ListSessionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_teletype_v1_agent_proto_msgTypes[8]
+	mi := &file_teletype_v1_agent_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -768,7 +891,7 @@ func (x *ListSessionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSessionsResponse.ProtoReflect.Descriptor instead.
 func (*ListSessionsResponse) Descriptor() ([]byte, []int) {
-	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{8}
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ListSessionsResponse) GetSessions() []*Session {
@@ -787,7 +910,7 @@ type GetSessionRequest struct {
 
 func (x *GetSessionRequest) Reset() {
 	*x = GetSessionRequest{}
-	mi := &file_teletype_v1_agent_proto_msgTypes[9]
+	mi := &file_teletype_v1_agent_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -799,7 +922,7 @@ func (x *GetSessionRequest) String() string {
 func (*GetSessionRequest) ProtoMessage() {}
 
 func (x *GetSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_teletype_v1_agent_proto_msgTypes[9]
+	mi := &file_teletype_v1_agent_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -812,7 +935,7 @@ func (x *GetSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSessionRequest.ProtoReflect.Descriptor instead.
 func (*GetSessionRequest) Descriptor() ([]byte, []int) {
-	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{9}
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GetSessionRequest) GetId() string {
@@ -832,7 +955,7 @@ type GetSessionResponse struct {
 
 func (x *GetSessionResponse) Reset() {
 	*x = GetSessionResponse{}
-	mi := &file_teletype_v1_agent_proto_msgTypes[10]
+	mi := &file_teletype_v1_agent_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -844,7 +967,7 @@ func (x *GetSessionResponse) String() string {
 func (*GetSessionResponse) ProtoMessage() {}
 
 func (x *GetSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_teletype_v1_agent_proto_msgTypes[10]
+	mi := &file_teletype_v1_agent_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -857,7 +980,7 @@ func (x *GetSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSessionResponse.ProtoReflect.Descriptor instead.
 func (*GetSessionResponse) Descriptor() ([]byte, []int) {
-	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{10}
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetSessionResponse) GetSession() *Session {
@@ -884,7 +1007,7 @@ type SendMessageRequest struct {
 
 func (x *SendMessageRequest) Reset() {
 	*x = SendMessageRequest{}
-	mi := &file_teletype_v1_agent_proto_msgTypes[11]
+	mi := &file_teletype_v1_agent_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -896,7 +1019,7 @@ func (x *SendMessageRequest) String() string {
 func (*SendMessageRequest) ProtoMessage() {}
 
 func (x *SendMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_teletype_v1_agent_proto_msgTypes[11]
+	mi := &file_teletype_v1_agent_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -909,7 +1032,7 @@ func (x *SendMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendMessageRequest.ProtoReflect.Descriptor instead.
 func (*SendMessageRequest) Descriptor() ([]byte, []int) {
-	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{11}
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SendMessageRequest) GetSessionId() string {
@@ -934,7 +1057,7 @@ type SendMessageResponse struct {
 
 func (x *SendMessageResponse) Reset() {
 	*x = SendMessageResponse{}
-	mi := &file_teletype_v1_agent_proto_msgTypes[12]
+	mi := &file_teletype_v1_agent_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -946,7 +1069,7 @@ func (x *SendMessageResponse) String() string {
 func (*SendMessageResponse) ProtoMessage() {}
 
 func (x *SendMessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_teletype_v1_agent_proto_msgTypes[12]
+	mi := &file_teletype_v1_agent_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -959,7 +1082,7 @@ func (x *SendMessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendMessageResponse.ProtoReflect.Descriptor instead.
 func (*SendMessageResponse) Descriptor() ([]byte, []int) {
-	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{12}
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{14}
 }
 
 type RespondRequest struct {
@@ -975,7 +1098,7 @@ type RespondRequest struct {
 
 func (x *RespondRequest) Reset() {
 	*x = RespondRequest{}
-	mi := &file_teletype_v1_agent_proto_msgTypes[13]
+	mi := &file_teletype_v1_agent_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -987,7 +1110,7 @@ func (x *RespondRequest) String() string {
 func (*RespondRequest) ProtoMessage() {}
 
 func (x *RespondRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_teletype_v1_agent_proto_msgTypes[13]
+	mi := &file_teletype_v1_agent_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1000,7 +1123,7 @@ func (x *RespondRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RespondRequest.ProtoReflect.Descriptor instead.
 func (*RespondRequest) Descriptor() ([]byte, []int) {
-	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{13}
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *RespondRequest) GetSessionId() string {
@@ -1039,7 +1162,7 @@ type RespondResponse struct {
 
 func (x *RespondResponse) Reset() {
 	*x = RespondResponse{}
-	mi := &file_teletype_v1_agent_proto_msgTypes[14]
+	mi := &file_teletype_v1_agent_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1051,7 +1174,7 @@ func (x *RespondResponse) String() string {
 func (*RespondResponse) ProtoMessage() {}
 
 func (x *RespondResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_teletype_v1_agent_proto_msgTypes[14]
+	mi := &file_teletype_v1_agent_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1064,7 +1187,7 @@ func (x *RespondResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RespondResponse.ProtoReflect.Descriptor instead.
 func (*RespondResponse) Descriptor() ([]byte, []int) {
-	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{14}
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{16}
 }
 
 type CancelRequest struct {
@@ -1076,7 +1199,7 @@ type CancelRequest struct {
 
 func (x *CancelRequest) Reset() {
 	*x = CancelRequest{}
-	mi := &file_teletype_v1_agent_proto_msgTypes[15]
+	mi := &file_teletype_v1_agent_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1088,7 +1211,7 @@ func (x *CancelRequest) String() string {
 func (*CancelRequest) ProtoMessage() {}
 
 func (x *CancelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_teletype_v1_agent_proto_msgTypes[15]
+	mi := &file_teletype_v1_agent_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1101,7 +1224,7 @@ func (x *CancelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelRequest.ProtoReflect.Descriptor instead.
 func (*CancelRequest) Descriptor() ([]byte, []int) {
-	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{15}
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *CancelRequest) GetSessionId() string {
@@ -1119,7 +1242,7 @@ type CancelResponse struct {
 
 func (x *CancelResponse) Reset() {
 	*x = CancelResponse{}
-	mi := &file_teletype_v1_agent_proto_msgTypes[16]
+	mi := &file_teletype_v1_agent_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1131,7 +1254,7 @@ func (x *CancelResponse) String() string {
 func (*CancelResponse) ProtoMessage() {}
 
 func (x *CancelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_teletype_v1_agent_proto_msgTypes[16]
+	mi := &file_teletype_v1_agent_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1144,7 +1267,7 @@ func (x *CancelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelResponse.ProtoReflect.Descriptor instead.
 func (*CancelResponse) Descriptor() ([]byte, []int) {
-	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{16}
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{18}
 }
 
 type WatchRequest struct {
@@ -1158,7 +1281,7 @@ type WatchRequest struct {
 
 func (x *WatchRequest) Reset() {
 	*x = WatchRequest{}
-	mi := &file_teletype_v1_agent_proto_msgTypes[17]
+	mi := &file_teletype_v1_agent_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1170,7 +1293,7 @@ func (x *WatchRequest) String() string {
 func (*WatchRequest) ProtoMessage() {}
 
 func (x *WatchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_teletype_v1_agent_proto_msgTypes[17]
+	mi := &file_teletype_v1_agent_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1183,7 +1306,7 @@ func (x *WatchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchRequest.ProtoReflect.Descriptor instead.
 func (*WatchRequest) Descriptor() ([]byte, []int) {
-	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{17}
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *WatchRequest) GetSessionId() string {
@@ -1211,7 +1334,7 @@ type WatchResponse struct {
 
 func (x *WatchResponse) Reset() {
 	*x = WatchResponse{}
-	mi := &file_teletype_v1_agent_proto_msgTypes[18]
+	mi := &file_teletype_v1_agent_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1223,7 +1346,7 @@ func (x *WatchResponse) String() string {
 func (*WatchResponse) ProtoMessage() {}
 
 func (x *WatchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_teletype_v1_agent_proto_msgTypes[18]
+	mi := &file_teletype_v1_agent_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1236,7 +1359,7 @@ func (x *WatchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchResponse.ProtoReflect.Descriptor instead.
 func (*WatchResponse) Descriptor() ([]byte, []int) {
-	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{18}
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *WatchResponse) GetEvent() *SessionEvent {
@@ -1253,11 +1376,637 @@ func (x *WatchResponse) GetSession() *Session {
 	return nil
 }
 
+// SpecialistPolicy tightens the running node's policy for a specialist. It can make a
+// tool ask or be denied, never allow what the node's own policy doesn't.
+type SpecialistPolicy struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Allow         []string               `protobuf:"bytes,1,rep,name=allow,proto3" json:"allow,omitempty"`
+	Ask           []string               `protobuf:"bytes,2,rep,name=ask,proto3" json:"ask,omitempty"`
+	Deny          []string               `protobuf:"bytes,3,rep,name=deny,proto3" json:"deny,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SpecialistPolicy) Reset() {
+	*x = SpecialistPolicy{}
+	mi := &file_teletype_v1_agent_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SpecialistPolicy) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SpecialistPolicy) ProtoMessage() {}
+
+func (x *SpecialistPolicy) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_agent_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SpecialistPolicy.ProtoReflect.Descriptor instead.
+func (*SpecialistPolicy) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *SpecialistPolicy) GetAllow() []string {
+	if x != nil {
+		return x.Allow
+	}
+	return nil
+}
+
+func (x *SpecialistPolicy) GetAsk() []string {
+	if x != nil {
+		return x.Ask
+	}
+	return nil
+}
+
+func (x *SpecialistPolicy) GetDeny() []string {
+	if x != nil {
+		return x.Deny
+	}
+	return nil
+}
+
+type Specialist struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// How users address it: @id. Lowercase letters, digits and dashes.
+	Id   string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// What it's for; routing uses it.
+	Description string `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	// Standing instructions from the user.
+	Instructions string `protobuf:"bytes,4,opt,name=instructions,proto3" json:"instructions,omitempty"`
+	// "provider:model"; empty uses the running node's default.
+	Model string `protobuf:"bytes,5,opt,name=model,proto3" json:"model,omitempty"`
+	// Tool-name patterns it may use; empty means all.
+	Tools []string `protobuf:"bytes,6,rep,name=tools,proto3" json:"tools,omitempty"`
+	// Capabilities a node needs to run it (e.g. "docker", "os:linux").
+	Requires []string `protobuf:"bytes,7,rep,name=requires,proto3" json:"requires,omitempty"`
+	// Pins it to one node (ID or name).
+	Node   string            `protobuf:"bytes,8,opt,name=node,proto3" json:"node,omitempty"`
+	Policy *SpecialistPolicy `protobuf:"bytes,9,opt,name=policy,proto3" json:"policy,omitempty"`
+	// Output only.
+	// The node that wrote the current definition, and when.
+	Author    string                 `protobuf:"bytes,10,opt,name=author,proto3" json:"author,omitempty"`
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// Whether this node can run it, and if not, why.
+	RunsHere      bool   `protobuf:"varint,12,opt,name=runs_here,json=runsHere,proto3" json:"runs_here,omitempty"`
+	PlacementNote string `protobuf:"bytes,13,opt,name=placement_note,json=placementNote,proto3" json:"placement_note,omitempty"`
+	// Names of the network's nodes that can run it.
+	RunsOn        []string `protobuf:"bytes,14,rep,name=runs_on,json=runsOn,proto3" json:"runs_on,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Specialist) Reset() {
+	*x = Specialist{}
+	mi := &file_teletype_v1_agent_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Specialist) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Specialist) ProtoMessage() {}
+
+func (x *Specialist) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_agent_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Specialist.ProtoReflect.Descriptor instead.
+func (*Specialist) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *Specialist) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Specialist) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Specialist) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *Specialist) GetInstructions() string {
+	if x != nil {
+		return x.Instructions
+	}
+	return ""
+}
+
+func (x *Specialist) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *Specialist) GetTools() []string {
+	if x != nil {
+		return x.Tools
+	}
+	return nil
+}
+
+func (x *Specialist) GetRequires() []string {
+	if x != nil {
+		return x.Requires
+	}
+	return nil
+}
+
+func (x *Specialist) GetNode() string {
+	if x != nil {
+		return x.Node
+	}
+	return ""
+}
+
+func (x *Specialist) GetPolicy() *SpecialistPolicy {
+	if x != nil {
+		return x.Policy
+	}
+	return nil
+}
+
+func (x *Specialist) GetAuthor() string {
+	if x != nil {
+		return x.Author
+	}
+	return ""
+}
+
+func (x *Specialist) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *Specialist) GetRunsHere() bool {
+	if x != nil {
+		return x.RunsHere
+	}
+	return false
+}
+
+func (x *Specialist) GetPlacementNote() string {
+	if x != nil {
+		return x.PlacementNote
+	}
+	return ""
+}
+
+func (x *Specialist) GetRunsOn() []string {
+	if x != nil {
+		return x.RunsOn
+	}
+	return nil
+}
+
+type ListSpecialistsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSpecialistsRequest) Reset() {
+	*x = ListSpecialistsRequest{}
+	mi := &file_teletype_v1_agent_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSpecialistsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSpecialistsRequest) ProtoMessage() {}
+
+func (x *ListSpecialistsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_agent_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSpecialistsRequest.ProtoReflect.Descriptor instead.
+func (*ListSpecialistsRequest) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{23}
+}
+
+type ListSpecialistsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Specialists   []*Specialist          `protobuf:"bytes,1,rep,name=specialists,proto3" json:"specialists,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSpecialistsResponse) Reset() {
+	*x = ListSpecialistsResponse{}
+	mi := &file_teletype_v1_agent_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSpecialistsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSpecialistsResponse) ProtoMessage() {}
+
+func (x *ListSpecialistsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_agent_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSpecialistsResponse.ProtoReflect.Descriptor instead.
+func (*ListSpecialistsResponse) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ListSpecialistsResponse) GetSpecialists() []*Specialist {
+	if x != nil {
+		return x.Specialists
+	}
+	return nil
+}
+
+type PutSpecialistRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Specialist    *Specialist            `protobuf:"bytes,1,opt,name=specialist,proto3" json:"specialist,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PutSpecialistRequest) Reset() {
+	*x = PutSpecialistRequest{}
+	mi := &file_teletype_v1_agent_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PutSpecialistRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PutSpecialistRequest) ProtoMessage() {}
+
+func (x *PutSpecialistRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_agent_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PutSpecialistRequest.ProtoReflect.Descriptor instead.
+func (*PutSpecialistRequest) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *PutSpecialistRequest) GetSpecialist() *Specialist {
+	if x != nil {
+		return x.Specialist
+	}
+	return nil
+}
+
+type PutSpecialistResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Specialist    *Specialist            `protobuf:"bytes,1,opt,name=specialist,proto3" json:"specialist,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PutSpecialistResponse) Reset() {
+	*x = PutSpecialistResponse{}
+	mi := &file_teletype_v1_agent_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PutSpecialistResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PutSpecialistResponse) ProtoMessage() {}
+
+func (x *PutSpecialistResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_agent_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PutSpecialistResponse.ProtoReflect.Descriptor instead.
+func (*PutSpecialistResponse) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *PutSpecialistResponse) GetSpecialist() *Specialist {
+	if x != nil {
+		return x.Specialist
+	}
+	return nil
+}
+
+type DeleteSpecialistRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteSpecialistRequest) Reset() {
+	*x = DeleteSpecialistRequest{}
+	mi := &file_teletype_v1_agent_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteSpecialistRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteSpecialistRequest) ProtoMessage() {}
+
+func (x *DeleteSpecialistRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_agent_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteSpecialistRequest.ProtoReflect.Descriptor instead.
+func (*DeleteSpecialistRequest) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *DeleteSpecialistRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type DeleteSpecialistResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteSpecialistResponse) Reset() {
+	*x = DeleteSpecialistResponse{}
+	mi := &file_teletype_v1_agent_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteSpecialistResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteSpecialistResponse) ProtoMessage() {}
+
+func (x *DeleteSpecialistResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_agent_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteSpecialistResponse.ProtoReflect.Descriptor instead.
+func (*DeleteSpecialistResponse) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{28}
+}
+
+type ListMemoriesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty for the general agent's memory.
+	Specialist    string `protobuf:"bytes,1,opt,name=specialist,proto3" json:"specialist,omitempty"`
+	Limit         uint32 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMemoriesRequest) Reset() {
+	*x = ListMemoriesRequest{}
+	mi := &file_teletype_v1_agent_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMemoriesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMemoriesRequest) ProtoMessage() {}
+
+func (x *ListMemoriesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_agent_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMemoriesRequest.ProtoReflect.Descriptor instead.
+func (*ListMemoriesRequest) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *ListMemoriesRequest) GetSpecialist() string {
+	if x != nil {
+		return x.Specialist
+	}
+	return ""
+}
+
+func (x *ListMemoriesRequest) GetLimit() uint32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type Memory struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Text          string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	Author        string                 `protobuf:"bytes,2,opt,name=author,proto3" json:"author,omitempty"`
+	Time          *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=time,proto3" json:"time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Memory) Reset() {
+	*x = Memory{}
+	mi := &file_teletype_v1_agent_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Memory) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Memory) ProtoMessage() {}
+
+func (x *Memory) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_agent_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Memory.ProtoReflect.Descriptor instead.
+func (*Memory) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *Memory) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *Memory) GetAuthor() string {
+	if x != nil {
+		return x.Author
+	}
+	return ""
+}
+
+func (x *Memory) GetTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Time
+	}
+	return nil
+}
+
+type ListMemoriesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Memories      []*Memory              `protobuf:"bytes,1,rep,name=memories,proto3" json:"memories,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMemoriesResponse) Reset() {
+	*x = ListMemoriesResponse{}
+	mi := &file_teletype_v1_agent_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMemoriesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMemoriesResponse) ProtoMessage() {}
+
+func (x *ListMemoriesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_agent_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMemoriesResponse.ProtoReflect.Descriptor instead.
+func (*ListMemoriesResponse) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *ListMemoriesResponse) GetMemories() []*Memory {
+	if x != nil {
+		return x.Memories
+	}
+	return nil
+}
+
 var File_teletype_v1_agent_proto protoreflect.FileDescriptor
 
 const file_teletype_v1_agent_proto_rawDesc = "" +
 	"\n" +
-	"\x17teletype/v1/agent.proto\x12\vteletype.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x89\x02\n" +
+	"\x17teletype/v1/agent.proto\x12\vteletype.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa9\x02\n" +
 	"\aSession\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x14\n" +
@@ -1267,7 +2016,10 @@ const file_teletype_v1_agent_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xa9\x01\n" +
+	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1e\n" +
+	"\n" +
+	"specialist\x18\b \x01(\tR\n" +
+	"specialist\"\xa9\x01\n" +
 	"\x05Usage\x12!\n" +
 	"\finput_tokens\x18\x01 \x01(\x03R\vinputTokens\x12#\n" +
 	"\routput_tokens\x18\x02 \x01(\x03R\foutputTokens\x12*\n" +
@@ -1290,12 +2042,21 @@ const file_teletype_v1_agent_proto_rawDesc = "" +
 	"\x11ListModelsRequest\"W\n" +
 	"\x12ListModelsResponse\x12\x1c\n" +
 	"\tproviders\x18\x01 \x03(\tR\tproviders\x12#\n" +
-	"\rdefault_model\x18\x02 \x01(\tR\fdefaultModel\"\\\n" +
+	"\rdefault_model\x18\x02 \x01(\tR\fdefaultModel\"|\n" +
 	"\x14CreateSessionRequest\x12\x14\n" +
 	"\x05model\x18\x01 \x01(\tR\x05model\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
-	"\aworkdir\x18\x03 \x01(\tR\aworkdir\"G\n" +
+	"\aworkdir\x18\x03 \x01(\tR\aworkdir\x12\x1e\n" +
+	"\n" +
+	"specialist\x18\x04 \x01(\tR\n" +
+	"specialist\"G\n" +
 	"\x15CreateSessionResponse\x12.\n" +
+	"\asession\x18\x01 \x01(\v2\x14.teletype.v1.SessionR\asession\"Y\n" +
+	"\x13StartSessionRequest\x12\x12\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\x12\x14\n" +
+	"\x05model\x18\x02 \x01(\tR\x05model\x12\x18\n" +
+	"\aworkdir\x18\x03 \x01(\tR\aworkdir\"F\n" +
+	"\x14StartSessionResponse\x12.\n" +
 	"\asession\x18\x01 \x01(\v2\x14.teletype.v1.SessionR\asession\"+\n" +
 	"\x13ListSessionsRequest\x12\x14\n" +
 	"\x05limit\x18\x01 \x01(\rR\x05limit\"H\n" +
@@ -1328,7 +2089,54 @@ const file_teletype_v1_agent_proto_rawDesc = "" +
 	"\tafter_seq\x18\x02 \x01(\x03R\bafterSeq\"p\n" +
 	"\rWatchResponse\x12/\n" +
 	"\x05event\x18\x01 \x01(\v2\x19.teletype.v1.SessionEventR\x05event\x12.\n" +
-	"\asession\x18\x02 \x01(\v2\x14.teletype.v1.SessionR\asession*\x80\x01\n" +
+	"\asession\x18\x02 \x01(\v2\x14.teletype.v1.SessionR\asession\"N\n" +
+	"\x10SpecialistPolicy\x12\x14\n" +
+	"\x05allow\x18\x01 \x03(\tR\x05allow\x12\x10\n" +
+	"\x03ask\x18\x02 \x03(\tR\x03ask\x12\x12\n" +
+	"\x04deny\x18\x03 \x03(\tR\x04deny\"\xb9\x03\n" +
+	"\n" +
+	"Specialist\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\"\n" +
+	"\finstructions\x18\x04 \x01(\tR\finstructions\x12\x14\n" +
+	"\x05model\x18\x05 \x01(\tR\x05model\x12\x14\n" +
+	"\x05tools\x18\x06 \x03(\tR\x05tools\x12\x1a\n" +
+	"\brequires\x18\a \x03(\tR\brequires\x12\x12\n" +
+	"\x04node\x18\b \x01(\tR\x04node\x125\n" +
+	"\x06policy\x18\t \x01(\v2\x1d.teletype.v1.SpecialistPolicyR\x06policy\x12\x16\n" +
+	"\x06author\x18\n" +
+	" \x01(\tR\x06author\x129\n" +
+	"\n" +
+	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1b\n" +
+	"\truns_here\x18\f \x01(\bR\brunsHere\x12%\n" +
+	"\x0eplacement_note\x18\r \x01(\tR\rplacementNote\x12\x17\n" +
+	"\aruns_on\x18\x0e \x03(\tR\x06runsOn\"\x18\n" +
+	"\x16ListSpecialistsRequest\"T\n" +
+	"\x17ListSpecialistsResponse\x129\n" +
+	"\vspecialists\x18\x01 \x03(\v2\x17.teletype.v1.SpecialistR\vspecialists\"O\n" +
+	"\x14PutSpecialistRequest\x127\n" +
+	"\n" +
+	"specialist\x18\x01 \x01(\v2\x17.teletype.v1.SpecialistR\n" +
+	"specialist\"P\n" +
+	"\x15PutSpecialistResponse\x127\n" +
+	"\n" +
+	"specialist\x18\x01 \x01(\v2\x17.teletype.v1.SpecialistR\n" +
+	"specialist\")\n" +
+	"\x17DeleteSpecialistRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x1a\n" +
+	"\x18DeleteSpecialistResponse\"K\n" +
+	"\x13ListMemoriesRequest\x12\x1e\n" +
+	"\n" +
+	"specialist\x18\x01 \x01(\tR\n" +
+	"specialist\x12\x14\n" +
+	"\x05limit\x18\x02 \x01(\rR\x05limit\"d\n" +
+	"\x06Memory\x12\x12\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\x12\x16\n" +
+	"\x06author\x18\x02 \x01(\tR\x06author\x12.\n" +
+	"\x04time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\"G\n" +
+	"\x14ListMemoriesResponse\x12/\n" +
+	"\bmemories\x18\x01 \x03(\v2\x13.teletype.v1.MemoryR\bmemories*\x80\x01\n" +
 	"\rSessionStatus\x12\x1e\n" +
 	"\x1aSESSION_STATUS_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13SESSION_STATUS_IDLE\x10\x01\x12\x1a\n" +
@@ -1351,18 +2159,23 @@ const file_teletype_v1_agent_proto_rawDesc = "" +
 	"\x14DECISION_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eDECISION_ALLOW\x10\x01\x12\x10\n" +
 	"\fDECISION_ASK\x10\x02\x12\x11\n" +
-	"\rDECISION_DENY\x10\x032\x85\x05\n" +
+	"\rDECISION_DENY\x10\x032\xd0\b\n" +
 	"\fAgentService\x12R\n" +
 	"\n" +
 	"ListModels\x12\x1e.teletype.v1.ListModelsRequest\x1a\x1f.teletype.v1.ListModelsResponse\"\x03\x90\x02\x01\x12V\n" +
-	"\rCreateSession\x12!.teletype.v1.CreateSessionRequest\x1a\".teletype.v1.CreateSessionResponse\x12X\n" +
+	"\rCreateSession\x12!.teletype.v1.CreateSessionRequest\x1a\".teletype.v1.CreateSessionResponse\x12S\n" +
+	"\fStartSession\x12 .teletype.v1.StartSessionRequest\x1a!.teletype.v1.StartSessionResponse\x12X\n" +
 	"\fListSessions\x12 .teletype.v1.ListSessionsRequest\x1a!.teletype.v1.ListSessionsResponse\"\x03\x90\x02\x01\x12R\n" +
 	"\n" +
 	"GetSession\x12\x1e.teletype.v1.GetSessionRequest\x1a\x1f.teletype.v1.GetSessionResponse\"\x03\x90\x02\x01\x12P\n" +
 	"\vSendMessage\x12\x1f.teletype.v1.SendMessageRequest\x1a .teletype.v1.SendMessageResponse\x12D\n" +
 	"\aRespond\x12\x1b.teletype.v1.RespondRequest\x1a\x1c.teletype.v1.RespondResponse\x12A\n" +
 	"\x06Cancel\x12\x1a.teletype.v1.CancelRequest\x1a\x1b.teletype.v1.CancelResponse\x12@\n" +
-	"\x05Watch\x12\x19.teletype.v1.WatchRequest\x1a\x1a.teletype.v1.WatchResponse0\x01BLZJgithub.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1;teletypev1b\x06proto3"
+	"\x05Watch\x12\x19.teletype.v1.WatchRequest\x1a\x1a.teletype.v1.WatchResponse0\x01\x12a\n" +
+	"\x0fListSpecialists\x12#.teletype.v1.ListSpecialistsRequest\x1a$.teletype.v1.ListSpecialistsResponse\"\x03\x90\x02\x01\x12V\n" +
+	"\rPutSpecialist\x12!.teletype.v1.PutSpecialistRequest\x1a\".teletype.v1.PutSpecialistResponse\x12_\n" +
+	"\x10DeleteSpecialist\x12$.teletype.v1.DeleteSpecialistRequest\x1a%.teletype.v1.DeleteSpecialistResponse\x12X\n" +
+	"\fListMemories\x12 .teletype.v1.ListMemoriesRequest\x1a!.teletype.v1.ListMemoriesResponse\"\x03\x90\x02\x01BLZJgithub.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1;teletypev1b\x06proto3"
 
 var (
 	file_teletype_v1_agent_proto_rawDescOnce sync.Once
@@ -1377,67 +2190,98 @@ func file_teletype_v1_agent_proto_rawDescGZIP() []byte {
 }
 
 var file_teletype_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_teletype_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_teletype_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
 var file_teletype_v1_agent_proto_goTypes = []any{
-	(SessionStatus)(0),            // 0: teletype.v1.SessionStatus
-	(EventKind)(0),                // 1: teletype.v1.EventKind
-	(Decision)(0),                 // 2: teletype.v1.Decision
-	(*Session)(nil),               // 3: teletype.v1.Session
-	(*Usage)(nil),                 // 4: teletype.v1.Usage
-	(*SessionEvent)(nil),          // 5: teletype.v1.SessionEvent
-	(*ListModelsRequest)(nil),     // 6: teletype.v1.ListModelsRequest
-	(*ListModelsResponse)(nil),    // 7: teletype.v1.ListModelsResponse
-	(*CreateSessionRequest)(nil),  // 8: teletype.v1.CreateSessionRequest
-	(*CreateSessionResponse)(nil), // 9: teletype.v1.CreateSessionResponse
-	(*ListSessionsRequest)(nil),   // 10: teletype.v1.ListSessionsRequest
-	(*ListSessionsResponse)(nil),  // 11: teletype.v1.ListSessionsResponse
-	(*GetSessionRequest)(nil),     // 12: teletype.v1.GetSessionRequest
-	(*GetSessionResponse)(nil),    // 13: teletype.v1.GetSessionResponse
-	(*SendMessageRequest)(nil),    // 14: teletype.v1.SendMessageRequest
-	(*SendMessageResponse)(nil),   // 15: teletype.v1.SendMessageResponse
-	(*RespondRequest)(nil),        // 16: teletype.v1.RespondRequest
-	(*RespondResponse)(nil),       // 17: teletype.v1.RespondResponse
-	(*CancelRequest)(nil),         // 18: teletype.v1.CancelRequest
-	(*CancelResponse)(nil),        // 19: teletype.v1.CancelResponse
-	(*WatchRequest)(nil),          // 20: teletype.v1.WatchRequest
-	(*WatchResponse)(nil),         // 21: teletype.v1.WatchResponse
-	(*timestamppb.Timestamp)(nil), // 22: google.protobuf.Timestamp
+	(SessionStatus)(0),               // 0: teletype.v1.SessionStatus
+	(EventKind)(0),                   // 1: teletype.v1.EventKind
+	(Decision)(0),                    // 2: teletype.v1.Decision
+	(*Session)(nil),                  // 3: teletype.v1.Session
+	(*Usage)(nil),                    // 4: teletype.v1.Usage
+	(*SessionEvent)(nil),             // 5: teletype.v1.SessionEvent
+	(*ListModelsRequest)(nil),        // 6: teletype.v1.ListModelsRequest
+	(*ListModelsResponse)(nil),       // 7: teletype.v1.ListModelsResponse
+	(*CreateSessionRequest)(nil),     // 8: teletype.v1.CreateSessionRequest
+	(*CreateSessionResponse)(nil),    // 9: teletype.v1.CreateSessionResponse
+	(*StartSessionRequest)(nil),      // 10: teletype.v1.StartSessionRequest
+	(*StartSessionResponse)(nil),     // 11: teletype.v1.StartSessionResponse
+	(*ListSessionsRequest)(nil),      // 12: teletype.v1.ListSessionsRequest
+	(*ListSessionsResponse)(nil),     // 13: teletype.v1.ListSessionsResponse
+	(*GetSessionRequest)(nil),        // 14: teletype.v1.GetSessionRequest
+	(*GetSessionResponse)(nil),       // 15: teletype.v1.GetSessionResponse
+	(*SendMessageRequest)(nil),       // 16: teletype.v1.SendMessageRequest
+	(*SendMessageResponse)(nil),      // 17: teletype.v1.SendMessageResponse
+	(*RespondRequest)(nil),           // 18: teletype.v1.RespondRequest
+	(*RespondResponse)(nil),          // 19: teletype.v1.RespondResponse
+	(*CancelRequest)(nil),            // 20: teletype.v1.CancelRequest
+	(*CancelResponse)(nil),           // 21: teletype.v1.CancelResponse
+	(*WatchRequest)(nil),             // 22: teletype.v1.WatchRequest
+	(*WatchResponse)(nil),            // 23: teletype.v1.WatchResponse
+	(*SpecialistPolicy)(nil),         // 24: teletype.v1.SpecialistPolicy
+	(*Specialist)(nil),               // 25: teletype.v1.Specialist
+	(*ListSpecialistsRequest)(nil),   // 26: teletype.v1.ListSpecialistsRequest
+	(*ListSpecialistsResponse)(nil),  // 27: teletype.v1.ListSpecialistsResponse
+	(*PutSpecialistRequest)(nil),     // 28: teletype.v1.PutSpecialistRequest
+	(*PutSpecialistResponse)(nil),    // 29: teletype.v1.PutSpecialistResponse
+	(*DeleteSpecialistRequest)(nil),  // 30: teletype.v1.DeleteSpecialistRequest
+	(*DeleteSpecialistResponse)(nil), // 31: teletype.v1.DeleteSpecialistResponse
+	(*ListMemoriesRequest)(nil),      // 32: teletype.v1.ListMemoriesRequest
+	(*Memory)(nil),                   // 33: teletype.v1.Memory
+	(*ListMemoriesResponse)(nil),     // 34: teletype.v1.ListMemoriesResponse
+	(*timestamppb.Timestamp)(nil),    // 35: google.protobuf.Timestamp
 }
 var file_teletype_v1_agent_proto_depIdxs = []int32{
 	0,  // 0: teletype.v1.Session.status:type_name -> teletype.v1.SessionStatus
-	22, // 1: teletype.v1.Session.created_at:type_name -> google.protobuf.Timestamp
-	22, // 2: teletype.v1.Session.updated_at:type_name -> google.protobuf.Timestamp
-	22, // 3: teletype.v1.SessionEvent.time:type_name -> google.protobuf.Timestamp
+	35, // 1: teletype.v1.Session.created_at:type_name -> google.protobuf.Timestamp
+	35, // 2: teletype.v1.Session.updated_at:type_name -> google.protobuf.Timestamp
+	35, // 3: teletype.v1.SessionEvent.time:type_name -> google.protobuf.Timestamp
 	1,  // 4: teletype.v1.SessionEvent.kind:type_name -> teletype.v1.EventKind
 	2,  // 5: teletype.v1.SessionEvent.decision:type_name -> teletype.v1.Decision
 	4,  // 6: teletype.v1.SessionEvent.usage:type_name -> teletype.v1.Usage
 	3,  // 7: teletype.v1.CreateSessionResponse.session:type_name -> teletype.v1.Session
-	3,  // 8: teletype.v1.ListSessionsResponse.sessions:type_name -> teletype.v1.Session
-	3,  // 9: teletype.v1.GetSessionResponse.session:type_name -> teletype.v1.Session
-	5,  // 10: teletype.v1.GetSessionResponse.events:type_name -> teletype.v1.SessionEvent
-	5,  // 11: teletype.v1.WatchResponse.event:type_name -> teletype.v1.SessionEvent
-	3,  // 12: teletype.v1.WatchResponse.session:type_name -> teletype.v1.Session
-	6,  // 13: teletype.v1.AgentService.ListModels:input_type -> teletype.v1.ListModelsRequest
-	8,  // 14: teletype.v1.AgentService.CreateSession:input_type -> teletype.v1.CreateSessionRequest
-	10, // 15: teletype.v1.AgentService.ListSessions:input_type -> teletype.v1.ListSessionsRequest
-	12, // 16: teletype.v1.AgentService.GetSession:input_type -> teletype.v1.GetSessionRequest
-	14, // 17: teletype.v1.AgentService.SendMessage:input_type -> teletype.v1.SendMessageRequest
-	16, // 18: teletype.v1.AgentService.Respond:input_type -> teletype.v1.RespondRequest
-	18, // 19: teletype.v1.AgentService.Cancel:input_type -> teletype.v1.CancelRequest
-	20, // 20: teletype.v1.AgentService.Watch:input_type -> teletype.v1.WatchRequest
-	7,  // 21: teletype.v1.AgentService.ListModels:output_type -> teletype.v1.ListModelsResponse
-	9,  // 22: teletype.v1.AgentService.CreateSession:output_type -> teletype.v1.CreateSessionResponse
-	11, // 23: teletype.v1.AgentService.ListSessions:output_type -> teletype.v1.ListSessionsResponse
-	13, // 24: teletype.v1.AgentService.GetSession:output_type -> teletype.v1.GetSessionResponse
-	15, // 25: teletype.v1.AgentService.SendMessage:output_type -> teletype.v1.SendMessageResponse
-	17, // 26: teletype.v1.AgentService.Respond:output_type -> teletype.v1.RespondResponse
-	19, // 27: teletype.v1.AgentService.Cancel:output_type -> teletype.v1.CancelResponse
-	21, // 28: teletype.v1.AgentService.Watch:output_type -> teletype.v1.WatchResponse
-	21, // [21:29] is the sub-list for method output_type
-	13, // [13:21] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	3,  // 8: teletype.v1.StartSessionResponse.session:type_name -> teletype.v1.Session
+	3,  // 9: teletype.v1.ListSessionsResponse.sessions:type_name -> teletype.v1.Session
+	3,  // 10: teletype.v1.GetSessionResponse.session:type_name -> teletype.v1.Session
+	5,  // 11: teletype.v1.GetSessionResponse.events:type_name -> teletype.v1.SessionEvent
+	5,  // 12: teletype.v1.WatchResponse.event:type_name -> teletype.v1.SessionEvent
+	3,  // 13: teletype.v1.WatchResponse.session:type_name -> teletype.v1.Session
+	24, // 14: teletype.v1.Specialist.policy:type_name -> teletype.v1.SpecialistPolicy
+	35, // 15: teletype.v1.Specialist.updated_at:type_name -> google.protobuf.Timestamp
+	25, // 16: teletype.v1.ListSpecialistsResponse.specialists:type_name -> teletype.v1.Specialist
+	25, // 17: teletype.v1.PutSpecialistRequest.specialist:type_name -> teletype.v1.Specialist
+	25, // 18: teletype.v1.PutSpecialistResponse.specialist:type_name -> teletype.v1.Specialist
+	35, // 19: teletype.v1.Memory.time:type_name -> google.protobuf.Timestamp
+	33, // 20: teletype.v1.ListMemoriesResponse.memories:type_name -> teletype.v1.Memory
+	6,  // 21: teletype.v1.AgentService.ListModels:input_type -> teletype.v1.ListModelsRequest
+	8,  // 22: teletype.v1.AgentService.CreateSession:input_type -> teletype.v1.CreateSessionRequest
+	10, // 23: teletype.v1.AgentService.StartSession:input_type -> teletype.v1.StartSessionRequest
+	12, // 24: teletype.v1.AgentService.ListSessions:input_type -> teletype.v1.ListSessionsRequest
+	14, // 25: teletype.v1.AgentService.GetSession:input_type -> teletype.v1.GetSessionRequest
+	16, // 26: teletype.v1.AgentService.SendMessage:input_type -> teletype.v1.SendMessageRequest
+	18, // 27: teletype.v1.AgentService.Respond:input_type -> teletype.v1.RespondRequest
+	20, // 28: teletype.v1.AgentService.Cancel:input_type -> teletype.v1.CancelRequest
+	22, // 29: teletype.v1.AgentService.Watch:input_type -> teletype.v1.WatchRequest
+	26, // 30: teletype.v1.AgentService.ListSpecialists:input_type -> teletype.v1.ListSpecialistsRequest
+	28, // 31: teletype.v1.AgentService.PutSpecialist:input_type -> teletype.v1.PutSpecialistRequest
+	30, // 32: teletype.v1.AgentService.DeleteSpecialist:input_type -> teletype.v1.DeleteSpecialistRequest
+	32, // 33: teletype.v1.AgentService.ListMemories:input_type -> teletype.v1.ListMemoriesRequest
+	7,  // 34: teletype.v1.AgentService.ListModels:output_type -> teletype.v1.ListModelsResponse
+	9,  // 35: teletype.v1.AgentService.CreateSession:output_type -> teletype.v1.CreateSessionResponse
+	11, // 36: teletype.v1.AgentService.StartSession:output_type -> teletype.v1.StartSessionResponse
+	13, // 37: teletype.v1.AgentService.ListSessions:output_type -> teletype.v1.ListSessionsResponse
+	15, // 38: teletype.v1.AgentService.GetSession:output_type -> teletype.v1.GetSessionResponse
+	17, // 39: teletype.v1.AgentService.SendMessage:output_type -> teletype.v1.SendMessageResponse
+	19, // 40: teletype.v1.AgentService.Respond:output_type -> teletype.v1.RespondResponse
+	21, // 41: teletype.v1.AgentService.Cancel:output_type -> teletype.v1.CancelResponse
+	23, // 42: teletype.v1.AgentService.Watch:output_type -> teletype.v1.WatchResponse
+	27, // 43: teletype.v1.AgentService.ListSpecialists:output_type -> teletype.v1.ListSpecialistsResponse
+	29, // 44: teletype.v1.AgentService.PutSpecialist:output_type -> teletype.v1.PutSpecialistResponse
+	31, // 45: teletype.v1.AgentService.DeleteSpecialist:output_type -> teletype.v1.DeleteSpecialistResponse
+	34, // 46: teletype.v1.AgentService.ListMemories:output_type -> teletype.v1.ListMemoriesResponse
+	34, // [34:47] is the sub-list for method output_type
+	21, // [21:34] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_teletype_v1_agent_proto_init() }
@@ -1451,7 +2295,7 @@ func file_teletype_v1_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_teletype_v1_agent_proto_rawDesc), len(file_teletype_v1_agent_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   19,
+			NumMessages:   32,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
