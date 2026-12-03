@@ -18,6 +18,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design.
 | `apps/runtime` | Go: the `teletype` binary (daemon + CLI) |
 | `apps/web` | React web UI, embedded into the runtime |
 | `apps/relay` | Cloudflare Worker + Durable Object WebSocket relay |
+| `apps/harness-host` | Runs sessions on Claude Code (Agent SDK) and Codex (`codex app-server`) for the runtime |
 | `proto/` | Protobuf API definitions (source of truth) |
 | `packages/proto` | Generated TypeScript (`@teletype/proto`) |
 
@@ -132,6 +133,39 @@ claude mcp add teletype -- teletype mcp @netadmin                     # stdio, a
 
 A client's calls run in a session of their own (model `mcp:<client>`). The node's policy
 applies to them, and calls that need approval wait for it in the web UI's Chat tab.
+
+Sessions and specialists can also run on **Claude Code** or **Codex**: use `claude-code`
+or `codex` (or `claude-code:<model>`, `codex:<model>`) as the model. TELETYPE wraps the
+CLI you installed, with your own settings and your own sign-in, so your **Claude
+subscription or ChatGPT subscription** works. It connects the CLI to the bridge for the
+knowledge base, memory and delegation. Tool calls go through the node's policy: Claude
+Code's Bash and Codex's commands count as `shell`, Read as `fs_read`, Write as
+`fs_write`, Edit and Codex's patches as `fs_edit`, and calls that need approval wait for
+it in TELETYPE.
+
+```sh
+claude          # then /login, once per node (a Claude subscription works)
+codex login     # once per node (a ChatGPT subscription works)
+teletype harnesses
+teletype chat --model codex
+echo '{"id":"coder","description":"Writes and ships code","model":"claude-code:opus"}' | teletype specialist put -
+```
+
+`teletype harnesses` (and the web UI's Node tab) shows whether each CLI is installed and
+what it's signed in with. Nothing is sent to a model to check. By default the CLIs use
+their own sign-in, and TELETYPE hides `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` from them,
+because a key in the environment would win over the subscription. Set
+`"harness_auth": "api_key"` to pass the keys through instead. TELETYPE never sees or
+stores the CLIs' credentials.
+
+Codex runs in a read-only sandbox and asks about anything it doesn't know to be safe.
+TELETYPE answers those asks. Codex runs known-safe, read-only commands (such as `ls` or
+`cat`) without asking; TELETYPE shows and audits those calls as they happen.
+
+A node can run a harness when it has the CLI on the PATH (`claude`, `codex`; or set
+`"harness_clis"`) and harness-host. Put `teletype-harness-host` next to `teletype` or on
+the PATH, or set `"harness_host"`; `mise run dev:runtime` uses this checkout's copy.
+Specialists on a harness are placed on such nodes.
 
 Link two nodes so they share one knowledge base:
 

@@ -28,7 +28,9 @@ CREATE TABLE IF NOT EXISTS sessions (
 	updated_at INTEGER NOT NULL,
 	specialist TEXT    NOT NULL DEFAULT '',
 	origin     TEXT    NOT NULL DEFAULT '',
-	delegation TEXT    NOT NULL DEFAULT ''
+	delegation TEXT    NOT NULL DEFAULT '',
+	-- harness_session is an external harness's own session ID, for resuming it.
+	harness_session TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS remote_sessions (
 	id         TEXT PRIMARY KEY,
@@ -107,7 +109,7 @@ func OpenStore(path string) (*Store, error) {
 
 // migrate brings databases created by older versions up to the current schema.
 func migrate(db *sql.DB) error {
-	for _, col := range []string{"specialist", "origin", "delegation"} {
+	for _, col := range []string{"specialist", "origin", "delegation", "harness_session"} {
 		var n int
 		if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('sessions') WHERE name = ?`, col).Scan(&n); err != nil {
 			return err
@@ -148,6 +150,20 @@ func (s *Store) setStatus(ctx context.Context, id string, st Status) error {
 
 func (s *Store) setTitle(ctx context.Context, id, title string) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE sessions SET title = ? WHERE id = ?`, title, id)
+	return err
+}
+
+func (s *Store) harnessSession(ctx context.Context, id string) (string, error) {
+	var hs string
+	err := s.db.QueryRowContext(ctx, `SELECT harness_session FROM sessions WHERE id = ?`, id).Scan(&hs)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return hs, err
+}
+
+func (s *Store) setHarnessSession(ctx context.Context, id, hs string) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE sessions SET harness_session = ? WHERE id = ?`, hs, id)
 	return err
 }
 

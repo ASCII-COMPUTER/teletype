@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/ascii-computer/teletype/apps/runtime/internal/harness"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/kb"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/llm"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/policy"
@@ -116,7 +117,13 @@ type Config struct {
 	RunbookModel string
 	// DisableAutoRunbooks stops distilling runbooks after turns that changed something.
 	DisableAutoRunbooks bool
-	Log                 *slog.Logger
+	// Harness runs sessions on external harnesses (model "claude-code[:model]").
+	// Optional: without it, such sessions can't run here.
+	Harness *harness.Host
+	// BridgeURL is this node's MCP bridge, which external harnesses use for the
+	// knowledge base, memory and delegation.
+	BridgeURL string
+	Log       *slog.Logger
 }
 
 // Manager owns this node's sessions.
@@ -131,7 +138,9 @@ type Manager struct {
 	live map[string]*session
 	// distilling marks sessions whose runbook is being distilled.
 	distilling map[string]bool
-	wg         sync.WaitGroup
+	// bridgeTokens maps the bridge tokens of running harness turns to their sessions.
+	bridgeTokens map[string]string
+	wg           sync.WaitGroup
 }
 
 type approval struct{ approve, always bool }
@@ -181,7 +190,7 @@ func NewManager(cfg Config) (*Manager, error) {
 		cfg.Tools = tools.Default()
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	m := &Manager{cfg: cfg, log: cfg.Log, ctx: ctx, cancel: cancel, live: map[string]*session{}, distilling: map[string]bool{}}
+	m := &Manager{cfg: cfg, log: cfg.Log, ctx: ctx, cancel: cancel, live: map[string]*session{}, distilling: map[string]bool{}, bridgeTokens: map[string]string{}}
 	ids, err := cfg.Store.unfinished(ctx)
 	if err != nil {
 		cancel()
@@ -254,6 +263,10 @@ func (m *Manager) Create(ctx context.Context, o CreateOptions) (Info, error) {
 	case IsClientModel(model):
 		if !o.client {
 			return Info{}, fmt.Errorf("%w: %q is reserved for MCP client sessions", llm.ErrUnknownProvider, ClientModel)
+		}
+	case isHarnessModel(model):
+		if h, _, _ := harness.Parse(model); !m.cfg.Harness.Has(h) {
+			return Info{}, fmt.Errorf("%w: %s", ErrNoHarness, h)
 		}
 	default:
 		if _, _, err := m.cfg.Providers.Resolve(model); err != nil {
@@ -563,6 +576,10 @@ func (s *session) addMessage(msg llm.Message) error {
 // runTurn calls the model until it stops asking for tools.
 func (s *session) runTurn(ctx context.Context) {
 	m := s.m
+	if name, model, ok := harness.Parse(s.info.Model); ok {
+		s.runHarness(ctx, name, model)
+		return
+	}
 	provider, model, err := m.cfg.Providers.Resolve(s.info.Model)
 	if err != nil {
 		s.emit(Event{Kind: EventError, Text: err.Error()})
@@ -716,50 +733,10 @@ func (s *session) callTool(ctx context.Context, env *tools.Env, rt *turnSetup, t
 		return fail(err.Error() + "; call the tool again with valid arguments")
 	}
 
-	decision, reason := policy.Narrowed(m.cfg.Policy, rt.policy, tool)
-	s.mu.Lock()
-	switch {
-	case decision == policy.Ask && rt.preapproved:
-		decision, reason = policy.Allow, "approved by the user in the delegating session"
-	case decision == policy.Ask && s.grants[tool.Name]:
-		decision, reason = policy.Allow, "approved for this session"
+	decision, userApproved, ok := s.authorize(ctx, rt, tu, tool)
+	if !ok {
+		return llm.Block{Type: llm.BlockToolResult, ToolUseID: tu.ID, Text: "not run: cancelled", IsError: true}
 	}
-	s.mu.Unlock()
-	// userApproved: the user approved this exact call (not a standing grant).
-	userApproved := false
-	s.emit(Event{Kind: EventToolCall, CallID: tu.ID, Tool: tu.Name, Input: tu.Input, Decision: decision, Text: reason})
-
-	if decision == policy.Ask {
-		ch := make(chan approval, 1)
-		s.mu.Lock()
-		s.pending[tu.ID] = ch
-		s.mu.Unlock()
-		s.setStatus(StatusWaiting)
-		var a approval
-		select {
-		case a = <-ch:
-		case <-ctx.Done():
-			s.mu.Lock()
-			delete(s.pending, tu.ID)
-			s.mu.Unlock()
-			return llm.Block{Type: llm.BlockToolResult, ToolUseID: tu.ID, Text: "not run: cancelled", IsError: true}
-		}
-		s.setStatus(StatusRunning)
-		if a.approve {
-			decision = policy.Allow
-			userApproved = !a.always
-			if a.always {
-				s.mu.Lock()
-				s.grants[tool.Name] = true
-				s.mu.Unlock()
-			}
-		} else {
-			decision = policy.Deny
-		}
-		s.emit(Event{Kind: EventApproval, CallID: tu.ID, Tool: tu.Name, Decision: decision})
-	}
-
-	m.audit(s.info, tu, decision)
 	if decision == policy.Deny {
 		return fail("the user denied this call; ask them how to proceed or try something else")
 	}
@@ -787,6 +764,56 @@ func (s *session) callTool(ctx context.Context, env *tools.Env, rt *turnSetup, t
 	return llm.Block{Type: llm.BlockToolResult, ToolUseID: tu.ID, Text: out}
 }
 
+// authorize decides a call: the policy, then standing grants, then if need be the
+// user. It emits the call (and approval) events and audits the decision. tool is the
+// TELETYPE tool the policy applies to, which an external harness's call (tu.Name) maps
+// to. userApproved means the user approved this exact call, not a standing grant; ok
+// is false if the session was cancelled while waiting.
+func (s *session) authorize(ctx context.Context, rt *turnSetup, tu llm.Block, tool *tools.Tool) (decision policy.Decision, userApproved, ok bool) {
+	decision, reason := policy.Narrowed(s.m.cfg.Policy, rt.policy, tool)
+	s.mu.Lock()
+	switch {
+	case decision == policy.Ask && rt.preapproved:
+		decision, reason = policy.Allow, "approved by the user in the delegating session"
+	case decision == policy.Ask && s.grants[tool.Name]:
+		decision, reason = policy.Allow, "approved for this session"
+	}
+	s.mu.Unlock()
+	s.emit(Event{Kind: EventToolCall, CallID: tu.ID, Tool: tu.Name, Input: tu.Input, Decision: decision, Text: reason})
+
+	if decision == policy.Ask {
+		ch := make(chan approval, 1)
+		s.mu.Lock()
+		s.pending[tu.ID] = ch
+		s.mu.Unlock()
+		s.setStatus(StatusWaiting)
+		var a approval
+		select {
+		case a = <-ch:
+		case <-ctx.Done():
+			s.mu.Lock()
+			delete(s.pending, tu.ID)
+			s.mu.Unlock()
+			return policy.Deny, false, false
+		}
+		s.setStatus(StatusRunning)
+		if a.approve {
+			decision = policy.Allow
+			userApproved = !a.always
+			if a.always {
+				s.mu.Lock()
+				s.grants[tool.Name] = true
+				s.mu.Unlock()
+			}
+		} else {
+			decision = policy.Deny
+		}
+		s.emit(Event{Kind: EventApproval, CallID: tu.ID, Tool: tu.Name, Decision: decision})
+	}
+	s.m.audit(s.info, tu, tool.Name, decision)
+	return decision, userApproved, true
+}
+
 func validJSON(b json.RawMessage) json.RawMessage {
 	if json.Valid(b) {
 		return b
@@ -796,7 +823,7 @@ func validJSON(b json.RawMessage) json.RawMessage {
 }
 
 // audit records a tool call in the knowledge base, where every node can see it.
-func (m *Manager) audit(in Info, tu llm.Block, d policy.Decision) {
+func (m *Manager) audit(in Info, tu llm.Block, tool string, d policy.Decision) {
 	if m.cfg.KB == nil {
 		return
 	}
@@ -806,9 +833,15 @@ func (m *Manager) audit(in Info, tu llm.Block, d policy.Decision) {
 	}
 	rec := map[string]any{
 		"session":  in.ID,
-		"tool":     tu.Name,
+		"tool":     tool,
 		"input":    input,
 		"decision": d,
+	}
+	if tu.Name != tool {
+		rec["harness_tool"] = tu.Name
+	}
+	if h, _, ok := harness.Parse(in.Model); ok {
+		rec["harness"] = h
 	}
 	if in.Specialist != "" {
 		rec["specialist"] = in.Specialist

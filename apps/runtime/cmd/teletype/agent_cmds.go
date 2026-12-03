@@ -534,3 +534,37 @@ func runSessions(ctx context.Context) error {
 	}
 	return tw.Flush()
 }
+
+// runHarnesses shows whether each external harness is installed and signed in here.
+func runHarnesses(ctx context.Context) error {
+	res, err := agentClient().ListHarnesses(ctx, connect.NewRequest(&teletypev1.ListHarnessesRequest{}))
+	if err != nil {
+		return err
+	}
+	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(tw, "HARNESS\tSTATUS\tACCOUNT\tVERSION")
+	var problems []string
+	for _, h := range res.Msg.GetHarnesses() {
+		status := "signed in"
+		switch {
+		case h.GetCli() == "":
+			status = "not installed"
+		case !h.GetSignedIn():
+			status = "not signed in"
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", h.GetName(), status, cmp.Or(h.GetAccount(), "-"), cmp.Or(h.GetVersion(), "-"))
+		if !h.GetSignedIn() && h.GetProblem() != "" {
+			problems = append(problems, h.GetName()+": "+h.GetProblem())
+		}
+	}
+	if err := tw.Flush(); err != nil {
+		return err
+	}
+	if len(problems) > 0 {
+		fmt.Println()
+		for _, p := range problems {
+			fmt.Println(p)
+		}
+	}
+	return nil
+}

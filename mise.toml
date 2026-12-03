@@ -36,7 +36,8 @@ depends = ["web:embed"]
 run = ["go build -o bin/ ./apps/runtime/cmd/teletype", "pnpm --filter @teletype/relay exec wrangler deploy --dry-run --outdir dist"]
 
 [tasks."dev:runtime"]
-description = "Run a dev node with data in .teletype-dev/"
+description = "Run a dev node with data in .teletype-dev/ (and this checkout's harness-host)"
+env = { TELETYPE_HARNESS_HOST = "{{config_root}}/apps/harness-host/src/main.ts" }
 run = "go run ./apps/runtime/cmd/teletype daemon --data-dir .teletype-dev/node1"
 
 [tasks."dev:web"]

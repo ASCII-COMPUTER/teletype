@@ -20,11 +20,21 @@ const MCPPath = "/mcp"
 // over MCP. "?specialist=ID" makes the client work as that specialist. A client's
 // calls run in a session of their own, created at its first call, so they show up,
 // ask for approval and are audited like any other session's.
+//
+// An external harness that TELETYPE runs (Claude Code) authenticates with the bearer
+// token of its turn instead: its calls run in its own session.
 func NewMCP(agents *agent.Manager) *mcp.Server {
 	return &mcp.Server{
 		Name:    "teletype",
 		Version: version.String(),
 		Open: func(r *http.Request, client mcp.ClientInfo) (mcp.Conn, error) {
+			if token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
+				id, b, err := agents.BridgeSession(r.Context(), strings.TrimSpace(token))
+				if err != nil {
+					return nil, err
+				}
+				return &clientConn{agents: agents, bridge: b, session: id}, nil
+			}
 			spec := strings.TrimPrefix(strings.TrimSpace(r.URL.Query().Get("specialist")), "@")
 			b, err := agents.BridgeFor(r.Context(), spec)
 			if err != nil {

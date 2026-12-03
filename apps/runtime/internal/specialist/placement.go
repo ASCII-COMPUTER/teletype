@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ascii-computer/teletype/apps/runtime/internal/harness"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/identity"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/kb"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/tools"
@@ -52,7 +53,12 @@ func (s *Spec) RunsOn(n Node) (bool, string) {
 		return false, fmt.Sprintf("pinned to %s", s.Node)
 	}
 	var missing []string
-	for _, r := range s.Requires {
+	requires := s.Requires
+	if h, _, ok := harness.Parse(s.Model); ok {
+		// A specialist on an external harness runs where that harness does.
+		requires = append(slices.Clip(requires), harness.Capability(h))
+	}
+	for _, r := range requires {
 		if !slices.Contains(n.Capabilities, r) {
 			missing = append(missing, r)
 		}

@@ -71,6 +71,17 @@ type Config struct {
 	// RemotePolicy tightens the policy for sessions other nodes start here (it can't
 	// loosen it), e.g. {"deny": ["shell"]}.
 	RemotePolicy Policy `json:"remote_policy,omitempty"`
+	// HarnessHost is the harness-host program, which runs sessions on external
+	// harnesses, Claude Code and Codex (default: teletype-harness-host on the PATH or next
+	// to teletype; TELETYPE_HARNESS_HOST overrides). A .ts or .js file runs with node.
+	HarnessHost string `json:"harness_host,omitempty"`
+	// HarnessCLIs overrides where each harness's CLI is, e.g. {"claude-code":
+	// "/opt/bin/claude", "codex": "/opt/bin/codex"} (default: found on the PATH).
+	HarnessCLIs map[string]string `json:"harness_clis,omitempty"`
+	// HarnessAuth is how the harness CLIs sign in: "login" (the default) uses each
+	// CLI's own sign-in, which can be a Claude or ChatGPT subscription, and hides
+	// ANTHROPIC_API_KEY and OPENAI_API_KEY from them; "api_key" passes those through.
+	HarnessAuth string `json:"harness_auth,omitempty"`
 }
 
 // Provider configures a model provider.
@@ -152,6 +163,11 @@ func Load(dataDir string) (*Config, error) {
 	}
 	if c.PeerListen == "" {
 		c.PeerListen = DefaultPeerListen
+	}
+	switch c.HarnessAuth {
+	case "", "login", "api_key":
+	default:
+		return nil, fmt.Errorf("config.json: harness_auth %q: want \"login\" or \"api_key\"", c.HarnessAuth)
 	}
 	return c, nil
 }

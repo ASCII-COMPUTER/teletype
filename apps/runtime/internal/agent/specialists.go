@@ -95,7 +95,7 @@ func (m *Manager) PutSpecialist(ctx context.Context, s specialist.Spec) (Special
 	if m.cfg.KB == nil {
 		return SpecialistView{}, errors.New("no knowledge base")
 	}
-	if s.Model != "" {
+	if s.Model != "" && !isHarnessModel(s.Model) {
 		// Other nodes may have providers this one doesn't, so only the format is checked.
 		if _, _, err := m.cfg.Providers.Resolve(s.Model); err != nil && !errors.Is(err, llm.ErrUnknownProvider) {
 			return SpecialistView{}, err

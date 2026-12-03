@@ -22,7 +22,7 @@ func defNames(defs []llm.ToolDef) []string {
 	return out
 }
 
-func putSpec(t *testing.T, h *harness, s specialist.Spec) {
+func putSpec(t *testing.T, h *testNode, s specialist.Spec) {
 	t.Helper()
 	if _, err := h.m.PutSpecialist(context.Background(), s); err != nil {
 		t.Fatal(err)

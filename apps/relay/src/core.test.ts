@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
-import { relayv1 } from "@teletype/proto";
+// The relay API alone: the full package has TypeScript enums, which Node's type
+// stripping (used to run the tests) can't load.
+import * as relayv1 from "@teletype/proto/relay";
 import { connectMessage, parseNodeId, routeFrame, verifyConnect } from "./core.ts";
 
 // Cross-language vectors: the Go runtime's identity tests assert the same values for a

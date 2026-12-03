@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Generated TypeScript for TELETYPE's protobuf APIs. Regenerate with `mise run gen`.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./relay": "./src/gen/teletype/relay/v1/relay_pb.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

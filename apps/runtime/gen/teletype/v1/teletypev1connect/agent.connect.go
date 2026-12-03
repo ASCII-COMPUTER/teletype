@@ -35,6 +35,9 @@ const (
 const (
 	// AgentServiceListModelsProcedure is the fully-qualified name of the AgentService's ListModels RPC.
 	AgentServiceListModelsProcedure = "/teletype.v1.AgentService/ListModels"
+	// AgentServiceListHarnessesProcedure is the fully-qualified name of the AgentService's
+	// ListHarnesses RPC.
+	AgentServiceListHarnessesProcedure = "/teletype.v1.AgentService/ListHarnesses"
 	// AgentServiceCreateSessionProcedure is the fully-qualified name of the AgentService's
 	// CreateSession RPC.
 	AgentServiceCreateSessionProcedure = "/teletype.v1.AgentService/CreateSession"
@@ -82,6 +85,10 @@ const (
 type AgentServiceClient interface {
 	// ListModels returns the configured model providers and the default model.
 	ListModels(context.Context, *connect.Request[v1.ListModelsRequest]) (*connect.Response[v1.ListModelsResponse], error)
+	// ListHarnesses checks each external harness on this node: whether its CLI is
+	// installed and signed in, and with what (e.g. a Claude or ChatGPT subscription).
+	// Nothing is sent to a model; answers are reused for a minute.
+	ListHarnesses(context.Context, *connect.Request[v1.ListHarnessesRequest]) (*connect.Response[v1.ListHarnessesResponse], error)
 	CreateSession(context.Context, *connect.Request[v1.CreateSessionRequest]) (*connect.Response[v1.CreateSessionResponse], error)
 	// StartSession creates a session from its first message and sends it. "@id ..."
 	// runs it as that specialist; otherwise the node's router model (if configured)
@@ -132,6 +139,13 @@ func NewAgentServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+AgentServiceListModelsProcedure,
 			connect.WithSchema(agentServiceMethods.ByName("ListModels")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		listHarnesses: connect.NewClient[v1.ListHarnessesRequest, v1.ListHarnessesResponse](
+			httpClient,
+			baseURL+AgentServiceListHarnessesProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("ListHarnesses")),
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
@@ -236,6 +250,7 @@ func NewAgentServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 // agentServiceClient implements AgentServiceClient.
 type agentServiceClient struct {
 	listModels       *connect.Client[v1.ListModelsRequest, v1.ListModelsResponse]
+	listHarnesses    *connect.Client[v1.ListHarnessesRequest, v1.ListHarnessesResponse]
 	createSession    *connect.Client[v1.CreateSessionRequest, v1.CreateSessionResponse]
 	startSession     *connect.Client[v1.StartSessionRequest, v1.StartSessionResponse]
 	listSessions     *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
@@ -256,6 +271,11 @@ type agentServiceClient struct {
 // ListModels calls teletype.v1.AgentService.ListModels.
 func (c *agentServiceClient) ListModels(ctx context.Context, req *connect.Request[v1.ListModelsRequest]) (*connect.Response[v1.ListModelsResponse], error) {
 	return c.listModels.CallUnary(ctx, req)
+}
+
+// ListHarnesses calls teletype.v1.AgentService.ListHarnesses.
+func (c *agentServiceClient) ListHarnesses(ctx context.Context, req *connect.Request[v1.ListHarnessesRequest]) (*connect.Response[v1.ListHarnessesResponse], error) {
+	return c.listHarnesses.CallUnary(ctx, req)
 }
 
 // CreateSession calls teletype.v1.AgentService.CreateSession.
@@ -337,6 +357,10 @@ func (c *agentServiceClient) DistillRunbook(ctx context.Context, req *connect.Re
 type AgentServiceHandler interface {
 	// ListModels returns the configured model providers and the default model.
 	ListModels(context.Context, *connect.Request[v1.ListModelsRequest]) (*connect.Response[v1.ListModelsResponse], error)
+	// ListHarnesses checks each external harness on this node: whether its CLI is
+	// installed and signed in, and with what (e.g. a Claude or ChatGPT subscription).
+	// Nothing is sent to a model; answers are reused for a minute.
+	ListHarnesses(context.Context, *connect.Request[v1.ListHarnessesRequest]) (*connect.Response[v1.ListHarnessesResponse], error)
 	CreateSession(context.Context, *connect.Request[v1.CreateSessionRequest]) (*connect.Response[v1.CreateSessionResponse], error)
 	// StartSession creates a session from its first message and sends it. "@id ..."
 	// runs it as that specialist; otherwise the node's router model (if configured)
@@ -383,6 +407,13 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 		AgentServiceListModelsProcedure,
 		svc.ListModels,
 		connect.WithSchema(agentServiceMethods.ByName("ListModels")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceListHarnessesHandler := connect.NewUnaryHandler(
+		AgentServiceListHarnessesProcedure,
+		svc.ListHarnesses,
+		connect.WithSchema(agentServiceMethods.ByName("ListHarnesses")),
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
@@ -485,6 +516,8 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 		switch r.URL.Path {
 		case AgentServiceListModelsProcedure:
 			agentServiceListModelsHandler.ServeHTTP(w, r)
+		case AgentServiceListHarnessesProcedure:
+			agentServiceListHarnessesHandler.ServeHTTP(w, r)
 		case AgentServiceCreateSessionProcedure:
 			agentServiceCreateSessionHandler.ServeHTTP(w, r)
 		case AgentServiceStartSessionProcedure:
@@ -526,6 +559,10 @@ type UnimplementedAgentServiceHandler struct{}
 
 func (UnimplementedAgentServiceHandler) ListModels(context.Context, *connect.Request[v1.ListModelsRequest]) (*connect.Response[v1.ListModelsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("teletype.v1.AgentService.ListModels is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) ListHarnesses(context.Context, *connect.Request[v1.ListHarnessesRequest]) (*connect.Response[v1.ListHarnessesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("teletype.v1.AgentService.ListHarnesses is not implemented"))
 }
 
 func (UnimplementedAgentServiceHandler) CreateSession(context.Context, *connect.Request[v1.CreateSessionRequest]) (*connect.Response[v1.CreateSessionResponse], error) {

@@ -6,3 +6,9 @@ packages:
 allowBuilds:
   esbuild: true
   workerd: true
+
+# harness-host drives the user's own Claude Code CLI, not the copy the Agent SDK can
+# bundle (about 400 MB per platform), so skip those packages.
+ignoredOptionalDependencies:
+  - "@anthropic-ai/claude-agent-sdk-*"
+

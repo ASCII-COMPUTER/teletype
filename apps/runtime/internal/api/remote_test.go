@@ -19,6 +19,7 @@ import (
 	teletypev1 "github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1"
 	"github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1/teletypev1connect"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/agent"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/harness"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/identity"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/kb"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/llm"
@@ -74,6 +75,8 @@ type meshOpts struct {
 	// model defaults to echoModel; runbooks turns on automatic runbook distillation.
 	model    llm.Provider
 	runbooks bool
+	// harness runs sessions on external harnesses (Claude Code).
+	harness *harness.Host
 }
 
 func startMeshNodeWith(t *testing.T, o meshOpts) *meshNode {
@@ -107,10 +110,14 @@ func startMeshNodeWith(t *testing.T, o meshOpts) *meshNode {
 	reg := llm.NewRegistry()
 	reg.Add(o.model)
 	self := specialist.Node{ID: ident.ID(), Name: name, Capabilities: caps}
+	// The API server starts first: harnesses reach the MCP bridge on its address.
+	mux := http.NewServeMux()
+	srv := httptest.NewServer(mux)
 	agents, err := agent.NewManager(agent.Config{
 		Store: sessions, KB: store, Providers: reg, DefaultModel: "fake:m", WorkDir: dir, NodeName: name,
 		OnAppend: peers.NotifyPeers, Self: self, Log: log,
 		Remote: &PeerSessions{Peers: peers, Store: sessions}, DisableAutoRunbooks: !o.runbooks,
+		Harness: o.harness, BridgeURL: srv.URL + MCPPath,
 		Members: func(ctx context.Context) ([]specialist.Node, error) {
 			nodes := []specialist.Node{self}
 			mem, err := peers.Membership(ctx)
@@ -136,10 +143,8 @@ func startMeshNodeWith(t *testing.T, o meshOpts) *meshNode {
 	done := make(chan struct{})
 	go func() { _ = peers.Run(ctx); close(done) }()
 
-	mux := http.NewServeMux()
 	mux.Handle(teletypev1connect.NewAgentServiceHandler(&AgentService{Agents: agents, Self: ident.ID(), SelfName: name, Peers: peers}))
 	mux.Handle(MCPPath, NewMCP(agents))
-	srv := httptest.NewServer(mux)
 	t.Cleanup(func() {
 		srv.Close()
 		agents.Close()

@@ -149,7 +149,7 @@ export function SpecialistPanel({
         <div className="spec-row">
           <label>
             Model (blank: node default)
-            <input value={draft.model} onChange={set("model")} placeholder="ollama:qwen3" spellCheck={false} />
+            <input value={draft.model} onChange={set("model")} placeholder="ollama:qwen3 or claude-code" spellCheck={false} />
           </label>
           <label>
             Pin to node (ID or name)

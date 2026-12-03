@@ -51,7 +51,7 @@ func agentError(err error) error {
 		return err // already an RPC error (e.g. from another node)
 	case errors.Is(err, agent.ErrNotFound), errors.Is(err, agent.ErrNoApproval), errors.Is(err, specialist.ErrNotFound), errors.Is(err, runbook.ErrNotFound):
 		return connect.NewError(connect.CodeNotFound, err)
-	case errors.Is(err, agent.ErrBusy), errors.As(err, &placement), errors.Is(err, agent.ErrTooDeep), errors.Is(err, agent.ErrDistilling):
+	case errors.Is(err, agent.ErrBusy), errors.As(err, &placement), errors.Is(err, agent.ErrTooDeep), errors.Is(err, agent.ErrDistilling), errors.Is(err, agent.ErrNoHarness):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	case errors.Is(err, agent.ErrEmpty), errors.Is(err, llm.ErrUnknownProvider), errors.Is(err, specialist.ErrInvalid):
 		return connect.NewError(connect.CodeInvalidArgument, err)
@@ -194,7 +194,22 @@ func (s *AgentService) ListModels(context.Context, *connect.Request[teletypev1.L
 	return connect.NewResponse(&teletypev1.ListModelsResponse{
 		Providers:    s.Agents.Providers(),
 		DefaultModel: s.Agents.DefaultModel(),
+		Harnesses:    s.Agents.Harnesses(),
 	}), nil
+}
+
+func (s *AgentService) ListHarnesses(ctx context.Context, _ *connect.Request[teletypev1.ListHarnessesRequest]) (*connect.Response[teletypev1.ListHarnessesResponse], error) {
+	if s.ForPeers {
+		// Checking starts the CLIs; that's for this node's own surfaces.
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("harness status is only available locally"))
+	}
+	out := &teletypev1.ListHarnessesResponse{}
+	for _, st := range s.Agents.HarnessStatuses(ctx) {
+		out.Harnesses = append(out.Harnesses, &teletypev1.HarnessStatus{
+			Name: st.Harness, Cli: st.CLI, SignedIn: st.SignedIn, Account: st.Account, Version: st.Version, Problem: st.Problem,
+		})
+	}
+	return connect.NewResponse(out), nil
 }
 
 func (s *AgentService) CreateSession(ctx context.Context, req *connect.Request[teletypev1.CreateSessionRequest]) (*connect.Response[teletypev1.CreateSessionResponse], error) {

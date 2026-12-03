@@ -71,7 +71,7 @@ func toolCall(id, name, input string) *llm.Response {
 	}
 }
 
-type harness struct {
+type testNode struct {
 	m      *Manager
 	p      *script
 	kb     *kb.Store
@@ -81,13 +81,13 @@ type harness struct {
 	tweak  func(*Config)
 }
 
-func newHarness(t *testing.T, rules policy.Rules, responses ...*llm.Response) *harness {
+func newHarness(t *testing.T, rules policy.Rules, responses ...*llm.Response) *testNode {
 	t.Helper()
 	return newHarnessCfg(t, rules, nil, responses...)
 }
 
 // newHarnessCfg is newHarness with a hook to adjust the manager config.
-func newHarnessCfg(t *testing.T, rules policy.Rules, tweak func(*Config), responses ...*llm.Response) *harness {
+func newHarnessCfg(t *testing.T, rules policy.Rules, tweak func(*Config), responses ...*llm.Response) *testNode {
 	t.Helper()
 	dir := t.TempDir()
 	ident, _ := identity.FromSeed(bytes.Repeat([]byte{1}, 32))
@@ -96,12 +96,12 @@ func newHarnessCfg(t *testing.T, rules policy.Rules, tweak func(*Config), respon
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { kbs.Close() })
-	h := &harness{p: &script{responses: responses}, kb: kbs, dir: dir, dbPath: filepath.Join(dir, "agent.db"), tweak: tweak}
+	h := &testNode{p: &script{responses: responses}, kb: kbs, dir: dir, dbPath: filepath.Join(dir, "agent.db"), tweak: tweak}
 	h.open(t, rules)
 	return h
 }
 
-func (h *harness) open(t *testing.T, rules policy.Rules) {
+func (h *testNode) open(t *testing.T, rules policy.Rules) {
 	t.Helper()
 	store, err := OpenStore(h.dbPath)
 	if err != nil {

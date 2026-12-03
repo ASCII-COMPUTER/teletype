@@ -2,7 +2,9 @@
 // adapter (network-relay.ts) and a future Bun/Docker adapter for self-hosting both
 // build on this. See proto/teletype/relay/v1/relay.proto for the protocol.
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
-import { relayv1 } from "@teletype/proto";
+// The relay API alone: the full package has TypeScript enums, which Node's type
+// stripping (used to run the tests) can't load.
+import * as relayv1 from "@teletype/proto/relay";
 
 export const NODE_ID_PREFIX = "tt1";
 export const MAX_CLOCK_SKEW_SECONDS = 5 * 60;

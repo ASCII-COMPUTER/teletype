@@ -19,6 +19,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/ascii-computer/teletype/apps/runtime/internal/harness"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/identity"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/kb"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/policy"
@@ -78,6 +79,11 @@ var ErrNotFound = errors.New("no such specialist")
 // ErrInvalid marks a definition that fails validation.
 var ErrInvalid = errors.New("invalid specialist")
 
+func isHarness(model string) bool {
+	_, _, ok := harness.Parse(model)
+	return ok
+}
+
 // Validate checks a definition before it's written.
 func (s *Spec) Validate() error {
 	if !idPattern.MatchString(s.ID) {
@@ -90,8 +96,8 @@ func (s *Spec) Validate() error {
 		return errors.New("description is longer than 500 characters")
 	case len(s.Instructions) > 32<<10:
 		return errors.New("instructions are longer than 32 KiB")
-	case len(s.Model) > 128 || (s.Model != "" && !strings.Contains(s.Model, ":")):
-		return fmt.Errorf("model %q: use provider:model", s.Model)
+	case len(s.Model) > 128 || (s.Model != "" && !strings.Contains(s.Model, ":") && !isHarness(s.Model)):
+		return fmt.Errorf("model %q: use provider:model, or a harness (claude-code[:model])", s.Model)
 	case len(s.Node) > 128:
 		return errors.New("node is too long")
 	}

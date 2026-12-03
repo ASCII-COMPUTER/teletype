@@ -13,6 +13,12 @@ service AgentService {
   rpc ListModels(ListModelsRequest) returns (ListModelsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // ListHarnesses checks each external harness on this node: whether its CLI is
+  // installed and signed in, and with what (e.g. a Claude or ChatGPT subscription).
+  // Nothing is sent to a model; answers are reused for a minute.
+  rpc ListHarnesses(ListHarnessesRequest) returns (ListHarnessesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   rpc CreateSession(CreateSessionRequest) returns (CreateSessionResponse);
   // StartSession creates a session from its first message and sends it. "@id ..."
   // runs it as that specialist; otherwise the node's router model (if configured)
@@ -173,6 +179,28 @@ message ListModelsRequest {}
 message ListModelsResponse {
   repeated string providers = 1;
   string default_model = 2;
+  // External harnesses this node can run (e.g. "claude-code"). A session or
+  // specialist uses one as its model: "claude-code", or "claude-code:<model>".
+  repeated string harnesses = 3;
+}
+
+message ListHarnessesRequest {}
+
+message ListHarnessesResponse {
+  repeated HarnessStatus harnesses = 1;
+}
+
+message HarnessStatus {
+  // "claude-code" or "codex".
+  string name = 1;
+  // The CLI TELETYPE drives; empty if it isn't installed here.
+  string cli = 2;
+  bool signed_in = 3;
+  // What it's signed in with, e.g. "Claude Max", "ChatGPT Plus" or "API key".
+  string account = 4;
+  string version = 5;
+  // Why it can't run, and what to do about it.
+  string problem = 6;
 }
 
 message CreateSessionRequest {

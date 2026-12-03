@@ -35,7 +35,7 @@ teletype/
 │   ├── relay/          TS: Cloudflare Worker + Durable Object WebSocket relay
 │   ├── web/            TS: React web UI (also embedded into the runtime)
 │   ├── cloud/          TS: control plane (accounts, node registry, entitlements)   (planned)
-│   ├── harness-host/   TS: Claude Agent SDK + Codex SDK adapters, Bun-compiled      (planned)
+│   ├── harness-host/   TS: runs sessions on external harnesses (Claude Agent SDK, codex app-server)
 │   ├── desktop/        Tauri shell around apps/web                                  (planned)
 │   └── mobile/         Expo app                                                     (planned)
 ├── proto/              Protobuf definitions, the source of truth for every API
@@ -64,10 +64,13 @@ teletype
 ├── kbwire/     KB <-> protobuf conversion, remote KB adapter
 ├── network/    membership (derived from the KB), invites, network state
 ├── peer/       pinned-key TLS, PeerService, pairing, sync manager
-├── api/        Connect RPC for local surfaces (node, knowledge, network)
-├── agent/      harness interface, native loop, provider adapters        (planned)
-├── tools/      shell, fs, git, docker, ssh, systemd, MCP client         (planned)
-└── policy/     allow / ask / deny per tool call, approvals              (planned)
+├── api/        Connect RPC for local surfaces (node, knowledge, network, agents), /mcp
+├── agent/      sessions, native loop, specialists, delegation, runbooks, the MCP bridge
+├── llm/        provider-neutral messages, provider adapters
+├── tools/      fs, shell, kb, memory, delegate
+├── policy/     allow / ask / deny per tool call
+├── mcp/        MCP server (Streamable HTTP) and stdio proxy
+└── harness/    external harnesses through harness-host
 ```
 
 ### 3.1 Identity
@@ -188,11 +191,11 @@ couple of small Hetzner servers if relay volume ever justifies it.
 |---|---|---|
 | `native` | TELETYPE's own loop (Go) | Anthropic, OpenAI, Gemini, any OpenAI-compatible endpoint (Ollama, LM Studio, vLLM, llama.cpp, OpenRouter) |
 | `claude-code` | Claude Agent SDK, via `harness-host` | The user's own Claude Code setup |
-| `codex` | Codex SDK / `codex app-server`, via `harness-host` | The user's own Codex setup |
+| `codex` | `codex app-server`, via `harness-host` | The user's own Codex setup |
 
-**Bring your own harness:** TELETYPE drives the CLI the user installed and logged into
-themselves. It never offers login and never handles their tokens. API keys are the
-clearly allowed path.
+**Bring your own harness:** TELETYPE wraps the CLI the user installed and signed in to
+themselves, the way T3 Code does, so a Claude or ChatGPT subscription works as well as an
+API key. It never offers its own login and never handles their tokens.
 
 External harnesses get TELETYPE's features (KB, peers, delegation) through an **MCP server
 the runtime exposes**. Their permission prompts are routed into TELETYPE's policy engine.
@@ -224,6 +227,81 @@ speak stdio.
 
 Local models are a node capability: a GPU box running Ollama can serve inference over the
 network to specialists on other nodes.
+
+#### External harnesses
+
+A session whose model is `claude-code` or `codex` (or `<harness>:<model>`) runs its turns
+on that harness instead of the native loop. `internal/harness` starts `apps/harness-host`
+once per turn and talks JSON lines with it over stdin and stdout:
+
+- **Runtime to host:** `start`, then a `decision` for each permission request, and
+  `interrupt` to stop the turn.
+- **Host to runtime:** `ready` (the harness's session ID, model, version and account), text
+  and thinking (deltas and whole blocks), a `permission` request before each tool call
+  the harness asks about, `tool_use` for one it ran without asking, `tool_result`, and
+  finally `result` or `error`.
+- **Sign-in checks** are one `status` line each way. `ListHarnesses` (`teletype
+  harnesses`, the web UI's Node tab) runs them, in parallel, and reuses answers for a
+  minute. Nothing is sent to a model.
+
+Each harness is the user's own CLI, wrapped:
+
+- **Claude Code:** harness-host drives the Claude Agent SDK, pointed at the user's own
+  `claude` (the SDK's bundled copy isn't installed). It loads the user's own Claude Code
+  settings and appends TELETYPE's instructions (the bridge instructions above) to Claude
+  Code's system prompt. The account comes from the SDK's `accountInfo`.
+- **Codex:** harness-host runs the user's own `codex app-server` and speaks its JSON-RPC.
+  Each turn opens (or resumes) a thread with `approvalPolicy: untrusted` and a read-only
+  sandbox, TELETYPE's instructions as developer instructions, and the bridge as an MCP
+  server (`mcp_servers.teletype`, with a day-long tool timeout because approvals and
+  delegations wait). The account comes from `account/read`.
+- **Windows:** npm installs the CLIs as `.cmd` shims, which can't be spawned without a
+  shell, so harness-host runs the binary or script the shim points at.
+
+- **Availability:** a node can run a harness when it finds harness-host
+  (`teletype-harness-host` on the PATH or next to `teletype`, or `harness_host` in config)
+  and the harness's CLI (`claude` and `codex`, or `harness_clis`). It then publishes
+  `harness:claude-code` and `harness:codex`. Specialists whose model is a harness need that capability, so
+  they're placed (and remote sessions started) on nodes that have it.
+- **Permissions:** the runtime decides each call like a native one: the policy, the
+  specialist's tool list, the delegation's rules, and the user's approval.
+  - Claude Code: a `PreToolUse` hook (with `canUseTool` as a fallback) sends every tool
+    call, subagents' included.
+  - Codex: its approval requests (commands, patches, other MCP servers' tool calls, extra
+    permissions) become permission requests. Codex runs commands it knows are safe and
+    read-only (`ls`, `cat`, …) without asking; harness-host reports them as `tool_use`,
+    and they're shown and audited as allowed, with the reason. Questions for the user
+    (`requestUserInput`) get no answers, since nobody can answer mid-turn.
+  - Codex's commands are `shell` and its patches `fs_edit`.
+  - Claude Code's tools map to the TELETYPE tools whose policy covers them: Bash and
+    PowerShell are `shell`; Read, Grep and LSP are `fs_read`; Glob is `fs_list`; Write is
+    `fs_write`; Edit, MultiEdit and NotebookEdit are `fs_edit`; WebFetch and WebSearch are
+    `web_fetch` and `web_search`. Other tools keep their own name, and the default policy
+    asks before running them.
+  - Claude Code's bookkeeping tools (subagents, todos, tasks, tool search, plan mode,
+    skills, MCP resources) run without being shown, since they change nothing themselves.
+  - Calls show up and are audited (with `harness_tool`) under the TELETYPE tool's name.
+  - `AskUserQuestion` and the scheduling tools (`Cron*`, `ScheduleWakeup`,
+    `RemoteTrigger`) are disallowed: nobody can answer mid-turn, and scheduled work would
+    outlive the turn's process.
+- **Bridge:** the harness connects to the node's MCP bridge with a bearer token that
+  lasts one turn. Its bridged calls run in its own session, and are decided there rather
+  than by the hook or approval.
+- **Sessions:** the runtime keeps the harness's session (Claude Code session, Codex
+  thread) and resumes it on the next turn. Its events are stored like a native session's, so runbook distillation (with the
+  node's default or runbook model) works as usual.
+- **Cancelling** sends `interrupt` (Codex: `turn/interrupt`), and kills the host if it
+  hasn't stopped after 5 seconds.
+- **Credentials:** TELETYPE never sees them; each CLI uses its own sign-in, which can be a
+  Claude or ChatGPT subscription.
+  - With `harness_auth: "login"` (the default), harness-host hides `ANTHROPIC_API_KEY` /
+    `ANTHROPIC_AUTH_TOKEN` and `OPENAI_API_KEY` / `CODEX_API_KEY` from the CLIs, because a
+    key in the environment would win over the subscription. `"api_key"` passes them
+    through.
+  - Sign-in errors come back with how to fix them (`claude` then `/login`, or `codex
+    login`).
+  - Account labels name the plan ("Claude Max", "ChatGPT Plus", "API key"), never the
+    account's email.
 
 #### The native harness
 
@@ -279,8 +357,10 @@ the format `teletype specialist put` takes:
 }
 ```
 
-*Planned:* `harness` (to run a specialist on Claude Code or Codex), knowledge scopes
-(`read` / `write` kind patterns), and a `delegate` tool.
+`model` can also name an external harness (`claude-code`, `codex`, or `<harness>:<model>`);
+the specialist then runs only on nodes that have that harness.
+
+*Planned:* knowledge scopes (`read` / `write` kind patterns).
 
 - **Trust:** any member node can write a definition.
   - Instructions are treated as the user's own, because every member is one of their
@@ -439,8 +519,8 @@ exists only in the cloud code.
    - ✅ Part 3: runbook distillation, and the first end-to-end demo.
 4. **External harnesses:**
    - ✅ Part 1: the MCP bridge (TELETYPE's knowledge base, memory and delegation for any MCP client).
-   - Part 2: harness-host with Claude Code (Agent SDK), permission prompts routed into the policy engine.
-   - Part 3: Codex (`codex app-server`).
+   - ✅ Part 2: harness-host with Claude Code (Agent SDK), every tool call routed into the policy engine.
+   - ✅ Part 3: Codex (`codex app-server`), and subscriptions through each CLI's own sign-in, with sign-in status.
 5. **Surfaces:** desktop (Tauri), mobile (Expo) with push approvals.
 6. **Cloud:** control plane, entitlements, billing, encrypted backups.
 

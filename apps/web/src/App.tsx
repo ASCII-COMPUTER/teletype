@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ConnectError } from "@connectrpc/connect";
 import type { Entry, GetNetworkResponse, GetStatusResponse, NodeInfo } from "@teletype/proto";
 import { decodePayload, encodePayload, hlcToDate, kbClient, networkClient, nodeClient, shortId } from "./api.ts";
+import { HarnessPanel } from "./HarnessPanel.tsx";
 import { NetworkPanel } from "./NetworkPanel.tsx";
 import { ChatPanel } from "./ChatPanel.tsx";
 import { RunbookPanel } from "./RunbookPanel.tsx";
@@ -115,6 +116,8 @@ export function App() {
           )}
 
           <NetworkPanel network={network} onChange={refresh} />
+
+          <HarnessPanel />
 
           <h2>Knowledge base</h2>
           {status ? (

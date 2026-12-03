@@ -9,12 +9,14 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1/teletypev1connect"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/agent"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/api"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/config"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/harness"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/identity"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/kb"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/network"
@@ -54,7 +56,13 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		return fmt.Errorf("network state: %w", err)
 	}
 
-	capabilities := specialist.DetectCapabilities(cfg.Capabilities)
+	// External harnesses (Claude Code, Codex) are capabilities, so specialists on them
+	// are placed where they can run.
+	harnesses := harness.Detect(cfg.HarnessHost, cfg.HarnessCLIs, log.With("component", "harness"))
+	if harnesses != nil {
+		harnesses.Auth = cfg.HarnessAuth
+	}
+	capabilities := specialist.DetectCapabilities(append(slices.Clone(cfg.Capabilities), harnesses.Capabilities()...))
 	peers, err := peer.New(peer.Config{
 		Identity:     ident,
 		Store:        store,
@@ -97,6 +105,12 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 			return err
 		}
 	}
+	// Listen before starting agents: harnesses reach the MCP bridge on this address.
+	ln, err := net.Listen("tcp", cfg.Listen)
+	if err != nil {
+		return err
+	}
+	defer ln.Close()
 	sessions, err := agent.OpenStore(cfg.AgentDBPath())
 	if err != nil {
 		return fmt.Errorf("agent sessions: %w", err)
@@ -120,6 +134,8 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		Remote:              &api.PeerSessions{Peers: peers, Store: sessions},
 		RunbookModel:        cfg.RunbookModel,
 		DisableAutoRunbooks: cfg.DisableAutoRunbooks,
+		Harness:             harnesses,
+		BridgeURL:           "http://" + ln.Addr().String() + api.MCPPath,
 		Log:                 log.With("component", "agent"),
 	})
 	if err != nil {
@@ -143,10 +159,6 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		&api.AgentService{Agents: agents, Self: ident.ID(), SelfName: cfg.Name, Peers: peers},
 		webui.Handler(),
 	)
-	ln, err := net.Listen("tcp", cfg.Listen)
-	if err != nil {
-		return err
-	}
 	srv := &http.Server{
 		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
@@ -159,6 +171,7 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		"api", "http://"+ln.Addr().String(),
 		"peer", peers.Addr().String(),
 		"network", state.ID(),
+		"harnesses", harnesses.Capabilities(),
 		"data", cfg.DataDir,
 	)
 

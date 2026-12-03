@@ -29,7 +29,7 @@ function summarize(input: string): string {
         ? `@${v.to}: ${v.task}`
         : `@${v.to} · ${String(v.tool)} ${summarize(JSON.stringify(v.input ?? {}))}`;
     }
-    for (const k of ["command", "path", "query", "kind"]) {
+    for (const k of ["command", "path", "file_path", "pattern", "url", "query", "kind"]) {
       if (typeof v[k] === "string") return v[k] as string;
     }
   } catch {
@@ -86,6 +86,7 @@ export function ChatPanel() {
   const [main, setMain] = useState<Main>({ kind: "new" });
   const [defaultModel, setDefaultModel] = useState("");
   const [providers, setProviders] = useState<string[]>([]);
+  const [harnesses, setHarnesses] = useState<string[]>([]);
   const [model, setModel] = useState("");
   const [error, setError] = useState<string>();
 
@@ -106,6 +107,7 @@ export function ChatPanel() {
       .then((res) => {
         setDefaultModel(res.defaultModel);
         setProviders(res.providers);
+        setHarnesses(res.harnesses);
       })
       .catch((err: unknown) => setError(errorText(err)));
     const timer = setInterval(() => void load(), 5000);
@@ -163,6 +165,9 @@ export function ChatPanel() {
           <datalist id="providers">
             {providers.map((p) => (
               <option key={p} value={`${p}:`} />
+            ))}
+            {harnesses.map((h) => (
+              <option key={h} value={h} label={`${h} (external harness)`} />
             ))}
           </datalist>
         </label>
