@@ -33,6 +33,9 @@ const usage = `teletype: an AI agent that runs on all your machines.
 Usage:
   teletype daemon [--data-dir DIR] [--listen ADDR] [--peer-listen ADDR] [--name NAME]
                                                                    run this node
+  teletype chat [--model PROVIDER:MODEL] [--session ID]            chat with the agent on this node
+  teletype ask [--model PROVIDER:MODEL] "QUESTION"                 one-shot question
+  teletype sessions                                                list recent agent sessions
   teletype status                                                  show node + knowledge base status
   teletype invite [--ttl 15m]                                      create a one-time invite code
   teletype join CODE                                               join another node's network
@@ -51,11 +54,22 @@ func main() {
 		fmt.Fprint(os.Stderr, usage)
 		os.Exit(2)
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	sigs := []os.Signal{os.Interrupt, syscall.SIGTERM}
+	if os.Args[1] == "chat" {
+		// chat handles Ctrl-C itself: it stops the current turn, not the program.
+		sigs = sigs[1:]
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), sigs...)
 	defer stop()
 
 	var err error
 	switch cmd, args := os.Args[1], os.Args[2:]; cmd {
+	case "chat":
+		err = runChat(ctx, args)
+	case "ask":
+		err = runAsk(ctx, args)
+	case "sessions":
+		err = runSessions(ctx)
 	case "daemon":
 		err = runDaemon(ctx, args)
 	case "status":

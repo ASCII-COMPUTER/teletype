@@ -41,7 +41,43 @@ type Config struct {
 	RelayURL string `json:"relay_url,omitempty"`
 	// DisableLAN turns off LAN discovery (multicast beacons on 239.255.73.41:7342).
 	DisableLAN bool `json:"disable_lan,omitempty"`
+
+	// DefaultModel is the model new agent sessions use, as provider:model
+	// (default anthropic:claude-opus-5-5).
+	DefaultModel string `json:"default_model,omitempty"`
+	// Effort is the reasoning effort passed to models: low, medium, high (default),
+	// xhigh or max.
+	Effort string `json:"effort,omitempty"`
+	// Providers adds or overrides model providers by name. Built in: anthropic,
+	// openai, openrouter, ollama and lmstudio.
+	Providers map[string]Provider `json:"providers,omitempty"`
+	// WorkDir is where agent sessions start (default: the user's home directory).
+	WorkDir string `json:"workdir,omitempty"`
+	// Policy overrides which tools run without asking: lists of tool-name patterns.
+	Policy Policy `json:"policy,omitempty"`
 }
+
+// Provider configures a model provider.
+type Provider struct {
+	// Type is "anthropic" or "openai" (any OpenAI-compatible Chat Completions API).
+	Type string `json:"type"`
+	// BaseURL is the API root, e.g. http://127.0.0.1:11434/v1.
+	BaseURL string `json:"base_url,omitempty"`
+	// APIKeyEnv names the environment variable holding the API key. Keys are never
+	// stored in config.json.
+	APIKeyEnv string `json:"api_key_env,omitempty"`
+}
+
+// Policy lists tool-name patterns ("shell", "fs_*", "*") that are allowed, need
+// approval, or are denied. Deny beats ask beats allow.
+type Policy struct {
+	Allow []string `json:"allow,omitempty"`
+	Ask   []string `json:"ask,omitempty"`
+	Deny  []string `json:"deny,omitempty"`
+}
+
+// AgentDBPath is the node-local agent session database.
+func (c *Config) AgentDBPath() string { return filepath.Join(c.DataDir, "agent.db") }
 
 // KeyPath is where the node's identity is stored.
 func (c *Config) KeyPath() string { return filepath.Join(c.DataDir, "node.key") }

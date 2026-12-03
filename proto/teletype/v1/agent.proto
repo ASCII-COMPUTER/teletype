@@ -1,0 +1,178 @@
+syntax = "proto3";
+
+package teletype.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1;teletypev1";
+
+// AgentService runs agent sessions on this node. It is served on the local API for
+// surfaces and the CLI.
+service AgentService {
+  // ListModels returns the configured model providers and the default model.
+  rpc ListModels(ListModelsRequest) returns (ListModelsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc CreateSession(CreateSessionRequest) returns (CreateSessionResponse);
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // GetSession returns a session and its full event history.
+  rpc GetSession(GetSessionRequest) returns (GetSessionResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // SendMessage starts a turn with a user message. It returns once the turn has
+  // started; follow progress with Watch.
+  rpc SendMessage(SendMessageRequest) returns (SendMessageResponse);
+  // Respond answers a tool call that is waiting for approval.
+  rpc Respond(RespondRequest) returns (RespondResponse);
+  // Cancel stops the running turn.
+  rpc Cancel(CancelRequest) returns (CancelResponse);
+  // Watch streams a session's events after a sequence number, then live events
+  // (including incremental text, which has seq 0 and isn't stored) until the client
+  // disconnects.
+  rpc Watch(WatchRequest) returns (stream WatchResponse);
+}
+
+enum SessionStatus {
+  SESSION_STATUS_UNSPECIFIED = 0;
+  SESSION_STATUS_IDLE = 1;
+  SESSION_STATUS_RUNNING = 2;
+  // A tool call is waiting for the user's approval.
+  SESSION_STATUS_WAITING = 3;
+}
+
+message Session {
+  string id = 1;
+  string title = 2;
+  // "provider:model", e.g. "anthropic:claude-opus-5-5".
+  string model = 3;
+  string workdir = 4;
+  SessionStatus status = 5;
+  google.protobuf.Timestamp created_at = 6;
+  google.protobuf.Timestamp updated_at = 7;
+}
+
+enum EventKind {
+  EVENT_KIND_UNSPECIFIED = 0;
+  // A user message (text).
+  EVENT_KIND_USER = 1;
+  // The assistant's complete text for one model response.
+  EVENT_KIND_ASSISTANT = 2;
+  // A readable summary of the model's reasoning.
+  EVENT_KIND_THINKING = 3;
+  // The model called a tool. decision says what the policy decided; ASK means the
+  // call waits for Respond.
+  EVENT_KIND_TOOL_CALL = 4;
+  EVENT_KIND_TOOL_RESULT = 5;
+  // The user (or policy) resolved an approval: decision is ALLOW or DENY.
+  EVENT_KIND_APPROVAL = 6;
+  // The turn finished; text is the stop reason.
+  EVENT_KIND_DONE = 7;
+  EVENT_KIND_ERROR = 8;
+  // Incremental output, streamed live only (seq 0).
+  EVENT_KIND_TEXT_DELTA = 9;
+  EVENT_KIND_THINKING_DELTA = 10;
+}
+
+enum Decision {
+  DECISION_UNSPECIFIED = 0;
+  DECISION_ALLOW = 1;
+  DECISION_ASK = 2;
+  DECISION_DENY = 3;
+}
+
+message Usage {
+  int64 input_tokens = 1;
+  int64 output_tokens = 2;
+  int64 cache_read_tokens = 3;
+  int64 cache_write_tokens = 4;
+}
+
+message SessionEvent {
+  // Position in the session's history; 0 for live-only events.
+  int64 seq = 1;
+  google.protobuf.Timestamp time = 2;
+  EventKind kind = 3;
+  string text = 4;
+  // Tool call fields.
+  string call_id = 5;
+  string tool = 6;
+  string input_json = 7;
+  Decision decision = 8;
+  bool is_error = 9;
+  // On DONE: token usage for the turn and the model that answered.
+  Usage usage = 10;
+  string model = 11;
+}
+
+message ListModelsRequest {}
+
+message ListModelsResponse {
+  repeated string providers = 1;
+  string default_model = 2;
+}
+
+message CreateSessionRequest {
+  // Defaults to the node's default model.
+  string model = 1;
+  string title = 2;
+  // Working directory for file and shell tools; defaults to the node's.
+  string workdir = 3;
+}
+
+message CreateSessionResponse {
+  Session session = 1;
+}
+
+message ListSessionsRequest {
+  uint32 limit = 1;
+}
+
+message ListSessionsResponse {
+  repeated Session sessions = 1;
+}
+
+message GetSessionRequest {
+  string id = 1;
+}
+
+message GetSessionResponse {
+  Session session = 1;
+  repeated SessionEvent events = 2;
+}
+
+message SendMessageRequest {
+  string session_id = 1;
+  string text = 2;
+}
+
+message SendMessageResponse {}
+
+message RespondRequest {
+  string session_id = 1;
+  string call_id = 2;
+  bool approve = 3;
+  // Also allow this tool for the rest of the session without asking.
+  bool always = 4;
+}
+
+message RespondResponse {}
+
+message CancelRequest {
+  string session_id = 1;
+}
+
+message CancelResponse {}
+
+message WatchRequest {
+  string session_id = 1;
+  // Replay stored events with seq greater than this first.
+  int64 after_seq = 2;
+}
+
+message WatchResponse {
+  SessionEvent event = 1;
+  // Set whenever the session's status changes.
+  Session session = 2;
+}

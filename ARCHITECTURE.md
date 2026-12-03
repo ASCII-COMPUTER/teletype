@@ -135,7 +135,7 @@ its direct addresses re-probed every 5 minutes, so connections move back off the
 Peer status shows the route in use (`host:port`, or `relay:<url>`).
 
 **LAN discovery.** Every node in a network multicasts a 48-byte beacon to
-`239.255.73.41:7342` on each LAN interface every 30s: a tag (`sha256("teletype-lan-v1 "
+`239.255.73.41:7342` on each LAN interface every 30s: a tag (`sha256("teletype-lan-v1\0"
 ‖ network ID)[:8]`), its node ID and its peer port. Hearing a new node triggers an
 early reply, so neighbours find each other in seconds. Beacons aren't signed and don't
 need to be: a beacon only suggests an address, and the connection there is TLS pinned to
@@ -200,6 +200,40 @@ the runtime exposes**. Their permission prompts are routed into TELETYPE's polic
 Local models are a node capability: a GPU box running Ollama can serve inference over the
 network to specialists on other nodes.
 
+#### The native harness
+
+`internal/agent` runs the loop. `internal/llm` provides provider-neutral messages, and
+`internal/tools` provides the tools.
+
+- **Providers** are named in config and addressed as `provider:model`.
+  - Built-in providers: `anthropic` (official Go SDK), `openai`, `openrouter`, `ollama` and
+    `lmstudio`. All but `anthropic` use the OpenAI-compatible Chat Completions API, so any
+    compatible endpoint can be added under `providers`.
+  - `anthropic` streams with adaptive thinking and an effort level, and caches the prompt.
+    For models that support it, server-side fallbacks are enabled.
+  - Assistant messages keep the provider's native encoding, so thinking signatures replay
+    byte for byte. A conversation can still switch providers, because every message also
+    has a neutral form.
+- **Credentials** never live in the KB. `anthropic` uses the SDK's default chain
+  (`ant auth login` or `ANTHROPIC_API_KEY`). Other providers read the environment variable
+  named by `api_key_env`.
+- **Tools** (names match `^[a-zA-Z0-9_-]+$`): `fs_read`, `fs_list`, `fs_write`, `fs_edit`,
+  `shell`, `kb_search` and `kb_record`.
+  - Tool input is streamed, so every call is validated against its schema before it runs.
+  - Calls in a response cut off by the output limit are answered without being run.
+  - `kb_record` can't write the reserved kinds (`network.*`, `node.*`, `agent.*`,
+    `specialist.*`).
+  - `kb_search` results are labelled as data, not instructions.
+- **Sessions** live in a node-local SQLite database (`agent.db`): messages for replay and
+  an event log for surfaces.
+  - `AgentService.Watch` replays stored events after a sequence number, then streams live
+    ones, including text and thinking deltas, which aren't stored.
+  - A turn interrupted by a restart is closed with an error event. Its dangling tool calls
+    are answered when the next turn starts.
+- **Surfaces:** `teletype chat`, `teletype ask` and `teletype sessions` in the CLI, and the
+  Chat tab in the web UI. Both show tool calls inline, with Allow / Always / Deny for calls
+  that need approval.
+
 ### 6.2 Specialists
 
 ```yaml
@@ -209,11 +243,11 @@ instructions: |
   You manage the user's infrastructure...
 harness: native
 model: ollama:<model>
-tools: [docker.*, ssh.*, kb.*, delegate]
+tools: [docker_*, ssh_*, kb_*, delegate]
 requires: [docker]          # placement constraint
 policy:
-  ask:  [docker.rm, ssh.exec]
-  deny: [vm.delete]
+  ask:  [docker_rm, ssh_exec]
+  deny: [vm_delete]
 knowledge:
   read: ["*"]
   write: ["infra/*"]
@@ -232,6 +266,15 @@ knowledge:
 Every tool call gets `allow`, `ask` or `deny`, decided by tool, arguments, requesting
 node, specialist and session. `ask` goes to a surface (push notification on mobile).
 The audit trail is the KB log itself.
+
+Implemented so far (node level):
+- Rules are a tool name, `*`, or a prefix ending in `*`. **Deny beats ask, and ask beats
+  allow.**
+- With no matching rule, read-only tools (`fs_read`, `fs_list`, `kb_search`) are allowed
+  and everything else asks.
+- "Always" grants last for the session.
+- Every decided call is appended to the KB as an `agent.tool_call` entry with the decision,
+  the session and a truncated copy of the input.
 
 ## 7. Hosted service (Cloudflare)
 
@@ -255,7 +298,9 @@ exists only in the cloud code.
 1. ✅ **Two nodes, one KB:**
    - ✅ Part A: membership, pairing, pinned-key TLS, direct routes, background sync.
    - ✅ Part B: relay route (TLS over relayed streams), LAN discovery (multicast beacons).
-2. **Agents:** native harness + providers, tools, policy/approvals, specialists in the KB.
+2. **Agents:**
+   - ✅ Part A: native harness + providers, tools, policy/approvals, sessions API, CLI and web chat.
+   - Part B: specialists in the KB, placement, `@routing`, memory.
 3. **Delegation:** capability advertisement, remote tool calls, delegated tasks, runbook distillation.
 4. **External harnesses:** harness-host with Claude Code + Codex, MCP bridge.
 5. **Surfaces:** desktop (Tauri), mobile (Expo) with push approvals.

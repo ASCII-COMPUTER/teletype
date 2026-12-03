@@ -11,12 +11,15 @@ import (
 	"os"
 	"time"
 
+	"github.com/ascii-computer/teletype/apps/runtime/internal/agent"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/api"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/config"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/identity"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/kb"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/network"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/peer"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/policy"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/tools"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/version"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/webui"
 )
@@ -67,10 +70,51 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		return err
 	}
 
+	providers, err := providerRegistry(cfg)
+	if err != nil {
+		return err
+	}
+	defaultModel := cfg.DefaultModel
+	if defaultModel == "" {
+		defaultModel = DefaultModel
+	}
+	if _, _, err := providers.Resolve(defaultModel); err != nil {
+		return fmt.Errorf("default_model: %w", err)
+	}
+	workDir := cfg.WorkDir
+	if workDir == "" {
+		if workDir, err = os.UserHomeDir(); err != nil {
+			return err
+		}
+	}
+	sessions, err := agent.OpenStore(cfg.AgentDBPath())
+	if err != nil {
+		return fmt.Errorf("agent sessions: %w", err)
+	}
+	defer sessions.Close()
+	agents, err := agent.NewManager(agent.Config{
+		Store:        sessions,
+		KB:           store,
+		Providers:    providers,
+		DefaultModel: defaultModel,
+		Effort:       cfg.Effort,
+		WorkDir:      workDir,
+		Tools:        tools.Default(),
+		Policy:       policy.Rules{Allow: cfg.Policy.Allow, Ask: cfg.Policy.Ask, Deny: cfg.Policy.Deny},
+		NodeName:     cfg.Name,
+		OnAppend:     peers.NotifyPeers,
+		Log:          log.With("component", "agent"),
+	})
+	if err != nil {
+		return err
+	}
+	defer agents.Close()
+
 	handler := api.NewHandler(
 		&api.NodeService{ID: ident.ID(), Name: cfg.Name, StartedAt: time.Now()},
 		&api.KnowledgeService{Store: store, OnAppend: peers.NotifyPeers},
 		&api.NetworkService{Peers: peers, State: state},
+		&api.AgentService{Agents: agents},
 		webui.Handler(),
 	)
 	ln, err := net.Listen("tcp", cfg.Listen)

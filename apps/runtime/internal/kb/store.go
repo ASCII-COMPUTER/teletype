@@ -256,7 +256,12 @@ func (s *Store) EntriesAfter(ctx context.Context, author identity.NodeID, after 
 type Filter struct {
 	Author *identity.NodeID
 	Kind   string
-	Limit  int
+	// KindPrefix matches kinds starting with it (e.g. "service.").
+	KindPrefix string
+	// Text keeps entries whose kind or payload contains every word of it
+	// (case-insensitive substring match).
+	Text  string
+	Limit int
 }
 
 // List returns entries from all logs, newest first.
@@ -270,6 +275,15 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Entry, error) {
 	if f.Kind != "" {
 		where = append(where, "kind = ?")
 		args = append(args, f.Kind)
+	}
+	if f.KindPrefix != "" {
+		where = append(where, "kind LIKE ? ESCAPE '!'")
+		args = append(args, likeEscape(f.KindPrefix)+"%")
+	}
+	for _, word := range strings.Fields(strings.ToLower(f.Text)) {
+		where = append(where, "(lower(kind) LIKE ? ESCAPE '!' OR lower(CAST(payload AS TEXT)) LIKE ? ESCAPE '!')")
+		pat := "%" + likeEscape(word) + "%"
+		args = append(args, pat, pat)
 	}
 	q := `SELECT author, seq, prev, hlc, kind, payload, signature FROM entries`
 	if len(where) > 0 {
@@ -323,4 +337,9 @@ func (s *Store) query(ctx context.Context, q string, args ...any) ([]*Entry, err
 		out = append(out, &e)
 	}
 	return out, rows.Err()
+}
+
+// likeEscape escapes LIKE wildcards in s.
+func likeEscape(s string) string {
+	return strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(s)
 }

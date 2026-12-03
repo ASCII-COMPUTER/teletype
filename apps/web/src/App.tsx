@@ -3,8 +3,15 @@ import { ConnectError } from "@connectrpc/connect";
 import type { Entry, GetNetworkResponse, GetStatusResponse, NodeInfo } from "@teletype/proto";
 import { decodePayload, encodePayload, hlcToDate, kbClient, networkClient, nodeClient, shortId } from "./api.ts";
 import { NetworkPanel } from "./NetworkPanel.tsx";
+import { ChatPanel } from "./ChatPanel.tsx";
 
 const POLL_MS = 3000;
+
+type View = "chat" | "node";
+
+function initialView(): View {
+  return window.location.hash === "#node" ? "node" : "chat";
+}
 
 function errorText(err: unknown): string {
   return err instanceof ConnectError ? err.rawMessage : String(err);
@@ -16,6 +23,12 @@ export function App() {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [network, setNetwork] = useState<GetNetworkResponse>();
   const [error, setError] = useState<string>();
+  const [view, setView] = useState<View>(initialView);
+
+  function show(v: View) {
+    setView(v);
+    history.replaceState(null, "", v === "chat" ? window.location.pathname : "#node");
+  }
 
   const refresh = useCallback(async () => {
     try {
@@ -48,6 +61,14 @@ export function App() {
           <img src="/icon.svg" alt="" width={24} height={24} />
           <span>TELETYPE</span>
         </div>
+        <nav className="tabs">
+          <button type="button" className={view === "chat" ? "tab active" : "tab"} onClick={() => show("chat")}>
+            Chat
+          </button>
+          <button type="button" className={view === "node" ? "tab active" : "tab"} onClick={() => show("node")}>
+            Node
+          </button>
+        </nav>
         {node && (
           <div className="node-chip" title={node.nodeId}>
             <span className={error ? "dot dot-down" : "dot"} />
@@ -58,6 +79,9 @@ export function App() {
 
       {error && <div className="banner">{error}</div>}
 
+      {view === "chat" ? (
+        <ChatPanel />
+      ) : (
       <main className="grid">
         <section className="panel">
           <h2>Node</h2>
@@ -120,6 +144,7 @@ export function App() {
           )}
         </section>
       </main>
+      )}
     </div>
   );
 }

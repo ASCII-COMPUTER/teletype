@@ -35,6 +35,7 @@ func startNode(t *testing.T, seed byte) testNode {
 		&KnowledgeService{Store: store},
 		nil,
 		nil,
+		nil,
 	)
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)

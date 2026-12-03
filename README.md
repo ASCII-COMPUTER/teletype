@@ -48,6 +48,36 @@ teletype kb add service.deployed '{"service":"api","host":"server","via":"docker
 teletype kb ls
 ```
 
+Talk to the agent on a node, from the CLI or the web UI's Chat tab:
+
+```sh
+ant auth login                        # or set ANTHROPIC_API_KEY
+teletype chat                         # REPL; Ctrl-C stops a turn
+teletype ask "what's using port 8080?"
+teletype chat --model ollama:qwen3    # any provider:model
+teletype sessions                     # resume one with `teletype chat --session ID`
+```
+
+The agent can read, list, write and edit files, run shell commands, and search or record
+entries in the knowledge base. Reads run without asking; everything else asks first,
+unless you allow it (approvals are recorded in the KB). Agent settings go in
+`config.json` in the data directory:
+
+```json
+{
+  "default_model": "anthropic:claude-opus-5-5",
+  "effort": "high",
+  "workdir": "/home/me/src",
+  "policy": { "allow": ["fs_*"], "ask": ["shell"], "deny": [] },
+  "providers": {
+    "vllm": { "type": "openai", "base_url": "http://gpu-box:8000/v1", "api_key_env": "VLLM_KEY" }
+  }
+}
+```
+
+Built-in providers are `anthropic`, `openai` (`OPENAI_API_KEY`), `openrouter`
+(`OPENROUTER_API_KEY`), `ollama` and `lmstudio`.
+
 Link two nodes so they share one knowledge base:
 
 ```sh

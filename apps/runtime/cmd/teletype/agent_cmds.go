@@ -1,0 +1,378 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/signal"
+	"strings"
+
+	"connectrpc.com/connect"
+
+	teletypev1 "github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1"
+	"github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1/teletypev1connect"
+)
+
+// streamClient has no overall timeout: Watch streams last as long as a turn.
+var streamClient = &http.Client{}
+
+func agentClient() teletypev1connect.AgentServiceClient {
+	return teletypev1connect.NewAgentServiceClient(streamClient, apiAddr())
+}
+
+const (
+	dim   = "\x1b[2m"
+	red   = "\x1b[31m"
+	cyan  = "\x1b[36m"
+	reset = "\x1b[0m"
+)
+
+// colorOK reports whether stdout looks like a terminal that takes ANSI colors.
+func colorOK() bool {
+	if os.Getenv("NO_COLOR") != "" || os.Getenv("TERM") == "dumb" {
+		return false
+	}
+	fi, err := os.Stdout.Stat()
+	return err == nil && fi.Mode()&os.ModeCharDevice != 0
+}
+
+type inputLine struct {
+	text string
+	err  error
+}
+
+type chatUI struct {
+	client teletypev1connect.AgentServiceClient
+	// lines carries stdin, read in the background so prompts can be interrupted.
+	lines chan inputLine
+	color bool
+	// lastSeq is the last stored event shown, so reconnects don't repeat or skip.
+	lastSeq int64
+	// midLine is true while streamed text hasn't ended with a newline.
+	midLine bool
+	// streaming is what the current line is streaming: "text", "thinking" or "".
+	streaming string
+	// thoughtLive is set once thinking has streamed in this model call, so the
+	// stored copy that follows isn't printed again.
+	thoughtLive bool
+}
+
+func (u *chatUI) paint(code, s string) string {
+	if !u.color {
+		return s
+	}
+	return code + s + reset
+}
+
+func (u *chatUI) endLine() {
+	if u.midLine {
+		fmt.Println()
+		u.midLine = false
+	}
+	u.streaming = ""
+}
+
+func (u *chatUI) stream(kind, text string) {
+	if u.streaming != kind {
+		u.endLine()
+		if kind == "thinking" {
+			fmt.Print(u.paint(dim, "✻ "))
+		}
+		u.streaming = kind
+	}
+	if kind == "thinking" {
+		text = u.paint(dim, strings.ReplaceAll(text, "\n", "\n  "))
+	}
+	fmt.Print(text)
+	u.midLine = !strings.HasSuffix(text, "\n")
+}
+
+func newChatUI() *chatUI {
+	u := &chatUI{client: agentClient(), lines: make(chan inputLine), color: colorOK()}
+	go func() {
+		in := bufio.NewReader(os.Stdin)
+		for {
+			s, err := in.ReadString('\n')
+			if s != "" {
+				u.lines <- inputLine{text: strings.TrimSpace(s)}
+			}
+			if err != nil {
+				u.lines <- inputLine{err: err}
+				close(u.lines)
+				return
+			}
+		}
+	}()
+	return u
+}
+
+func (u *chatUI) readLine(ctx context.Context, prompt string) (string, error) {
+	fmt.Print(prompt)
+	select {
+	case l, ok := <-u.lines:
+		if !ok {
+			return "", io.EOF
+		}
+		return l.text, l.err
+	case <-ctx.Done():
+		fmt.Println()
+		return "", ctx.Err()
+	}
+}
+
+func summarizeInput(tool, input string) string {
+	var m map[string]any
+	if json.Unmarshal([]byte(input), &m) == nil {
+		for _, k := range []string{"command", "path", "query", "kind"} {
+			if v, ok := m[k].(string); ok {
+				if len(v) > 120 {
+					v = v[:117] + "…"
+				}
+				return v
+			}
+		}
+	}
+	if len(input) > 120 {
+		input = input[:117] + "…"
+	}
+	return input
+}
+
+func firstLines(s string, n int) string {
+	lines := strings.Split(strings.TrimRight(s, "\n"), "\n")
+	if len(lines) > n {
+		lines = append(lines[:n], fmt.Sprintf("… (%d more lines)", len(lines)-n))
+	}
+	return "  " + strings.Join(lines, "\n  ")
+}
+
+// turn sends text and shows the session's events until the turn ends.
+func (u *chatUI) turn(ctx context.Context, sessionID, text string) error {
+	watchCtx, stopWatch := context.WithCancel(ctx)
+	defer stopWatch()
+	stream, err := u.client.Watch(watchCtx, connect.NewRequest(&teletypev1.WatchRequest{SessionId: sessionID, AfterSeq: u.lastSeq}))
+	if err != nil {
+		return err
+	}
+	defer stream.Close()
+	// The first message is the session's current state; the watch is now live.
+	if !stream.Receive() {
+		return stream.Err()
+	}
+	if _, err := u.client.SendMessage(ctx, connect.NewRequest(&teletypev1.SendMessageRequest{SessionId: sessionID, Text: text})); err != nil {
+		return err
+	}
+
+	finished := false
+	u.thoughtLive = false
+events:
+	for stream.Receive() {
+		msg := stream.Msg()
+		if s := msg.GetSession(); s != nil && finished && s.GetStatus() == teletypev1.SessionStatus_SESSION_STATUS_IDLE {
+			return nil
+		}
+		ev := msg.GetEvent()
+		if ev == nil {
+			continue
+		}
+		if ev.GetSeq() > 0 {
+			if ev.GetSeq() <= u.lastSeq {
+				continue
+			}
+			u.lastSeq = ev.GetSeq()
+		}
+		switch ev.GetKind() {
+		case teletypev1.EventKind_EVENT_KIND_TEXT_DELTA:
+			u.stream("text", ev.GetText())
+		case teletypev1.EventKind_EVENT_KIND_THINKING_DELTA:
+			u.stream("thinking", ev.GetText())
+			u.thoughtLive = true
+		case teletypev1.EventKind_EVENT_KIND_THINKING:
+			if !u.thoughtLive {
+				u.endLine()
+				fmt.Println(u.paint(dim, "✻ "+strings.ReplaceAll(strings.TrimSpace(ev.GetText()), "\n", "\n  ")))
+			}
+		case teletypev1.EventKind_EVENT_KIND_ASSISTANT:
+			u.endLine()
+		case teletypev1.EventKind_EVENT_KIND_TOOL_CALL:
+			u.endLine()
+			fmt.Println(u.paint(cyan, "⏺ "+ev.GetTool()) + " " + summarizeInput(ev.GetTool(), ev.GetInputJson()))
+			if ev.GetDecision() == teletypev1.Decision_DECISION_ASK {
+				if err := u.approve(ctx, sessionID, ev); err != nil {
+					if ctx.Err() != nil {
+						break events
+					}
+					return err
+				}
+			}
+		case teletypev1.EventKind_EVENT_KIND_TOOL_RESULT:
+			// The next model call starts after the tool results.
+			u.thoughtLive = false
+			code := dim
+			if ev.GetIsError() {
+				code = red
+			}
+			var lines []string
+			for _, l := range strings.Split(ev.GetText(), "\n") {
+				if strings.TrimSpace(l) != "" {
+					lines = append(lines, l)
+				}
+			}
+			fmt.Println(u.paint(code, firstLines(strings.Join(lines, "\n"), 6)))
+		case teletypev1.EventKind_EVENT_KIND_APPROVAL:
+			if ev.GetDecision() == teletypev1.Decision_DECISION_DENY {
+				fmt.Println(u.paint(red, "  denied"))
+			}
+		case teletypev1.EventKind_EVENT_KIND_ERROR:
+			u.endLine()
+			fmt.Println(u.paint(red, "error: "+ev.GetText()))
+			finished = true
+		case teletypev1.EventKind_EVENT_KIND_DONE:
+			u.endLine()
+			if us := ev.GetUsage(); us != nil {
+				fmt.Println(u.paint(dim, fmt.Sprintf("  %s · %d in (%d cached) · %d out",
+					ev.GetModel(), us.GetInputTokens()+us.GetCacheReadTokens()+us.GetCacheWriteTokens(), us.GetCacheReadTokens(), us.GetOutputTokens())))
+			}
+			if ev.GetText() == "cancelled" {
+				fmt.Println(u.paint(dim, "  cancelled"))
+			}
+			finished = true
+		}
+	}
+	if ctx.Err() != nil {
+		// Interrupted: stop the turn on the node too.
+		_, _ = u.client.Cancel(context.Background(), connect.NewRequest(&teletypev1.CancelRequest{SessionId: sessionID}))
+		u.endLine()
+		return ctx.Err()
+	}
+	return stream.Err()
+}
+
+func (u *chatUI) approve(ctx context.Context, sessionID string, ev *teletypev1.SessionEvent) error {
+	if ev.GetTool() == "fs_write" || ev.GetTool() == "fs_edit" || len(ev.GetInputJson()) > 120 {
+		var pretty map[string]any
+		if json.Unmarshal([]byte(ev.GetInputJson()), &pretty) == nil {
+			b, _ := json.MarshalIndent(pretty, "  ", "  ")
+			fmt.Println(u.paint(dim, "  "+firstLines(string(b), 20)))
+		}
+	}
+	for {
+		answer, err := u.readLine(ctx, "  Allow? [y]es, [n]o, [a]lways this session: ")
+		if err != nil {
+			return err
+		}
+		approve, always := false, false
+		switch strings.ToLower(answer) {
+		case "y", "yes":
+			approve = true
+		case "a", "always":
+			approve, always = true, true
+		case "n", "no":
+		default:
+			continue
+		}
+		_, err = u.client.Respond(ctx, connect.NewRequest(&teletypev1.RespondRequest{
+			SessionId: sessionID, CallId: ev.GetCallId(), Approve: approve, Always: always,
+		}))
+		return err
+	}
+}
+
+func newSession(ctx context.Context, c teletypev1connect.AgentServiceClient, model string) (*teletypev1.Session, error) {
+	res, err := c.CreateSession(ctx, connect.NewRequest(&teletypev1.CreateSessionRequest{Model: model}))
+	if err != nil {
+		return nil, fmt.Errorf("can't start a session on the daemon at %s: %w", apiAddr(), err)
+	}
+	return res.Msg.GetSession(), nil
+}
+
+func runChat(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("chat", flag.ExitOnError)
+	model := fs.String("model", "", "model as provider:model (default: the node's default)")
+	resume := fs.String("session", "", "continue an existing session")
+	_ = fs.Parse(args)
+
+	u := newChatUI()
+	var session *teletypev1.Session
+	if *resume != "" {
+		res, err := u.client.GetSession(ctx, connect.NewRequest(&teletypev1.GetSessionRequest{Id: *resume}))
+		if err != nil {
+			return err
+		}
+		session = res.Msg.GetSession()
+		if evs := res.Msg.GetEvents(); len(evs) > 0 {
+			u.lastSeq = evs[len(evs)-1].GetSeq()
+		}
+	} else {
+		var err error
+		if session, err = newSession(ctx, u.client, *model); err != nil {
+			return err
+		}
+	}
+	fmt.Println(u.paint(dim, fmt.Sprintf("session %s · %s · %s", session.GetId(), session.GetModel(), session.GetWorkdir())))
+	fmt.Println(u.paint(dim, "Type a message. Ctrl-C stops a turn; Ctrl-D or /exit quits."))
+	for {
+		line, err := u.readLine(ctx, "› ")
+		if errors.Is(err, io.EOF) {
+			fmt.Println()
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		switch line {
+		case "":
+			continue
+		case "/exit", "/quit":
+			return nil
+		}
+		// Ctrl-C stops the turn, not the chat (main leaves SIGINT alone for chat).
+		turnCtx, stop := signal.NotifyContext(ctx, os.Interrupt)
+		err = u.turn(turnCtx, session.GetId(), line)
+		stop()
+		if ctx.Err() != nil {
+			return nil
+		}
+		if err != nil && !errors.Is(err, context.Canceled) {
+			fmt.Println(u.paint(red, "error: "+err.Error()))
+		}
+	}
+}
+
+func runAsk(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("ask", flag.ExitOnError)
+	model := fs.String("model", "", "model as provider:model (default: the node's default)")
+	_ = fs.Parse(args)
+	prompt := strings.TrimSpace(strings.Join(fs.Args(), " "))
+	if prompt == "" {
+		return errors.New(`usage: teletype ask "question"`)
+	}
+	u := newChatUI()
+	session, err := newSession(ctx, u.client, *model)
+	if err != nil {
+		return err
+	}
+	return u.turn(ctx, session.GetId(), prompt)
+}
+
+func runSessions(ctx context.Context) error {
+	res, err := agentClient().ListSessions(ctx, connect.NewRequest(&teletypev1.ListSessionsRequest{Limit: 30}))
+	if err != nil {
+		return err
+	}
+	if len(res.Msg.GetSessions()) == 0 {
+		fmt.Println("No sessions yet. Start one with `teletype chat`.")
+		return nil
+	}
+	for _, s := range res.Msg.GetSessions() {
+		status := strings.ToLower(strings.TrimPrefix(s.GetStatus().String(), "SESSION_STATUS_"))
+		fmt.Printf("%s  %-8s %-28s %s\n", s.GetId(), status, s.GetModel(), s.GetTitle())
+	}
+	return nil
+}
