@@ -1,0 +1,211 @@
+# TELETYPE Architecture
+
+TELETYPE is a general-purpose AI agent system that runs on all of your machines at once.
+Every machine that runs agents is a **node**. Nodes find each other over an end-to-end
+encrypted overlay and share a single **knowledge base**. Any app (web, desktop, mobile,
+CLI) can drive any node.
+
+> Status: early development. This document records the decisions made so far. Sections
+> marked *(planned)* aren't built yet.
+
+## 1. Core concepts
+
+| Concept | Meaning |
+|---|---|
+| **Node** | A machine running the TELETYPE runtime (`teletype daemon`). It provides *where* work happens: hardware, installed tools, credentials, local models and checked-out repos. Nodes are what the hosted service counts. |
+| **Surface** | A client (web, desktop, mobile, CLI) that connects to a node. Surfaces aren't part of the network; they're windows. Unlimited and free. |
+| **Specialist** | A permanent, named agent definition, e.g. *Coding* or *Net Admin*: instructions, harness and model, tools, policy, and which parts of the knowledge base it can read and write. Specialists are stored in the knowledge base, so they exist on every node. |
+| **Session** | A specialist running on a particular node. |
+| **Harness** | The engine that runs a session: TELETYPE's own `native` loop, or an external one (`claude-code`, `codex`). |
+| **Knowledge base (KB)** | Signed, replicated, local-first store of facts, procedures, specialists and memory, shared by every node. |
+| **Network** | The set of nodes you've paired. Identity comes from keypairs, not accounts. Single-user by design. |
+
+The roles in the original sketch ("A is the server agent, B is the coding agent") aren't
+fixed. A node has *capabilities*; a specialist has *expertise*. The scheduler places
+specialists on nodes that meet their requirements. "B asks A to deploy" is really "the
+Coding specialist asks the Net Admin specialist", and Net Admin runs on the server only
+because that's where Docker is.
+
+## 2. Repository layout
+
+```
+teletype/
+├── apps/
+│   ├── runtime/        Go: the `teletype` binary (daemon + CLI)
+│   ├── relay/          TS: Cloudflare Worker + Durable Object WebSocket relay
+│   ├── web/            TS: React web UI (also embedded into the runtime)
+│   ├── cloud/          TS: control plane (accounts, node registry, entitlements)   (planned)
+│   ├── harness-host/   TS: Claude Agent SDK + Codex SDK adapters, Bun-compiled      (planned)
+│   ├── desktop/        Tauri shell around apps/web                                  (planned)
+│   └── mobile/         Expo app                                                     (planned)
+├── proto/              Protobuf definitions, the source of truth for every API
+├── packages/
+│   └── proto/          Generated TS (@teletype/proto)
+├── mise.toml           Pinned toolchain + cross-language tasks
+├── go.work             Go workspace
+└── pnpm-workspace.yaml TS workspace
+```
+
+The repo has one language boundary: Go for the runtime, TypeScript for everything else.
+Protobuf + [Connect RPC](https://connectrpc.com) bridges the two. Generated code is
+committed, so `go build` and `pnpm build` work without running codegen first.
+
+## 3. Runtime (`apps/runtime`)
+
+One static Go binary for every OS and architecture (no cgo; SQLite is the pure-Go
+`modernc.org/sqlite`). Every node runs the same binary; configuration decides what a
+node can do.
+
+```
+teletype
+├── identity/   Ed25519 node key: network address + KB signing key
+├── config/     data dir, node name, listen addresses
+├── kb/         signed per-node logs, replication cursor, SQLite views, search
+├── api/        Connect RPC for surfaces + peers
+├── peer/       routes, Noise sessions, pairing, sync                    (planned)
+├── agent/      harness interface, native loop, provider adapters        (planned)
+├── tools/      shell, fs, git, docker, ssh, systemd, MCP client         (planned)
+└── policy/     allow / ask / deny per tool call, approvals              (planned)
+```
+
+### 3.1 Identity
+
+Each node generates an Ed25519 keypair on first start. The public key *is* the node ID
+(shown as `tt1…`, lowercase base32). The same key signs every KB entry and authenticates
+every peer session. There are no accounts in the network layer.
+
+## 4. Knowledge base
+
+**Requirements:** works offline, no central server, every fact records where it came from.
+
+**Design: event-sourced, one append-only log per node.**
+
+- Every node is the **only writer to its own log**. Entries are hash-chained
+  (`prev` = hash of the previous entry) and signed by the author's key. Log entries
+  can't conflict, because every log has exactly one writer.
+- **Replication by anti-entropy:** peers exchange version vectors (`{nodeA: 412, nodeB: 87}`)
+  and pull entries they're missing. Any route works; a laptop that wakes up catches up.
+- Each node builds **local views** from all logs into SQLite: typed entities, FTS5
+  keyword search, and vector search *(planned)*. Every node computes its own embeddings,
+  so the shared logs never depend on an embedding model.
+- **Conflict resolution by ownership:** the node that manages a real resource is the
+  authority on its live state. Others may annotate. Shared documents (runbooks,
+  specialist definitions) use last-writer-wins with hybrid logical clocks (HLC).
+- **Never in the KB:** secrets. The KB holds references (`secret://<node>/<name>`) that
+  only the owning node can resolve.
+- **Untrusted input:** KB content is data, never instructions. A compromised node must
+  not be able to steer other nodes' agents.
+
+**What it stores:** state (hosts, services, deployments), identity (projects keyed by
+git remote / root commit), **procedures** (runbooks distilled from successful delegated
+tasks), specialist definitions and memory, all with provenance and last-verified times.
+
+## 5. Network
+
+**Goal:** zero required infrastructure, plus an optional paid hosted tier.
+
+Every node serves Connect RPC over HTTP + WebSocket and advertises a set of **routes**.
+Clients and peers use the fastest route that works:
+
+1. **LAN:** mDNS discovery, direct connection. Free.
+2. **Your own reachability:** an existing Tailscale/WireGuard setup or a public IP. Free.
+   This is the zero-infra path.
+3. **TELETYPE Relay:** the node keeps an outbound WebSocket (443) to the hosted relay.
+   Works behind any NAT or firewall. This is the paid tier, metered per node.
+
+**End-to-end encryption on every route:** peers run a Noise handshake with their node
+keys inside the connection. The relay (and Cloudflare's TLS termination) only ever sees
+ciphertext.
+
+**Pairing:** one-time code / QR from an existing node. For the hosted web app the
+pairing secret goes in the URL fragment, so the hosted site never receives it. A
+network's membership is the signed list of paired node keys in the KB; unknown keys are
+refused before any protocol traffic.
+
+**Surfaces** never join the network. They pair with any node and that node forwards
+their requests to the rest of the network.
+
+Direct peer-to-peer through NAT hole-punching (needs UDP) is a later optimization, on a
+couple of small Hetzner servers if relay volume ever justifies it.
+
+## 6. Agents
+
+### 6.1 Harnesses
+
+| Harness | Engine | Models |
+|---|---|---|
+| `native` | TELETYPE's own loop (Go) | Anthropic, OpenAI, Gemini, any OpenAI-compatible endpoint (Ollama, LM Studio, vLLM, llama.cpp, OpenRouter) |
+| `claude-code` | Claude Agent SDK, via `harness-host` | The user's own Claude Code setup |
+| `codex` | Codex SDK / `codex app-server`, via `harness-host` | The user's own Codex setup |
+
+**Bring your own harness:** TELETYPE drives the CLI the user installed and logged into
+themselves. It never offers login and never handles their tokens. API keys are the
+clearly allowed path.
+
+External harnesses get TELETYPE's features (KB, peers, delegation) through an **MCP server
+the runtime exposes**. Their permission prompts are routed into TELETYPE's policy engine.
+
+Local models are a node capability: a GPU box running Ollama can serve inference over the
+network to specialists on other nodes.
+
+### 6.2 Specialists
+
+```yaml
+id: netadmin
+name: Net Admin
+instructions: |
+  You manage the user's infrastructure...
+harness: native
+model: ollama:<model>
+tools: [docker.*, ssh.*, kb.*, delegate]
+requires: [docker]          # placement constraint
+policy:
+  ask:  [docker.rm, ssh.exec]
+  deny: [vm.delete]
+knowledge:
+  read: ["*"]
+  write: ["infra/*"]
+```
+
+- **Placement:** the scheduler picks a node that meets `requires` and is closest to the
+  work (e.g. has the repo checked out). A specialist can also be pinned to a node.
+- **Routing:** `@coding push a release`, or a small router model picks.
+- **Delegation** is specialist to specialist. Two forms:
+  1. **Remote tool call:** deterministic, no model involved, easy to audit.
+  2. **Delegated task:** a goal; the target runs its own loop, streams progress back,
+     and can pause for approval. Runs with the *requester's* permissions.
+
+### 6.3 Policy
+
+Every tool call gets `allow`, `ask` or `deny`, decided by tool, arguments, requesting
+node, specialist and session. `ask` goes to a surface (push notification on mobile).
+The audit trail is the KB log itself.
+
+## 7. Hosted service (Cloudflare)
+
+| Part | Built on |
+|---|---|
+| Relay | Workers + **one Durable Object per network**; WebSocket Hibernation API so idle sockets incur no duration charges |
+| Control plane | Workers + D1: accounts, node registry, entitlements |
+| Backups | R2: encrypted KB replica / backups (no egress charge) |
+
+The relay core is plain TypeScript with two thin adapters: Durable Objects (hosted) and
+Bun/Docker (self-hosted). The relay protocol is defined in `proto/` and is open.
+
+**Billing** *(planned)*: merchant of record. Payment-provider webhooks update an
+**entitlements** table in D1; the product only ever reads entitlements (e.g. the relay
+checks "nodes allowed: 3" when a node connects). Self-hosters never meet billing; it
+exists only in the cloud code.
+
+## 8. Milestones
+
+0. **Foundations:** monorepo, toolchain, identity, KB log, node API, web UI shell, relay skeleton.
+1. **Two nodes, one KB:** pairing, Noise sessions, LAN + relay routes, KB replication.
+2. **Agents:** native harness + providers, tools, policy/approvals, specialists in the KB.
+3. **Delegation:** capability advertisement, remote tool calls, delegated tasks, runbook distillation.
+4. **External harnesses:** harness-host with Claude Code + Codex, MCP bridge.
+5. **Surfaces:** desktop (Tauri), mobile (Expo) with push approvals.
+6. **Cloud:** control plane, entitlements, billing, encrypted backups.
+
+**First end-to-end demo:** a node that just joined the network can correctly answer "how is
+project X deployed?" using knowledge another node recorded while deploying it.

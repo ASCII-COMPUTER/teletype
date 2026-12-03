@@ -1,0 +1,62 @@
+# Toolchain and tasks for the TELETYPE monorepo.
+#   mise install        install the pinned toolchain
+#   mise tasks          list tasks
+#   mise run <task>     run one
+[tools]
+go = "1.27.4"
+node = "26.13.1"
+pnpm = "12.25.1"
+buf = "latest"
+
+[tasks.setup]
+description = "Install JS dependencies"
+run = "pnpm install"
+
+[tasks.gen]
+description = "Regenerate Go + TS code from proto/"
+run = ["buf lint", "buf generate"]
+
+[tasks."build:runtime"]
+description = "Build the teletype binary into bin/"
+run = "go build -o bin/ ./apps/runtime/cmd/teletype"
+
+[tasks."build:web"]
+description = "Build the web UI"
+dir = "apps/web"
+run = "pnpm run build"
+
+[tasks."web:embed"]
+description = "Build the web UI and copy it into the runtime for embedding"
+depends = ["build:web"]
+run = "node -e \"const fs=require('fs');const d='apps/runtime/internal/webui/dist';fs.rmSync(d,{recursive:true,force:true});fs.cpSync('apps/web/dist',d,{recursive:true});fs.writeFileSync(d+'/.gitkeep','')\""
+
+[tasks.build]
+description = "Build everything: web UI embedded into the runtime binary, plus the relay bundle"
+depends = ["web:embed"]
+run = ["go build -o bin/ ./apps/runtime/cmd/teletype", "pnpm --filter @teletype/relay exec wrangler deploy --dry-run --outdir dist"]
+
+[tasks."dev:runtime"]
+description = "Run a dev node with data in .teletype-dev/"
+run = "go run ./apps/runtime/cmd/teletype daemon --data-dir .teletype-dev/node1"
+
+[tasks."dev:web"]
+description = "Run the web UI dev server (proxies the API to the dev node)"
+dir = "apps/web"
+run = "pnpm run dev"
+
+[tasks."dev:relay"]
+description = "Run the relay locally with wrangler"
+dir = "apps/relay"
+run = "pnpm run dev"
+
+[tasks.test]
+description = "Run all tests"
+run = ["go test ./apps/runtime/...", "pnpm -r run test"]
+
+[tasks."test:wsl"]
+description = "Run Go tests inside WSL (for Windows machines that block locally built executables)"
+run = "wsl.exe -- bash -lc \"go test -count=1 ./apps/runtime/...\""
+
+[tasks.check]
+description = "Typecheck and vet everything"
+run = ["go vet ./apps/runtime/...", "pnpm -r run typecheck"]

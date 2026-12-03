@@ -1,0 +1,164 @@
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { ConnectError } from "@connectrpc/connect";
+import type { Entry, GetStatusResponse, NodeInfo } from "@teletype/proto";
+import { decodePayload, encodePayload, hlcToDate, kbClient, nodeClient, shortId } from "./api.ts";
+
+const POLL_MS = 3000;
+
+function errorText(err: unknown): string {
+  return err instanceof ConnectError ? err.rawMessage : String(err);
+}
+
+export function App() {
+  const [node, setNode] = useState<NodeInfo>();
+  const [status, setStatus] = useState<GetStatusResponse>();
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [error, setError] = useState<string>();
+
+  const refresh = useCallback(async () => {
+    try {
+      const [info, st, list] = await Promise.all([
+        nodeClient.getNodeInfo({}),
+        kbClient.getStatus({}),
+        kbClient.list({ limit: 50 }),
+      ]);
+      setNode(info.node);
+      setStatus(st);
+      setEntries(list.entries);
+      setError(undefined);
+    } catch (err) {
+      setError(`Can't reach the runtime: ${errorText(err)}`);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+    const timer = setInterval(() => void refresh(), POLL_MS);
+    return () => clearInterval(timer);
+  }, [refresh]);
+
+  return (
+    <div className="shell">
+      <header className="topbar">
+        <div className="brand">
+          <img src="/icon.svg" alt="" width={24} height={24} />
+          <span>TELETYPE</span>
+        </div>
+        {node && (
+          <div className="node-chip" title={node.nodeId}>
+            <span className={error ? "dot dot-down" : "dot"} />
+            {node.name} · <code>{shortId(node.nodeId)}</code>
+          </div>
+        )}
+      </header>
+
+      {error && <div className="banner">{error}</div>}
+
+      <main className="grid">
+        <section className="panel">
+          <h2>Node</h2>
+          {node ? (
+            <dl className="facts">
+              <dt>ID</dt>
+              <dd><code className="wrap">{node.nodeId}</code></dd>
+              <dt>Name</dt>
+              <dd>{node.name}</dd>
+              <dt>Version</dt>
+              <dd>{node.version} · {node.os}/{node.arch}</dd>
+              <dt>Up since</dt>
+              <dd>{node.startedAt ? new Date(Number(node.startedAt.seconds) * 1000).toLocaleString() : "—"}</dd>
+            </dl>
+          ) : (
+            <p className="muted">Connecting…</p>
+          )}
+
+          <h2>Knowledge base</h2>
+          {status ? (
+            <>
+              <p className="muted">{status.totalEntries.toString()} entries across {Object.keys(status.versionVector).length} log(s)</p>
+              <ul className="logs">
+                {Object.entries(status.versionVector).map(([author, seq]) => (
+                  <li key={author}>
+                    <code title={author}>{shortId(author)}</code>
+                    {author === node?.nodeId && <span className="tag">this node</span>}
+                    <span className="seq">@{seq.toString()}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className="muted">—</p>
+          )}
+
+          <AppendForm onAppended={refresh} />
+        </section>
+
+        <section className="panel">
+          <h2>Recent entries</h2>
+          {entries.length === 0 ? (
+            <p className="muted">No entries yet. Add one to start the knowledge base.</p>
+          ) : (
+            <ol className="entries">
+              {entries.map((e) => (
+                <li key={`${e.author}/${e.seq}`}>
+                  <div className="entry-head">
+                    <span className="kind">{e.kind}</span>
+                    <span className="muted">
+                      <code title={e.author}>{shortId(e.author)}</code> #{e.seq.toString()} · {hlcToDate(e.hlc).toLocaleString()}
+                    </span>
+                  </div>
+                  {e.payload.length > 0 && <pre>{decodePayload(e.payload)}</pre>}
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      </main>
+    </div>
+  );
+}
+
+function AppendForm({ onAppended }: { onAppended: () => Promise<void> }) {
+  const [kind, setKind] = useState("note");
+  const [payload, setPayload] = useState('{\n  "text": "hello from the web UI"\n}');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  async function submit(ev: FormEvent) {
+    ev.preventDefault();
+    if (payload.trim()) {
+      try {
+        JSON.parse(payload);
+      } catch {
+        setError("Payload must be valid JSON.");
+        return;
+      }
+    }
+    setBusy(true);
+    try {
+      await kbClient.append({ kind: kind.trim(), payload: encodePayload(payload.trim()) });
+      setError(undefined);
+      await onAppended();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="append" onSubmit={submit}>
+      <h3>Add entry</h3>
+      <label>
+        Kind
+        <input value={kind} onChange={(e) => setKind(e.target.value)} placeholder="service.deployed" required />
+      </label>
+      <label>
+        Payload (JSON)
+        <textarea value={payload} onChange={(e) => setPayload(e.target.value)} rows={5} spellCheck={false} />
+      </label>
+      {error && <p className="error">{error}</p>}
+      <button type="submit" disabled={busy}>{busy ? "Appending…" : "Append"}</button>
+    </form>
+  );
+}

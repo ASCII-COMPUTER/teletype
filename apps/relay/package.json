@@ -1,0 +1,23 @@
+{
+  "name": "@teletype/relay",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "TELETYPE WebSocket relay: Cloudflare Worker + one Durable Object per network.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test src/*.test.ts"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "^2.17.0",
+    "@teletype/proto": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261201.1",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.170.0"
+  }
+}

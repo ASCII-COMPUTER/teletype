@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "teletype-relay",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+  "durable_objects": {
+    "bindings": [{ "name": "NETWORK", "class_name": "NetworkRelay" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["NetworkRelay"] }]
+}

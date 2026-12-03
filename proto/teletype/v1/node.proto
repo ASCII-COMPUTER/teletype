@@ -1,0 +1,31 @@
+syntax = "proto3";
+
+package teletype.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/ascii-comuter/teletype/apps/runtime/gen/teletype/v1;teletypev1";
+
+// NodeService describes the node a client is connected to.
+service NodeService {
+  rpc GetNodeInfo(GetNodeInfoRequest) returns (GetNodeInfoResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message NodeInfo {
+  // Node ID: the node's Ed25519 public key, rendered as "tt1" + lowercase base32.
+  string node_id = 1;
+  // Human-friendly name, defaults to the hostname.
+  string name = 2;
+  string version = 3;
+  string os = 4;
+  string arch = 5;
+  google.protobuf.Timestamp started_at = 6;
+}
+
+message GetNodeInfoRequest {}
+
+message GetNodeInfoResponse {
+  NodeInfo node = 1;
+}

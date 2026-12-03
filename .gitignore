@@ -1,0 +1,15 @@
+node_modules/
+dist/
+bin/
+.wrangler/
+*.log
+.env
+.env.*
+!.env.example
+.dev.vars
+# runtime dev data
+.teletype-dev/
+# embedded web UI build output (placeholder is committed so go:embed always compiles)
+!apps/runtime/internal/webui/dist/
+apps/runtime/internal/webui/dist/*
+!apps/runtime/internal/webui/dist/.gitkeep

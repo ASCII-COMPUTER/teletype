@@ -1,0 +1,35 @@
+syntax = "proto3";
+
+package teletype.relay.v1;
+
+option go_package = "github.com/ascii-comuter/teletype/apps/runtime/gen/teletype/relay/v1;relayv1";
+
+// The relay is a dumb, end-to-end-blind forwarder. Nodes keep an outbound WebSocket to
+// it at:
+//
+//   wss://<relay>/v1/networks/{network_id}/connect?node={node_id}&ts={unix_seconds}&sig={base64url}
+//
+// where `sig` is the node's Ed25519 signature over the UTF-8 string
+//
+//   "teletype-relay-v1\n" + network_id + "\n" + node_id + "\n" + ts
+//
+// proving the node owns its key. `ts` must be within 5 minutes of the relay's clock.
+//
+// After connecting, every binary WebSocket message is a Frame. The relay forwards it
+// to `peer` and rewrites `peer` to the sender's node ID, so the recipient knows who
+// sent it. `payload` is ciphertext from the nodes' Noise session; the relay can't
+// read it.
+message Frame {
+  // Outbound: destination node ID. Inbound: source node ID.
+  string peer = 1;
+  bytes payload = 2;
+}
+
+// Sent by the relay (as a Frame with an empty peer) when something goes wrong, such as
+// the destination node not being connected.
+message RelayError {
+  string code = 1;
+  string message = 2;
+  // The destination of the frame that failed, if any.
+  string peer = 3;
+}

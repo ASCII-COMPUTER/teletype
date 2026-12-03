@@ -1,0 +1,247 @@
+// Command teletype is the TELETYPE runtime (`teletype daemon`) and its CLI.
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"sort"
+	"strings"
+	"syscall"
+	"text/tabwriter"
+	"time"
+
+	"connectrpc.com/connect"
+
+	teletypev1 "github.com/ascii-comuter/teletype/apps/runtime/gen/teletype/v1"
+	"github.com/ascii-comuter/teletype/apps/runtime/gen/teletype/v1/teletypev1connect"
+	"github.com/ascii-comuter/teletype/apps/runtime/internal/config"
+	"github.com/ascii-comuter/teletype/apps/runtime/internal/daemon"
+	"github.com/ascii-comuter/teletype/apps/runtime/internal/identity"
+	"github.com/ascii-comuter/teletype/apps/runtime/internal/kb"
+	"github.com/ascii-comuter/teletype/apps/runtime/internal/version"
+)
+
+const usage = `teletype: an AI agent that runs on all your machines.
+
+Usage:
+  teletype daemon [--data-dir DIR] [--listen ADDR] [--name NAME]   run this node
+  teletype status                                                  show node + knowledge base status
+  teletype kb add KIND [JSON]                                      append an entry (JSON from arg or stdin)
+  teletype kb ls [--kind KIND] [--limit N]                         list entries, newest first
+  teletype id [--data-dir DIR]                                     print this node's ID
+  teletype version                                                 print the version
+
+Client commands talk to the daemon at $TELETYPE_ADDR (default http://` + config.DefaultListen + `).
+`
+
+func main() {
+	if len(os.Args) < 2 {
+		fmt.Fprint(os.Stderr, usage)
+		os.Exit(2)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	var err error
+	switch cmd, args := os.Args[1], os.Args[2:]; cmd {
+	case "daemon":
+		err = runDaemon(ctx, args)
+	case "status":
+		err = runStatus(ctx)
+	case "kb":
+		err = runKB(ctx, args)
+	case "id":
+		err = runID(args)
+	case "version", "--version", "-v":
+		fmt.Println(version.String())
+	case "help", "--help", "-h":
+		fmt.Print(usage)
+	default:
+		fmt.Fprintf(os.Stderr, "teletype: unknown command %q\n\n%s", cmd, usage)
+		os.Exit(2)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "teletype:", err)
+		os.Exit(1)
+	}
+}
+
+func dataDirFlag(fs *flag.FlagSet) *string {
+	def, err := config.DefaultDataDir()
+	if err != nil {
+		def = ".teletype"
+	}
+	return fs.String("data-dir", def, "node data directory (env TELETYPE_DATA_DIR)")
+}
+
+func runDaemon(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("daemon", flag.ExitOnError)
+	dataDir := dataDirFlag(fs)
+	listen := fs.String("listen", "", "API listen address (default "+config.DefaultListen+")")
+	name := fs.String("name", "", "node name (default hostname)")
+	_ = fs.Parse(args)
+
+	cfg, err := config.Load(*dataDir)
+	if err != nil {
+		return err
+	}
+	if *listen != "" {
+		cfg.Listen = *listen
+	}
+	if *name != "" {
+		cfg.Name = *name
+	}
+	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	return daemon.Run(ctx, cfg, log)
+}
+
+func runID(args []string) error {
+	fs := flag.NewFlagSet("id", flag.ExitOnError)
+	dataDir := dataDirFlag(fs)
+	_ = fs.Parse(args)
+	cfg, err := config.Load(*dataDir)
+	if err != nil {
+		return err
+	}
+	ident, err := identity.Load(cfg.KeyPath())
+	if errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("no node key in %s; start the node once with `teletype daemon`", cfg.DataDir)
+	}
+	if err != nil {
+		return err
+	}
+	fmt.Println(ident.ID())
+	return nil
+}
+
+func apiAddr() string {
+	if a := os.Getenv("TELETYPE_ADDR"); a != "" {
+		return strings.TrimRight(a, "/")
+	}
+	return "http://" + config.DefaultListen
+}
+
+func clients() (teletypev1connect.NodeServiceClient, teletypev1connect.KnowledgeServiceClient) {
+	hc := &http.Client{Timeout: 30 * time.Second}
+	return teletypev1connect.NewNodeServiceClient(hc, apiAddr()),
+		teletypev1connect.NewKnowledgeServiceClient(hc, apiAddr())
+}
+
+func runStatus(ctx context.Context) error {
+	nodeClient, kbClient := clients()
+	info, err := nodeClient.GetNodeInfo(ctx, connect.NewRequest(&teletypev1.GetNodeInfoRequest{}))
+	if err != nil {
+		return fmt.Errorf("can't reach daemon at %s: %w", apiAddr(), err)
+	}
+	st, err := kbClient.GetStatus(ctx, connect.NewRequest(&teletypev1.GetStatusRequest{}))
+	if err != nil {
+		return err
+	}
+	n := info.Msg.GetNode()
+	w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+	fmt.Fprintf(w, "node\t%s\n", n.GetNodeId())
+	fmt.Fprintf(w, "name\t%s\n", n.GetName())
+	fmt.Fprintf(w, "version\t%s (%s/%s)\n", n.GetVersion(), n.GetOs(), n.GetArch())
+	fmt.Fprintf(w, "up since\t%s\n", n.GetStartedAt().AsTime().Local().Format(time.DateTime))
+	fmt.Fprintf(w, "kb entries\t%d\n", st.Msg.GetTotalEntries())
+	authors := make([]string, 0, len(st.Msg.GetVersionVector()))
+	for a := range st.Msg.GetVersionVector() {
+		authors = append(authors, a)
+	}
+	sort.Strings(authors)
+	for _, a := range authors {
+		label := a
+		if a == n.GetNodeId() {
+			label += " (this node)"
+		}
+		fmt.Fprintf(w, "  log\t%s @ %d\n", label, st.Msg.GetVersionVector()[a])
+	}
+	return w.Flush()
+}
+
+func runKB(ctx context.Context, args []string) error {
+	if len(args) == 0 {
+		return errors.New("usage: teletype kb add|ls ...")
+	}
+	_, kbClient := clients()
+	switch args[0] {
+	case "add":
+		if len(args) < 2 {
+			return errors.New("usage: teletype kb add KIND [JSON]")
+		}
+		var payload []byte
+		if len(args) >= 3 {
+			payload = []byte(strings.Join(args[2:], " "))
+		} else {
+			var err error
+			if payload, err = readStdin(); err != nil {
+				return err
+			}
+		}
+		if len(payload) > 0 && !json.Valid(payload) {
+			return errors.New("payload is not valid JSON")
+		}
+		res, err := kbClient.Append(ctx, connect.NewRequest(&teletypev1.AppendRequest{Kind: args[1], Payload: payload}))
+		if err != nil {
+			return err
+		}
+		e := res.Msg.GetEntry()
+		fmt.Printf("appended %s #%d\n", e.GetKind(), e.GetSeq())
+		return nil
+	case "ls":
+		fs := flag.NewFlagSet("kb ls", flag.ExitOnError)
+		kind := fs.String("kind", "", "only entries of this kind")
+		limit := fs.Uint("limit", 20, "max entries")
+		_ = fs.Parse(args[1:])
+		res, err := kbClient.List(ctx, connect.NewRequest(&teletypev1.ListRequest{Kind: *kind, Limit: uint32(*limit)}))
+		if err != nil {
+			return err
+		}
+		w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+		fmt.Fprintln(w, "TIME\tAUTHOR\tSEQ\tKIND\tPAYLOAD")
+		for _, e := range res.Msg.GetEntries() {
+			author := e.GetAuthor()
+			if id, err := identity.ParseNodeID(author); err == nil {
+				author = id.Short()
+			}
+			fmt.Fprintf(w, "%s\t%s\t%d\t%s\t%s\n",
+				kb.HLCTime(e.GetHlc()).Local().Format(time.DateTime), author, e.GetSeq(), e.GetKind(), truncate(string(e.GetPayload()), 80))
+		}
+		return w.Flush()
+	}
+	return fmt.Errorf("unknown kb command %q", args[0])
+}
+
+func readStdin() ([]byte, error) {
+	st, err := os.Stdin.Stat()
+	if err != nil || st.Mode()&os.ModeCharDevice != 0 {
+		return nil, nil // interactive terminal: no payload
+	}
+	var b strings.Builder
+	buf := make([]byte, 32*1024)
+	for {
+		n, err := os.Stdin.Read(buf)
+		b.Write(buf[:n])
+		if err != nil {
+			break
+		}
+		if b.Len() > kb.MaxPayloadLen {
+			return nil, fmt.Errorf("payload larger than %d bytes", kb.MaxPayloadLen)
+		}
+	}
+	return []byte(strings.TrimSpace(b.String())), nil
+}
+
+func truncate(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n-1] + "…"
+}

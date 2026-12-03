@@ -1,0 +1,15 @@
+version: v2
+clean: true
+plugins:
+  # Go plugins run on the Buf Schema Registry (remote), so codegen works on machines that
+  # block unsigned local binaries (e.g. Windows Smart App Control).
+  - remote: buf.build/protocolbuffers/go:v1.36.12
+    out: apps/runtime/gen
+    opt: paths=source_relative
+  - remote: buf.build/connectrpc/go:v1.21.1
+    out: apps/runtime/gen
+    opt: paths=source_relative
+  - local: ["node", "packages/proto/node_modules/@bufbuild/protoc-gen-es/bin/protoc-gen-es"]
+    out: packages/proto/src/gen
+    opt: target=ts
+    include_imports: true

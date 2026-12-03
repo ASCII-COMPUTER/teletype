@@ -1,0 +1,86 @@
+syntax = "proto3";
+
+package teletype.v1;
+
+option go_package = "github.com/ascii-comuter/teletype/apps/runtime/gen/teletype/v1;teletypev1";
+
+// KnowledgeService exposes the shared knowledge base.
+//
+// The knowledge base is a set of append-only logs, one per node. Each node is the only
+// writer to its own log. Entries are hash-chained and signed by the author's node key,
+// and replicate between nodes by exchanging version vectors.
+service KnowledgeService {
+  // Append writes a new entry to this node's own log.
+  rpc Append(AppendRequest) returns (AppendResponse);
+  // List returns entries from all known logs, newest first.
+  rpc List(ListRequest) returns (ListResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // GetStatus returns the version vector (latest sequence number per author).
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Pull returns entries from one author's log after a given sequence number, oldest
+  // first. Peers use it for replication.
+  rpc Pull(PullRequest) returns (PullResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message Entry {
+  // Author node ID ("tt1...").
+  string author = 1;
+  // 1-based position in the author's log.
+  uint64 seq = 2;
+  // SHA-256 of the previous entry's signed bytes (empty for seq 1).
+  bytes prev = 3;
+  // Hybrid logical clock: 48-bit unix milliseconds << 16 | 16-bit counter.
+  uint64 hlc = 4;
+  // Entry type, e.g. "note", "service.deployed", "specialist.defined".
+  string kind = 5;
+  // Kind-specific payload, JSON by convention.
+  bytes payload = 6;
+  // Ed25519 signature by the author over the canonical signed bytes.
+  bytes signature = 7;
+  // SHA-256 of the canonical signed bytes (derived, not signed).
+  bytes hash = 8;
+}
+
+message AppendRequest {
+  string kind = 1;
+  bytes payload = 2;
+}
+
+message AppendResponse {
+  Entry entry = 1;
+}
+
+message ListRequest {
+  // Optional filters.
+  string author = 1;
+  string kind = 2;
+  // Max entries to return (default 100, max 1000).
+  uint32 limit = 3;
+}
+
+message ListResponse {
+  repeated Entry entries = 1;
+}
+
+message GetStatusRequest {}
+
+message GetStatusResponse {
+  // author node ID -> highest contiguous sequence number held locally.
+  map<string, uint64> version_vector = 1;
+  uint64 total_entries = 2;
+}
+
+message PullRequest {
+  string author = 1;
+  uint64 after_seq = 2;
+  uint32 limit = 3;
+}
+
+message PullResponse {
+  repeated Entry entries = 1;
+}

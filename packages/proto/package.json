@@ -1,0 +1,20 @@
+{
+  "name": "@teletype/proto",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Generated TypeScript for TELETYPE's protobuf APIs. Regenerate with `mise run gen`.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "^2.17.0"
+  },
+  "devDependencies": {
+    "@bufbuild/protoc-gen-es": "^2.17.0",
+    "typescript": "^7.0.2"
+  }
+}
