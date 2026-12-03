@@ -261,6 +261,13 @@ button.session.active { background: var(--code-bg); outline: 1px solid var(--bor
   max-height: 20rem;
 }
 .tool .actions { margin: 10px 0 4px; }
+
+/* Work delegated to another specialist, mirrored into this session. */
+.via { font-family: var(--mono); font-size: 0.8rem; color: var(--muted); flex: none; }
+.delegation { margin: 0; font-size: 0.875rem; }
+.delegation .via { color: var(--accent); }
+.msg.delegated, .tool.delegated { margin-left: 18px; }
+.msg.delegated { font-size: 0.875rem; color: var(--muted); border-left: 2px solid var(--border); padding-left: 10px; }
 button.danger { color: var(--danger); }
 
 .turn-end { font-size: 0.75rem; }

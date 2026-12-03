@@ -102,6 +102,12 @@ session on a node that can. You follow and approve it from the laptop as usual, 
 policy. Add `"remote_policy": {"deny": ["shell"]}` to tighten it for sessions other
 nodes start, or `"disable_remote_sessions": true` to refuse them.
 
+Agents can hand work to each other with the `delegate` tool: either a task for another
+specialist, or one direct tool call run as it, wherever it can run. Delegated work runs with
+the requester's permissions, streams back into the requesting session, and asks for
+approval there. `delegate` asks before each use; add `"delegate"` to `policy.allow` to let
+agents delegate freely (the delegated tool calls are still checked).
+
 Link two nodes so they share one knowledge base:
 
 ```sh

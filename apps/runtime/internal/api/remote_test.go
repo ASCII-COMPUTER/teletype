@@ -39,6 +39,13 @@ func (echoModel) Stream(_ context.Context, req llm.Request, onEvent func(llm.Eve
 			return &llm.Response{Message: llm.Message{Role: llm.RoleAssistant, Blocks: []llm.Block{{Type: llm.BlockText, Text: "done: " + strings.TrimSpace(b.Text)}}}, Stop: llm.StopEndTurn}, nil
 		}
 	}
+	// "delegate X" hands X to @gpu.
+	if task, ok := strings.CutPrefix(last.Text(), "delegate "); ok {
+		input, _ := json.Marshal(map[string]string{"to": "gpu", "task": task})
+		return &llm.Response{Message: llm.Message{Role: llm.RoleAssistant, Blocks: []llm.Block{
+			{Type: llm.BlockToolUse, ID: "d1", Name: "delegate", Input: input},
+		}}, Stop: llm.StopToolUse}, nil
+	}
 	return &llm.Response{Message: llm.Message{Role: llm.RoleAssistant, Blocks: []llm.Block{
 		{Type: llm.BlockToolUse, ID: "c1", Name: "shell", Input: json.RawMessage(`{"command":"echo from-the-server"}`)},
 	}}, Stop: llm.StopToolUse}, nil
@@ -82,6 +89,7 @@ func startMeshNode(t *testing.T, seed byte, name string, caps []string, refuse b
 	agents, err := agent.NewManager(agent.Config{
 		Store: sessions, KB: store, Providers: reg, DefaultModel: "fake:m", WorkDir: dir, NodeName: name,
 		OnAppend: peers.NotifyPeers, Self: self, Log: log,
+		Remote: &PeerSessions{Peers: peers, Store: sessions},
 		Members: func(ctx context.Context) ([]specialist.Node, error) {
 			nodes := []specialist.Node{self}
 			mem, err := peers.Membership(ctx)
@@ -272,4 +280,111 @@ func TestRemoteSessions(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), "disable_remote_sessions") {
 		t.Fatalf("refusing node: %v", err)
 	}
+}
+
+// meshPair joins b to a's network and waits until b sees a's capabilities.
+func meshPair(t *testing.T, a, b *meshNode, capability string) {
+	t.Helper()
+	ctx := context.Background()
+	code, _, err := a.peers.CreateInvite(ctx, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := b.peers.Join(ctx, code); err != nil {
+		t.Fatal(err)
+	}
+	waitUntil(t, "capabilities to replicate", func() bool {
+		mem, _ := b.peers.Membership(ctx)
+		m := mem.Members[a.id]
+		return m != nil && slices.Contains(m.Capabilities, capability)
+	})
+}
+
+func TestRemoteDelegation(t *testing.T) {
+	ctx := context.Background()
+	server := startMeshNode(t, 1, "server", []string{"gpu"}, false)
+	laptop := startMeshNode(t, 2, "laptop", nil, false)
+	meshPair(t, server, laptop, "gpu")
+	if _, err := laptop.api.PutSpecialist(ctx, connect.NewRequest(&teletypev1.PutSpecialistRequest{
+		Specialist: &teletypev1.Specialist{Id: "gpu", Description: "The GPU box", Requires: []string{"gpu"}},
+	})); err != nil {
+		t.Fatal(err)
+	}
+	waitUntil(t, "the specialist to reach the server", func() bool {
+		_, ok, _ := specialist.Get(ctx, server.kb, "gpu")
+		return ok
+	})
+
+	// The laptop's general agent delegates to @gpu, which can only run on the server.
+	res, err := laptop.api.StartSession(ctx, connect.NewRequest(&teletypev1.StartSessionRequest{Text: "delegate check the card"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent := res.Msg.GetSession()
+	if parent.GetNodeName() != "laptop" || parent.GetSpecialist() != "" {
+		t.Fatalf("parent = %+v", parent)
+	}
+
+	// Everything is followed and approved from the laptop: the delegation itself, then
+	// the shell call @gpu makes on the server.
+	wctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	stream, err := laptop.api.Watch(wctx, connect.NewRequest(&teletypev1.WatchRequest{SessionId: parent.GetId()}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var answer, childID string
+	var relayed *teletypev1.SessionEvent
+	for stream.Receive() {
+		ev := stream.Msg().GetEvent()
+		if ev == nil {
+			continue
+		}
+		switch ev.GetKind() {
+		case teletypev1.EventKind_EVENT_KIND_DELEGATION:
+			childID = ev.GetViaSession()
+			if ev.GetViaNode() != "server" || ev.GetViaSpecialist() != "gpu" || ev.GetText() != "task" {
+				t.Fatalf("delegation event = %+v", ev)
+			}
+		case teletypev1.EventKind_EVENT_KIND_TOOL_CALL:
+			if ev.GetDecision() != teletypev1.Decision_DECISION_ASK {
+				continue
+			}
+			if ev.GetViaSession() != "" {
+				relayed = ev
+			}
+			if _, err := laptop.api.Respond(ctx, connect.NewRequest(&teletypev1.RespondRequest{SessionId: parent.GetId(), CallId: ev.GetCallId(), Approve: true})); err != nil {
+				t.Fatal(err)
+			}
+		case teletypev1.EventKind_EVENT_KIND_ASSISTANT:
+			if ev.GetViaSession() == "" {
+				answer = ev.GetText()
+			}
+		}
+		if k := ev.GetKind(); k == teletypev1.EventKind_EVENT_KIND_DONE || k == teletypev1.EventKind_EVENT_KIND_ERROR {
+			break
+		}
+	}
+	stream.Close()
+	if relayed == nil || relayed.GetTool() != "shell" || relayed.GetViaNode() != "server" || relayed.GetCallId() != childID+"/c1" {
+		t.Fatalf("relayed approval = %+v", relayed)
+	}
+	if !strings.HasPrefix(answer, "done: done: from-the-server") {
+		t.Fatalf("answer = %q", answer)
+	}
+
+	// The delegated session ran on the server, for the laptop, recording its parent.
+	waitUntil(t, "the delegated session in both lists", func() bool {
+		list, err := laptop.api.ListSessions(ctx, connect.NewRequest(&teletypev1.ListSessionsRequest{}))
+		if err != nil {
+			return false
+		}
+		for _, s := range list.Msg.GetSessions() {
+			if s.GetId() == childID {
+				return s.GetNodeName() == "server" && s.GetOriginNode() == laptop.id.String() &&
+					s.GetDelegation().GetParentSession() == parent.GetId() && s.GetDelegation().GetParentNode() == laptop.id.String()
+			}
+		}
+		return false
+	})
 }

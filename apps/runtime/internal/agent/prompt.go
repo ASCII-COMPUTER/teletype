@@ -11,7 +11,7 @@ import (
 // systemPrompt is the native harness's instructions. It must stay byte-stable within a
 // session (no timestamps or counters) so the prompt prefix caches. spec is nil for the
 // general agent; memory is the rendered memory block, possibly empty.
-func (m *Manager) systemPrompt(in Info, spec *specialist.Spec, memory string) string {
+func (m *Manager) systemPrompt(in Info, spec *specialist.Spec, memory, team string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, `You are TELETYPE, an agent working for one person across their own machines. You are running on the node %q (%s/%s). Your working directory is %s.
 
@@ -33,6 +33,19 @@ Work carefully: inspect before you change, prefer small reversible steps, and ve
 		if ins := strings.TrimSpace(spec.Instructions); ins != "" {
 			fmt.Fprintf(&b, "\n\nThe user's standing instructions for %s:\n<instructions>\n%s\n</instructions>", spec.DisplayName(), ins)
 		}
+	}
+
+	if d := in.Delegation; d != nil {
+		from := "the general agent"
+		if d.ParentSpecialist != "" {
+			from = "@" + d.ParentSpecialist
+		}
+		fmt.Fprintf(&b, "\n\nThis session was delegated to you by %s. Its request is the user's message below; your final answer goes back to it. You run with its permissions, so some tools may be unavailable or need approval.", from)
+	}
+	if team != "" {
+		b.WriteString("\n\nThe user's other specialists, which you can hand work to with the delegate tool (they may run on other machines):\n")
+		b.WriteString(team)
+		b.WriteString("Delegate when a specialist is better placed (its machine, tools or knowledge); do simple things yourself.")
 	}
 
 	b.WriteString("\n\nUse memory_save to remember durable lessons for future sessions: how the user likes things done, pitfalls, where things live. Facts about the user's systems belong in the knowledge base instead.")

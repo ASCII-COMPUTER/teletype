@@ -134,6 +134,15 @@ func (u *chatUI) readLine(ctx context.Context, prompt string) (string, error) {
 
 func summarizeInput(tool, input string) string {
 	var m map[string]any
+	if tool == "delegate" && json.Unmarshal([]byte(input), &m) == nil {
+		to, _ := m["to"].(string)
+		if task, ok := m["task"].(string); ok {
+			return "@" + to + ": " + clip(task)
+		}
+		t, _ := m["tool"].(string)
+		in, _ := json.Marshal(m["input"])
+		return "@" + to + " · " + t + " " + summarizeInput(t, string(in))
+	}
 	if json.Unmarshal([]byte(input), &m) == nil {
 		for _, k := range []string{"command", "path", "query", "kind"} {
 			if v, ok := m[k].(string); ok {
@@ -148,6 +157,23 @@ func summarizeInput(tool, input string) string {
 		input = input[:117] + "…"
 	}
 	return input
+}
+
+func clip(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if len(s) > 120 {
+		s = s[:117] + "…"
+	}
+	return s
+}
+
+// viaLabel names where a mirrored event came from: "@gpu on server".
+func viaLabel(ev *teletypev1.SessionEvent) string {
+	l := "@" + ev.GetViaSpecialist()
+	if n := ev.GetViaNode(); n != "" {
+		l += " on " + n
+	}
+	return l
 }
 
 func firstLines(s string, n int) string {
@@ -211,7 +237,29 @@ events:
 			}
 			u.lastSeq = ev.GetSeq()
 		}
+		// Events mirrored from a delegated session are shown indented, by who did them.
+		if ev.GetViaSession() != "" && ev.GetKind() != teletypev1.EventKind_EVENT_KIND_DELEGATION {
+			if err := u.showDelegated(ctx, sessionID, ev); err != nil {
+				if ctx.Err() != nil {
+					break events
+				}
+				return err
+			}
+			continue
+		}
 		switch ev.GetKind() {
+		case teletypev1.EventKind_EVENT_KIND_DELEGATION:
+			u.endLine()
+			what := "working on it"
+			if ev.GetText() == "tool" {
+				what = "running the call"
+			}
+			fmt.Println(u.paint(cyan, "  ⇢ "+viaLabel(ev)) + u.paint(dim, " · "+what+" (session "+ev.GetViaSession()+")"))
+		case teletypev1.EventKind_EVENT_KIND_TOOL_RESULT:
+			if ev.GetTool() == "delegate" && !ev.GetIsError() {
+				break // the delegated session's answer was already shown as it came in
+			}
+			u.showResult(ev)
 		case teletypev1.EventKind_EVENT_KIND_TEXT_DELTA:
 			u.stream("text", ev.GetText())
 			u.textLive = true
@@ -242,21 +290,6 @@ events:
 					return err
 				}
 			}
-		case teletypev1.EventKind_EVENT_KIND_TOOL_RESULT:
-			// The next model call starts after the tool results.
-			u.thoughtLive = false
-			u.textLive = false
-			code := dim
-			if ev.GetIsError() {
-				code = red
-			}
-			var lines []string
-			for _, l := range strings.Split(ev.GetText(), "\n") {
-				if strings.TrimSpace(l) != "" {
-					lines = append(lines, l)
-				}
-			}
-			fmt.Println(u.paint(code, firstLines(strings.Join(lines, "\n"), 6)))
 		case teletypev1.EventKind_EVENT_KIND_APPROVAL:
 			if ev.GetDecision() == teletypev1.Decision_DECISION_DENY {
 				fmt.Println(u.paint(red, "  denied"))
@@ -287,6 +320,50 @@ events:
 		return ctx.Err()
 	}
 	return stream.Err()
+}
+
+// showResult prints a tool's result. The next model call starts after it.
+func (u *chatUI) showResult(ev *teletypev1.SessionEvent) {
+	u.thoughtLive = false
+	u.textLive = false
+	code := dim
+	if ev.GetIsError() {
+		code = red
+	}
+	var lines []string
+	for _, l := range strings.Split(ev.GetText(), "\n") {
+		if strings.TrimSpace(l) != "" {
+			lines = append(lines, l)
+		}
+	}
+	fmt.Println(u.paint(code, firstLines(strings.Join(lines, "\n"), 6)))
+}
+
+// showDelegated prints an event from a delegated session, and asks for approvals it
+// waits on (they're answered through this session).
+func (u *chatUI) showDelegated(ctx context.Context, sessionID string, ev *teletypev1.SessionEvent) error {
+	u.endLine()
+	who := u.paint(cyan, "  │ "+viaLabel(ev))
+	switch ev.GetKind() {
+	case teletypev1.EventKind_EVENT_KIND_ASSISTANT:
+		fmt.Println(who + " " + u.paint(dim, clip(ev.GetText())))
+	case teletypev1.EventKind_EVENT_KIND_TOOL_CALL:
+		fmt.Println(who + " " + u.paint(cyan, "⏺ "+ev.GetTool()) + " " + summarizeInput(ev.GetTool(), ev.GetInputJson()))
+		if ev.GetDecision() == teletypev1.Decision_DECISION_ASK {
+			return u.approve(ctx, sessionID, ev)
+		}
+	case teletypev1.EventKind_EVENT_KIND_TOOL_RESULT:
+		code := dim
+		if ev.GetIsError() {
+			code = red
+		}
+		fmt.Println(u.paint(code, "  │   "+clip(ev.GetText())))
+	case teletypev1.EventKind_EVENT_KIND_APPROVAL:
+		if ev.GetDecision() == teletypev1.Decision_DECISION_DENY {
+			fmt.Println(u.paint(red, "  │   denied"))
+		}
+	}
+	return nil
 }
 
 func (u *chatUI) approve(ctx context.Context, sessionID string, ev *teletypev1.SessionEvent) error {
@@ -326,6 +403,9 @@ func (u *chatUI) header(s *teletypev1.Session) {
 	}
 	if s.GetOriginNode() != "" && s.GetNodeName() != "" {
 		who += " on " + s.GetNodeName() // started by one node, running on another
+	}
+	if d := s.GetDelegation(); d != nil {
+		who += " · delegated by session " + d.GetParentSession()
 	}
 	fmt.Println(u.paint(dim, fmt.Sprintf("session %s · %s · %s · %s", s.GetId(), who, s.GetModel(), s.GetWorkdir())))
 }

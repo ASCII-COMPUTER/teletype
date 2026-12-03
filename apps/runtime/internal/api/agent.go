@@ -2,10 +2,12 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	teletypev1 "github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1"
@@ -48,7 +50,7 @@ func agentError(err error) error {
 		return err // already an RPC error (e.g. from another node)
 	case errors.Is(err, agent.ErrNotFound), errors.Is(err, agent.ErrNoApproval), errors.Is(err, specialist.ErrNotFound):
 		return connect.NewError(connect.CodeNotFound, err)
-	case errors.Is(err, agent.ErrBusy), errors.As(err, &placement):
+	case errors.Is(err, agent.ErrBusy), errors.As(err, &placement), errors.Is(err, agent.ErrTooDeep):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	case errors.Is(err, agent.ErrEmpty), errors.Is(err, llm.ErrUnknownProvider), errors.Is(err, specialist.ErrInvalid):
 		return connect.NewError(connect.CodeInvalidArgument, err)
@@ -76,6 +78,35 @@ func (s *AgentService) sessionToProto(in agent.Info) *teletypev1.Session {
 		NodeId:     s.Self.String(),
 		NodeName:   s.SelfName,
 		OriginNode: in.Origin,
+		Delegation: delegationToProto(in.Delegation),
+	}
+}
+
+func delegationToProto(d *agent.Delegation) *teletypev1.Delegation {
+	if d == nil {
+		return nil
+	}
+	return &teletypev1.Delegation{
+		ParentSession:    d.ParentSession,
+		ParentNode:       d.ParentNode,
+		ParentSpecialist: d.ParentSpecialist,
+		Depth:            uint32(d.Depth),
+		Policy:           &teletypev1.SpecialistPolicy{Allow: d.Rules.Allow, Ask: d.Rules.Ask, Deny: d.Rules.Deny},
+		Tools:            d.Tools,
+	}
+}
+
+func delegationFromProto(p *teletypev1.Delegation) *agent.Delegation {
+	if p == nil {
+		return nil
+	}
+	return &agent.Delegation{
+		ParentSession:    p.GetParentSession(),
+		ParentNode:       p.GetParentNode(),
+		ParentSpecialist: p.GetParentSpecialist(),
+		Depth:            int(p.GetDepth()),
+		Rules:            policy.Rules{Allow: p.GetPolicy().GetAllow(), Ask: p.GetPolicy().GetAsk(), Deny: p.GetPolicy().GetDeny()},
+		Tools:            p.GetTools(),
 	}
 }
 
@@ -90,6 +121,7 @@ var eventKinds = map[agent.EventKind]teletypev1.EventKind{
 	agent.EventError:         teletypev1.EventKind_EVENT_KIND_ERROR,
 	agent.EventTextDelta:     teletypev1.EventKind_EVENT_KIND_TEXT_DELTA,
 	agent.EventThinkingDelta: teletypev1.EventKind_EVENT_KIND_THINKING_DELTA,
+	agent.EventDelegation:    teletypev1.EventKind_EVENT_KIND_DELEGATION,
 }
 
 var decisions = map[policy.Decision]teletypev1.Decision{
@@ -110,6 +142,9 @@ func eventToProto(ev *agent.Event) *teletypev1.SessionEvent {
 		Decision:  decisions[ev.Decision],
 		IsError:   ev.IsError,
 		Model:     ev.Model,
+	}
+	if v := ev.Via; v != nil {
+		out.ViaSession, out.ViaSpecialist, out.ViaNode = v.Session, v.Specialist, v.Node
 	}
 	if u := ev.Usage; u != nil {
 		out.Usage = &teletypev1.Usage{
@@ -204,17 +239,28 @@ func (s *AgentService) StartSession(ctx context.Context, req *connect.Request[te
 		return nil, errRefused
 	}
 	in, err := s.Agents.Start(ctx, agent.StartOptions{
-		Text:    req.Msg.GetText(),
-		Model:   req.Msg.GetModel(),
-		WorkDir: req.Msg.GetWorkdir(),
-		Origin:  origin,
+		Text:       req.Msg.GetText(),
+		Model:      req.Msg.GetModel(),
+		WorkDir:    req.Msg.GetWorkdir(),
+		Origin:     origin,
+		Specialist: req.Msg.GetSpecialist(),
+		Tool:       req.Msg.GetTool(),
+		Input:      json.RawMessage(req.Msg.GetToolInputJson()),
+		Delegation: delegationFromProto(req.Msg.GetDelegation()),
+		Approved:   req.Msg.GetApproved(),
 	})
 	var pe *agent.PlacementError
 	if errors.As(err, &pe) {
-		// Forward with an explicit mention, so the other node doesn't route again.
-		msg := &teletypev1.StartSessionRequest{Text: req.Msg.GetText(), Model: req.Msg.GetModel(), Workdir: req.Msg.GetWorkdir()}
-		if _, _, mentioned := specialist.ParseMention(msg.Text); !mentioned {
-			msg.Text = "@" + pe.Specialist + " " + msg.Text
+		// Forward with the specialist named, so the other node doesn't route again. The
+		// working directory is a path on this node, so it stays behind.
+		msg := proto.CloneOf(req.Msg)
+		msg.Workdir = ""
+		if msg.Specialist == "" {
+			id, rest, mentioned := specialist.ParseMention(msg.Text)
+			if !mentioned {
+				id, rest = pe.Specialist, msg.Text
+			}
+			msg.Specialist, msg.Text = id, rest
 		}
 		sess, err := s.forward(ctx, pe, func(c teletypev1connect.AgentServiceClient) (*teletypev1.Session, error) {
 			res, err := c.StartSession(ctx, connect.NewRequest(msg))

@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file teletype/v1/agent.proto.
  */
 export const file_teletype_v1_agent: GenFile = /*@__PURE__*/
-  fileDesc("Chd0ZWxldHlwZS92MS9hZ2VudC5wcm90bxILdGVsZXR5cGUudjEinQIKB1Nlc3Npb24SCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSDQoFbW9kZWwYAyABKAkSDwoHd29ya2RpchgEIAEoCRIqCgZzdGF0dXMYBSABKA4yGi50ZWxldHlwZS52MS5TZXNzaW9uU3RhdHVzEi4KCmNyZWF0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCnNwZWNpYWxpc3QYCCABKAkSDwoHbm9kZV9pZBgJIAEoCRIRCglub2RlX25hbWUYCiABKAkSEwoLb3JpZ2luX25vZGUYCyABKAkiawoFVXNhZ2USFAoMaW5wdXRfdG9rZW5zGAEgASgDEhUKDW91dHB1dF90b2tlbnMYAiABKAMSGQoRY2FjaGVfcmVhZF90b2tlbnMYAyABKAMSGgoSY2FjaGVfd3JpdGVfdG9rZW5zGAQgASgDIpkCCgxTZXNzaW9uRXZlbnQSCwoDc2VxGAEgASgDEigKBHRpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiQKBGtpbmQYAyABKA4yFi50ZWxldHlwZS52MS5FdmVudEtpbmQSDAoEdGV4dBgEIAEoCRIPCgdjYWxsX2lkGAUgASgJEgwKBHRvb2wYBiABKAkSEgoKaW5wdXRfanNvbhgHIAEoCRInCghkZWNpc2lvbhgIIAEoDjIVLnRlbGV0eXBlLnYxLkRlY2lzaW9uEhAKCGlzX2Vycm9yGAkgASgIEiEKBXVzYWdlGAogASgLMhIudGVsZXR5cGUudjEuVXNhZ2USDQoFbW9kZWwYCyABKAkiEwoRTGlzdE1vZGVsc1JlcXVlc3QiPgoSTGlzdE1vZGVsc1Jlc3BvbnNlEhEKCXByb3ZpZGVycxgBIAMoCRIVCg1kZWZhdWx0X21vZGVsGAIgASgJIlkKFENyZWF0ZVNlc3Npb25SZXF1ZXN0Eg0KBW1vZGVsGAEgASgJEg0KBXRpdGxlGAIgASgJEg8KB3dvcmtkaXIYAyABKAkSEgoKc3BlY2lhbGlzdBgEIAEoCSI+ChVDcmVhdGVTZXNzaW9uUmVzcG9uc2USJQoHc2Vzc2lvbhgBIAEoCzIULnRlbGV0eXBlLnYxLlNlc3Npb24iQwoTU3RhcnRTZXNzaW9uUmVxdWVzdBIMCgR0ZXh0GAEgASgJEg0KBW1vZGVsGAIgASgJEg8KB3dvcmtkaXIYAyABKAkiPQoUU3RhcnRTZXNzaW9uUmVzcG9uc2USJQoHc2Vzc2lvbhgBIAEoCzIULnRlbGV0eXBlLnYxLlNlc3Npb24iJAoTTGlzdFNlc3Npb25zUmVxdWVzdBINCgVsaW1pdBgBIAEoDSI+ChRMaXN0U2Vzc2lvbnNSZXNwb25zZRImCghzZXNzaW9ucxgBIAMoCzIULnRlbGV0eXBlLnYxLlNlc3Npb24iHwoRR2V0U2Vzc2lvblJlcXVlc3QSCgoCaWQYASABKAkiZgoSR2V0U2Vzc2lvblJlc3BvbnNlEiUKB3Nlc3Npb24YASABKAsyFC50ZWxldHlwZS52MS5TZXNzaW9uEikKBmV2ZW50cxgCIAMoCzIZLnRlbGV0eXBlLnYxLlNlc3Npb25FdmVudCI2ChJTZW5kTWVzc2FnZVJlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRIMCgR0ZXh0GAIgASgJIhUKE1NlbmRNZXNzYWdlUmVzcG9uc2UiVgoOUmVzcG9uZFJlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRIPCgdjYWxsX2lkGAIgASgJEg8KB2FwcHJvdmUYAyABKAgSDgoGYWx3YXlzGAQgASgIIhEKD1Jlc3BvbmRSZXNwb25zZSIjCg1DYW5jZWxSZXF1ZXN0EhIKCnNlc3Npb25faWQYASABKAkiEAoOQ2FuY2VsUmVzcG9uc2UiNQoMV2F0Y2hSZXF1ZXN0EhIKCnNlc3Npb25faWQYASABKAkSEQoJYWZ0ZXJfc2VxGAIgASgDImAKDVdhdGNoUmVzcG9uc2USKAoFZXZlbnQYASABKAsyGS50ZWxldHlwZS52MS5TZXNzaW9uRXZlbnQSJQoHc2Vzc2lvbhgCIAEoCzIULnRlbGV0eXBlLnYxLlNlc3Npb24iPAoQU3BlY2lhbGlzdFBvbGljeRINCgVhbGxvdxgBIAMoCRILCgNhc2sYAiADKAkSDAoEZGVueRgDIAMoCSK6AgoKU3BlY2lhbGlzdBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEhQKDGluc3RydWN0aW9ucxgEIAEoCRINCgVtb2RlbBgFIAEoCRINCgV0b29scxgGIAMoCRIQCghyZXF1aXJlcxgHIAMoCRIMCgRub2RlGAggASgJEi0KBnBvbGljeRgJIAEoCzIdLnRlbGV0eXBlLnYxLlNwZWNpYWxpc3RQb2xpY3kSDgoGYXV0aG9yGAogASgJEi4KCnVwZGF0ZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhEKCXJ1bnNfaGVyZRgMIAEoCBIWCg5wbGFjZW1lbnRfbm90ZRgNIAEoCRIPCgdydW5zX29uGA4gAygJIhgKFkxpc3RTcGVjaWFsaXN0c1JlcXVlc3QiRwoXTGlzdFNwZWNpYWxpc3RzUmVzcG9uc2USLAoLc3BlY2lhbGlzdHMYASADKAsyFy50ZWxldHlwZS52MS5TcGVjaWFsaXN0IkMKFFB1dFNwZWNpYWxpc3RSZXF1ZXN0EisKCnNwZWNpYWxpc3QYASABKAsyFy50ZWxldHlwZS52MS5TcGVjaWFsaXN0IkQKFVB1dFNwZWNpYWxpc3RSZXNwb25zZRIrCgpzcGVjaWFsaXN0GAEgASgLMhcudGVsZXR5cGUudjEuU3BlY2lhbGlzdCIlChdEZWxldGVTcGVjaWFsaXN0UmVxdWVzdBIKCgJpZBgBIAEoCSIaChhEZWxldGVTcGVjaWFsaXN0UmVzcG9uc2UiOAoTTGlzdE1lbW9yaWVzUmVxdWVzdBISCgpzcGVjaWFsaXN0GAEgASgJEg0KBWxpbWl0GAIgASgNIlAKBk1lbW9yeRIMCgR0ZXh0GAEgASgJEg4KBmF1dGhvchgCIAEoCRIoCgR0aW1lGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCI9ChRMaXN0TWVtb3JpZXNSZXNwb25zZRIlCghtZW1vcmllcxgBIAMoCzITLnRlbGV0eXBlLnYxLk1lbW9yeSqAAQoNU2Vzc2lvblN0YXR1cxIeChpTRVNTSU9OX1NUQVRVU19VTlNQRUNJRklFRBAAEhcKE1NFU1NJT05fU1RBVFVTX0lETEUQARIaChZTRVNTSU9OX1NUQVRVU19SVU5OSU5HEAISGgoWU0VTU0lPTl9TVEFUVVNfV0FJVElORxADKqMCCglFdmVudEtpbmQSGgoWRVZFTlRfS0lORF9VTlNQRUNJRklFRBAAEhMKD0VWRU5UX0tJTkRfVVNFUhABEhgKFEVWRU5UX0tJTkRfQVNTSVNUQU5UEAISFwoTRVZFTlRfS0lORF9USElOS0lORxADEhgKFEVWRU5UX0tJTkRfVE9PTF9DQUxMEAQSGgoWRVZFTlRfS0lORF9UT09MX1JFU1VMVBAFEhcKE0VWRU5UX0tJTkRfQVBQUk9WQUwQBhITCg9FVkVOVF9LSU5EX0RPTkUQBxIUChBFVkVOVF9LSU5EX0VSUk9SEAgSGQoVRVZFTlRfS0lORF9URVhUX0RFTFRBEAkSHQoZRVZFTlRfS0lORF9USElOS0lOR19ERUxUQRAKKl0KCERlY2lzaW9uEhgKFERFQ0lTSU9OX1VOU1BFQ0lGSUVEEAASEgoOREVDSVNJT05fQUxMT1cQARIQCgxERUNJU0lPTl9BU0sQAhIRCg1ERUNJU0lPTl9ERU5ZEAMy0AgKDEFnZW50U2VydmljZRJSCgpMaXN0TW9kZWxzEh4udGVsZXR5cGUudjEuTGlzdE1vZGVsc1JlcXVlc3QaHy50ZWxldHlwZS52MS5MaXN0TW9kZWxzUmVzcG9uc2UiA5ACARJWCg1DcmVhdGVTZXNzaW9uEiEudGVsZXR5cGUudjEuQ3JlYXRlU2Vzc2lvblJlcXVlc3QaIi50ZWxldHlwZS52MS5DcmVhdGVTZXNzaW9uUmVzcG9uc2USUwoMU3RhcnRTZXNzaW9uEiAudGVsZXR5cGUudjEuU3RhcnRTZXNzaW9uUmVxdWVzdBohLnRlbGV0eXBlLnYxLlN0YXJ0U2Vzc2lvblJlc3BvbnNlElgKDExpc3RTZXNzaW9ucxIgLnRlbGV0eXBlLnYxLkxpc3RTZXNzaW9uc1JlcXVlc3QaIS50ZWxldHlwZS52MS5MaXN0U2Vzc2lvbnNSZXNwb25zZSIDkAIBElIKCkdldFNlc3Npb24SHi50ZWxldHlwZS52MS5HZXRTZXNzaW9uUmVxdWVzdBofLnRlbGV0eXBlLnYxLkdldFNlc3Npb25SZXNwb25zZSIDkAIBElAKC1NlbmRNZXNzYWdlEh8udGVsZXR5cGUudjEuU2VuZE1lc3NhZ2VSZXF1ZXN0GiAudGVsZXR5cGUudjEuU2VuZE1lc3NhZ2VSZXNwb25zZRJECgdSZXNwb25kEhsudGVsZXR5cGUudjEuUmVzcG9uZFJlcXVlc3QaHC50ZWxldHlwZS52MS5SZXNwb25kUmVzcG9uc2USQQoGQ2FuY2VsEhoudGVsZXR5cGUudjEuQ2FuY2VsUmVxdWVzdBobLnRlbGV0eXBlLnYxLkNhbmNlbFJlc3BvbnNlEkAKBVdhdGNoEhkudGVsZXR5cGUudjEuV2F0Y2hSZXF1ZXN0GhoudGVsZXR5cGUudjEuV2F0Y2hSZXNwb25zZTABEmEKD0xpc3RTcGVjaWFsaXN0cxIjLnRlbGV0eXBlLnYxLkxpc3RTcGVjaWFsaXN0c1JlcXVlc3QaJC50ZWxldHlwZS52MS5MaXN0U3BlY2lhbGlzdHNSZXNwb25zZSIDkAIBElYKDVB1dFNwZWNpYWxpc3QSIS50ZWxldHlwZS52MS5QdXRTcGVjaWFsaXN0UmVxdWVzdBoiLnRlbGV0eXBlLnYxLlB1dFNwZWNpYWxpc3RSZXNwb25zZRJfChBEZWxldGVTcGVjaWFsaXN0EiQudGVsZXR5cGUudjEuRGVsZXRlU3BlY2lhbGlzdFJlcXVlc3QaJS50ZWxldHlwZS52MS5EZWxldGVTcGVjaWFsaXN0UmVzcG9uc2USWAoMTGlzdE1lbW9yaWVzEiAudGVsZXR5cGUudjEuTGlzdE1lbW9yaWVzUmVxdWVzdBohLnRlbGV0eXBlLnYxLkxpc3RNZW1vcmllc1Jlc3BvbnNlIgOQAgFCTFpKZ2l0aHViLmNvbS9hc2NpaS1jb21wdXRlci90ZWxldHlwZS9hcHBzL3J1bnRpbWUvZ2VuL3RlbGV0eXBlL3YxO3RlbGV0eXBldjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("Chd0ZWxldHlwZS92MS9hZ2VudC5wcm90bxILdGVsZXR5cGUudjEiygIKB1Nlc3Npb24SCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSDQoFbW9kZWwYAyABKAkSDwoHd29ya2RpchgEIAEoCRIqCgZzdGF0dXMYBSABKA4yGi50ZWxldHlwZS52MS5TZXNzaW9uU3RhdHVzEi4KCmNyZWF0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCnNwZWNpYWxpc3QYCCABKAkSDwoHbm9kZV9pZBgJIAEoCRIRCglub2RlX25hbWUYCiABKAkSEwoLb3JpZ2luX25vZGUYCyABKAkSKwoKZGVsZWdhdGlvbhgMIAEoCzIXLnRlbGV0eXBlLnYxLkRlbGVnYXRpb24ioQEKCkRlbGVnYXRpb24SFgoOcGFyZW50X3Nlc3Npb24YASABKAkSEwoLcGFyZW50X25vZGUYAiABKAkSGQoRcGFyZW50X3NwZWNpYWxpc3QYAyABKAkSDQoFZGVwdGgYBCABKA0SLQoGcG9saWN5GAUgASgLMh0udGVsZXR5cGUudjEuU3BlY2lhbGlzdFBvbGljeRINCgV0b29scxgGIAMoCSJrCgVVc2FnZRIUCgxpbnB1dF90b2tlbnMYASABKAMSFQoNb3V0cHV0X3Rva2VucxgCIAEoAxIZChFjYWNoZV9yZWFkX3Rva2VucxgDIAEoAxIaChJjYWNoZV93cml0ZV90b2tlbnMYBCABKAMi2AIKDFNlc3Npb25FdmVudBILCgNzZXEYASABKAMSKAoEdGltZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJAoEa2luZBgDIAEoDjIWLnRlbGV0eXBlLnYxLkV2ZW50S2luZBIMCgR0ZXh0GAQgASgJEg8KB2NhbGxfaWQYBSABKAkSDAoEdG9vbBgGIAEoCRISCgppbnB1dF9qc29uGAcgASgJEicKCGRlY2lzaW9uGAggASgOMhUudGVsZXR5cGUudjEuRGVjaXNpb24SEAoIaXNfZXJyb3IYCSABKAgSIQoFdXNhZ2UYCiABKAsyEi50ZWxldHlwZS52MS5Vc2FnZRINCgVtb2RlbBgLIAEoCRITCgt2aWFfc2Vzc2lvbhgMIAEoCRIWCg52aWFfc3BlY2lhbGlzdBgNIAEoCRIQCgh2aWFfbm9kZRgOIAEoCSITChFMaXN0TW9kZWxzUmVxdWVzdCI+ChJMaXN0TW9kZWxzUmVzcG9uc2USEQoJcHJvdmlkZXJzGAEgAygJEhUKDWRlZmF1bHRfbW9kZWwYAiABKAkiWQoUQ3JlYXRlU2Vzc2lvblJlcXVlc3QSDQoFbW9kZWwYASABKAkSDQoFdGl0bGUYAiABKAkSDwoHd29ya2RpchgDIAEoCRISCgpzcGVjaWFsaXN0GAQgASgJIj4KFUNyZWF0ZVNlc3Npb25SZXNwb25zZRIlCgdzZXNzaW9uGAEgASgLMhQudGVsZXR5cGUudjEuU2Vzc2lvbiK9AQoTU3RhcnRTZXNzaW9uUmVxdWVzdBIMCgR0ZXh0GAEgASgJEg0KBW1vZGVsGAIgASgJEg8KB3dvcmtkaXIYAyABKAkSEgoKc3BlY2lhbGlzdBgEIAEoCRIMCgR0b29sGAUgASgJEhcKD3Rvb2xfaW5wdXRfanNvbhgGIAEoCRIrCgpkZWxlZ2F0aW9uGAcgASgLMhcudGVsZXR5cGUudjEuRGVsZWdhdGlvbhIQCghhcHByb3ZlZBgIIAEoCCI9ChRTdGFydFNlc3Npb25SZXNwb25zZRIlCgdzZXNzaW9uGAEgASgLMhQudGVsZXR5cGUudjEuU2Vzc2lvbiIkChNMaXN0U2Vzc2lvbnNSZXF1ZXN0Eg0KBWxpbWl0GAEgASgNIj4KFExpc3RTZXNzaW9uc1Jlc3BvbnNlEiYKCHNlc3Npb25zGAEgAygLMhQudGVsZXR5cGUudjEuU2Vzc2lvbiIfChFHZXRTZXNzaW9uUmVxdWVzdBIKCgJpZBgBIAEoCSJmChJHZXRTZXNzaW9uUmVzcG9uc2USJQoHc2Vzc2lvbhgBIAEoCzIULnRlbGV0eXBlLnYxLlNlc3Npb24SKQoGZXZlbnRzGAIgAygLMhkudGVsZXR5cGUudjEuU2Vzc2lvbkV2ZW50IjYKElNlbmRNZXNzYWdlUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJEgwKBHRleHQYAiABKAkiFQoTU2VuZE1lc3NhZ2VSZXNwb25zZSJWCg5SZXNwb25kUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJEg8KB2NhbGxfaWQYAiABKAkSDwoHYXBwcm92ZRgDIAEoCBIOCgZhbHdheXMYBCABKAgiEQoPUmVzcG9uZFJlc3BvbnNlIiMKDUNhbmNlbFJlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCSIQCg5DYW5jZWxSZXNwb25zZSI1CgxXYXRjaFJlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRIRCglhZnRlcl9zZXEYAiABKAMiYAoNV2F0Y2hSZXNwb25zZRIoCgVldmVudBgBIAEoCzIZLnRlbGV0eXBlLnYxLlNlc3Npb25FdmVudBIlCgdzZXNzaW9uGAIgASgLMhQudGVsZXR5cGUudjEuU2Vzc2lvbiI8ChBTcGVjaWFsaXN0UG9saWN5Eg0KBWFsbG93GAEgAygJEgsKA2FzaxgCIAMoCRIMCgRkZW55GAMgAygJIroCCgpTcGVjaWFsaXN0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSFAoMaW5zdHJ1Y3Rpb25zGAQgASgJEg0KBW1vZGVsGAUgASgJEg0KBXRvb2xzGAYgAygJEhAKCHJlcXVpcmVzGAcgAygJEgwKBG5vZGUYCCABKAkSLQoGcG9saWN5GAkgASgLMh0udGVsZXR5cGUudjEuU3BlY2lhbGlzdFBvbGljeRIOCgZhdXRob3IYCiABKAkSLgoKdXBkYXRlZF9hdBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEQoJcnVuc19oZXJlGAwgASgIEhYKDnBsYWNlbWVudF9ub3RlGA0gASgJEg8KB3J1bnNfb24YDiADKAkiGAoWTGlzdFNwZWNpYWxpc3RzUmVxdWVzdCJHChdMaXN0U3BlY2lhbGlzdHNSZXNwb25zZRIsCgtzcGVjaWFsaXN0cxgBIAMoCzIXLnRlbGV0eXBlLnYxLlNwZWNpYWxpc3QiQwoUUHV0U3BlY2lhbGlzdFJlcXVlc3QSKwoKc3BlY2lhbGlzdBgBIAEoCzIXLnRlbGV0eXBlLnYxLlNwZWNpYWxpc3QiRAoVUHV0U3BlY2lhbGlzdFJlc3BvbnNlEisKCnNwZWNpYWxpc3QYASABKAsyFy50ZWxldHlwZS52MS5TcGVjaWFsaXN0IiUKF0RlbGV0ZVNwZWNpYWxpc3RSZXF1ZXN0EgoKAmlkGAEgASgJIhoKGERlbGV0ZVNwZWNpYWxpc3RSZXNwb25zZSI4ChNMaXN0TWVtb3JpZXNSZXF1ZXN0EhIKCnNwZWNpYWxpc3QYASABKAkSDQoFbGltaXQYAiABKA0iUAoGTWVtb3J5EgwKBHRleHQYASABKAkSDgoGYXV0aG9yGAIgASgJEigKBHRpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIj0KFExpc3RNZW1vcmllc1Jlc3BvbnNlEiUKCG1lbW9yaWVzGAEgAygLMhMudGVsZXR5cGUudjEuTWVtb3J5KoABCg1TZXNzaW9uU3RhdHVzEh4KGlNFU1NJT05fU1RBVFVTX1VOU1BFQ0lGSUVEEAASFwoTU0VTU0lPTl9TVEFUVVNfSURMRRABEhoKFlNFU1NJT05fU1RBVFVTX1JVTk5JTkcQAhIaChZTRVNTSU9OX1NUQVRVU19XQUlUSU5HEAMqvgIKCUV2ZW50S2luZBIaChZFVkVOVF9LSU5EX1VOU1BFQ0lGSUVEEAASEwoPRVZFTlRfS0lORF9VU0VSEAESGAoURVZFTlRfS0lORF9BU1NJU1RBTlQQAhIXChNFVkVOVF9LSU5EX1RISU5LSU5HEAMSGAoURVZFTlRfS0lORF9UT09MX0NBTEwQBBIaChZFVkVOVF9LSU5EX1RPT0xfUkVTVUxUEAUSFwoTRVZFTlRfS0lORF9BUFBST1ZBTBAGEhMKD0VWRU5UX0tJTkRfRE9ORRAHEhQKEEVWRU5UX0tJTkRfRVJST1IQCBIZChVFVkVOVF9LSU5EX1RFWFRfREVMVEEQCRIdChlFVkVOVF9LSU5EX1RISU5LSU5HX0RFTFRBEAoSGQoVRVZFTlRfS0lORF9ERUxFR0FUSU9OEAsqXQoIRGVjaXNpb24SGAoUREVDSVNJT05fVU5TUEVDSUZJRUQQABISCg5ERUNJU0lPTl9BTExPVxABEhAKDERFQ0lTSU9OX0FTSxACEhEKDURFQ0lTSU9OX0RFTlkQAzLQCAoMQWdlbnRTZXJ2aWNlElIKCkxpc3RNb2RlbHMSHi50ZWxldHlwZS52MS5MaXN0TW9kZWxzUmVxdWVzdBofLnRlbGV0eXBlLnYxLkxpc3RNb2RlbHNSZXNwb25zZSIDkAIBElYKDUNyZWF0ZVNlc3Npb24SIS50ZWxldHlwZS52MS5DcmVhdGVTZXNzaW9uUmVxdWVzdBoiLnRlbGV0eXBlLnYxLkNyZWF0ZVNlc3Npb25SZXNwb25zZRJTCgxTdGFydFNlc3Npb24SIC50ZWxldHlwZS52MS5TdGFydFNlc3Npb25SZXF1ZXN0GiEudGVsZXR5cGUudjEuU3RhcnRTZXNzaW9uUmVzcG9uc2USWAoMTGlzdFNlc3Npb25zEiAudGVsZXR5cGUudjEuTGlzdFNlc3Npb25zUmVxdWVzdBohLnRlbGV0eXBlLnYxLkxpc3RTZXNzaW9uc1Jlc3BvbnNlIgOQAgESUgoKR2V0U2Vzc2lvbhIeLnRlbGV0eXBlLnYxLkdldFNlc3Npb25SZXF1ZXN0Gh8udGVsZXR5cGUudjEuR2V0U2Vzc2lvblJlc3BvbnNlIgOQAgESUAoLU2VuZE1lc3NhZ2USHy50ZWxldHlwZS52MS5TZW5kTWVzc2FnZVJlcXVlc3QaIC50ZWxldHlwZS52MS5TZW5kTWVzc2FnZVJlc3BvbnNlEkQKB1Jlc3BvbmQSGy50ZWxldHlwZS52MS5SZXNwb25kUmVxdWVzdBocLnRlbGV0eXBlLnYxLlJlc3BvbmRSZXNwb25zZRJBCgZDYW5jZWwSGi50ZWxldHlwZS52MS5DYW5jZWxSZXF1ZXN0GhsudGVsZXR5cGUudjEuQ2FuY2VsUmVzcG9uc2USQAoFV2F0Y2gSGS50ZWxldHlwZS52MS5XYXRjaFJlcXVlc3QaGi50ZWxldHlwZS52MS5XYXRjaFJlc3BvbnNlMAESYQoPTGlzdFNwZWNpYWxpc3RzEiMudGVsZXR5cGUudjEuTGlzdFNwZWNpYWxpc3RzUmVxdWVzdBokLnRlbGV0eXBlLnYxLkxpc3RTcGVjaWFsaXN0c1Jlc3BvbnNlIgOQAgESVgoNUHV0U3BlY2lhbGlzdBIhLnRlbGV0eXBlLnYxLlB1dFNwZWNpYWxpc3RSZXF1ZXN0GiIudGVsZXR5cGUudjEuUHV0U3BlY2lhbGlzdFJlc3BvbnNlEl8KEERlbGV0ZVNwZWNpYWxpc3QSJC50ZWxldHlwZS52MS5EZWxldGVTcGVjaWFsaXN0UmVxdWVzdBolLnRlbGV0eXBlLnYxLkRlbGV0ZVNwZWNpYWxpc3RSZXNwb25zZRJYCgxMaXN0TWVtb3JpZXMSIC50ZWxldHlwZS52MS5MaXN0TWVtb3JpZXNSZXF1ZXN0GiEudGVsZXR5cGUudjEuTGlzdE1lbW9yaWVzUmVzcG9uc2UiA5ACAUJMWkpnaXRodWIuY29tL2FzY2lpLWNvbXB1dGVyL3RlbGV0eXBlL2FwcHMvcnVudGltZS9nZW4vdGVsZXR5cGUvdjE7dGVsZXR5cGV2MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message teletype.v1.Session
@@ -80,6 +80,13 @@ export type Session = Message<"teletype.v1.Session"> & {
    * @generated from field: string origin_node = 11;
    */
   originNode: string;
+
+  /**
+   * Set when another session delegated this one.
+   *
+   * @generated from field: teletype.v1.Delegation delegation = 12;
+   */
+  delegation?: Delegation | undefined;
 };
 
 /**
@@ -88,6 +95,62 @@ export type Session = Message<"teletype.v1.Session"> & {
  */
 export const SessionSchema: GenMessage<Session> = /*@__PURE__*/
   messageDesc(file_teletype_v1_agent, 0);
+
+/**
+ * Delegation marks a session started by another session's delegate tool. It runs with
+ * the requester's permissions: its rules and tool list only narrow what the running
+ * node's own policy allows.
+ *
+ * @generated from message teletype.v1.Delegation
+ */
+export type Delegation = Message<"teletype.v1.Delegation"> & {
+  /**
+   * @generated from field: string parent_session = 1;
+   */
+  parentSession: string;
+
+  /**
+   * The node running the parent session.
+   *
+   * @generated from field: string parent_node = 2;
+   */
+  parentNode: string;
+
+  /**
+   * The parent's specialist; empty for the general agent.
+   *
+   * @generated from field: string parent_specialist = 3;
+   */
+  parentSpecialist: string;
+
+  /**
+   * 1 for a session delegated by a top-level session, 2 for one it delegated, ...
+   *
+   * @generated from field: uint32 depth = 4;
+   */
+  depth: number;
+
+  /**
+   * The requester's ask and deny rules.
+   *
+   * @generated from field: teletype.v1.SpecialistPolicy policy = 5;
+   */
+  policy?: SpecialistPolicy | undefined;
+
+  /**
+   * Tool-name patterns the requester may use; empty means all.
+   *
+   * @generated from field: repeated string tools = 6;
+   */
+  tools: string[];
+};
+
+/**
+ * Describes the message teletype.v1.Delegation.
+ * Use `create(DelegationSchema)` to create a new message.
+ */
+export const DelegationSchema: GenMessage<Delegation> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_agent, 1);
 
 /**
  * @generated from message teletype.v1.Usage
@@ -119,7 +182,7 @@ export type Usage = Message<"teletype.v1.Usage"> & {
  * Use `create(UsageSchema)` to create a new message.
  */
 export const UsageSchema: GenMessage<Usage> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 1);
+  messageDesc(file_teletype_v1_agent, 2);
 
 /**
  * @generated from message teletype.v1.SessionEvent
@@ -185,6 +248,25 @@ export type SessionEvent = Message<"teletype.v1.SessionEvent"> & {
    * @generated from field: string model = 11;
    */
   model: string;
+
+  /**
+   * Set on events mirrored from a delegated session: which session, specialist and
+   * node they came from. Approving a mirrored call (by its call_id here) approves it
+   * in that session.
+   *
+   * @generated from field: string via_session = 12;
+   */
+  viaSession: string;
+
+  /**
+   * @generated from field: string via_specialist = 13;
+   */
+  viaSpecialist: string;
+
+  /**
+   * @generated from field: string via_node = 14;
+   */
+  viaNode: string;
 };
 
 /**
@@ -192,7 +274,7 @@ export type SessionEvent = Message<"teletype.v1.SessionEvent"> & {
  * Use `create(SessionEventSchema)` to create a new message.
  */
 export const SessionEventSchema: GenMessage<SessionEvent> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 2);
+  messageDesc(file_teletype_v1_agent, 3);
 
 /**
  * @generated from message teletype.v1.ListModelsRequest
@@ -205,7 +287,7 @@ export type ListModelsRequest = Message<"teletype.v1.ListModelsRequest"> & {
  * Use `create(ListModelsRequestSchema)` to create a new message.
  */
 export const ListModelsRequestSchema: GenMessage<ListModelsRequest> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 3);
+  messageDesc(file_teletype_v1_agent, 4);
 
 /**
  * @generated from message teletype.v1.ListModelsResponse
@@ -227,7 +309,7 @@ export type ListModelsResponse = Message<"teletype.v1.ListModelsResponse"> & {
  * Use `create(ListModelsResponseSchema)` to create a new message.
  */
 export const ListModelsResponseSchema: GenMessage<ListModelsResponse> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 4);
+  messageDesc(file_teletype_v1_agent, 5);
 
 /**
  * @generated from message teletype.v1.CreateSessionRequest
@@ -265,7 +347,7 @@ export type CreateSessionRequest = Message<"teletype.v1.CreateSessionRequest"> &
  * Use `create(CreateSessionRequestSchema)` to create a new message.
  */
 export const CreateSessionRequestSchema: GenMessage<CreateSessionRequest> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 5);
+  messageDesc(file_teletype_v1_agent, 6);
 
 /**
  * @generated from message teletype.v1.CreateSessionResponse
@@ -282,7 +364,7 @@ export type CreateSessionResponse = Message<"teletype.v1.CreateSessionResponse">
  * Use `create(CreateSessionResponseSchema)` to create a new message.
  */
 export const CreateSessionResponseSchema: GenMessage<CreateSessionResponse> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 6);
+  messageDesc(file_teletype_v1_agent, 7);
 
 /**
  * @generated from message teletype.v1.StartSessionRequest
@@ -304,6 +386,38 @@ export type StartSessionRequest = Message<"teletype.v1.StartSessionRequest"> & {
    * @generated from field: string workdir = 3;
    */
   workdir: string;
+
+  /**
+   * Run as this specialist; text is then sent as is (no @mention or routing).
+   *
+   * @generated from field: string specialist = 4;
+   */
+  specialist: string;
+
+  /**
+   * A direct tool call instead of a message: run this one tool as the specialist,
+   * without a model, through the same policy, approvals and audit.
+   *
+   * @generated from field: string tool = 5;
+   */
+  tool: string;
+
+  /**
+   * @generated from field: string tool_input_json = 6;
+   */
+  toolInputJson: string;
+
+  /**
+   * @generated from field: teletype.v1.Delegation delegation = 7;
+   */
+  delegation?: Delegation | undefined;
+
+  /**
+   * The requesting user already approved this exact tool call.
+   *
+   * @generated from field: bool approved = 8;
+   */
+  approved: boolean;
 };
 
 /**
@@ -311,7 +425,7 @@ export type StartSessionRequest = Message<"teletype.v1.StartSessionRequest"> & {
  * Use `create(StartSessionRequestSchema)` to create a new message.
  */
 export const StartSessionRequestSchema: GenMessage<StartSessionRequest> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 7);
+  messageDesc(file_teletype_v1_agent, 8);
 
 /**
  * @generated from message teletype.v1.StartSessionResponse
@@ -328,7 +442,7 @@ export type StartSessionResponse = Message<"teletype.v1.StartSessionResponse"> &
  * Use `create(StartSessionResponseSchema)` to create a new message.
  */
 export const StartSessionResponseSchema: GenMessage<StartSessionResponse> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 8);
+  messageDesc(file_teletype_v1_agent, 9);
 
 /**
  * @generated from message teletype.v1.ListSessionsRequest
@@ -345,7 +459,7 @@ export type ListSessionsRequest = Message<"teletype.v1.ListSessionsRequest"> & {
  * Use `create(ListSessionsRequestSchema)` to create a new message.
  */
 export const ListSessionsRequestSchema: GenMessage<ListSessionsRequest> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 9);
+  messageDesc(file_teletype_v1_agent, 10);
 
 /**
  * @generated from message teletype.v1.ListSessionsResponse
@@ -362,7 +476,7 @@ export type ListSessionsResponse = Message<"teletype.v1.ListSessionsResponse"> &
  * Use `create(ListSessionsResponseSchema)` to create a new message.
  */
 export const ListSessionsResponseSchema: GenMessage<ListSessionsResponse> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 10);
+  messageDesc(file_teletype_v1_agent, 11);
 
 /**
  * @generated from message teletype.v1.GetSessionRequest
@@ -379,7 +493,7 @@ export type GetSessionRequest = Message<"teletype.v1.GetSessionRequest"> & {
  * Use `create(GetSessionRequestSchema)` to create a new message.
  */
 export const GetSessionRequestSchema: GenMessage<GetSessionRequest> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 11);
+  messageDesc(file_teletype_v1_agent, 12);
 
 /**
  * @generated from message teletype.v1.GetSessionResponse
@@ -401,7 +515,7 @@ export type GetSessionResponse = Message<"teletype.v1.GetSessionResponse"> & {
  * Use `create(GetSessionResponseSchema)` to create a new message.
  */
 export const GetSessionResponseSchema: GenMessage<GetSessionResponse> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 12);
+  messageDesc(file_teletype_v1_agent, 13);
 
 /**
  * @generated from message teletype.v1.SendMessageRequest
@@ -423,7 +537,7 @@ export type SendMessageRequest = Message<"teletype.v1.SendMessageRequest"> & {
  * Use `create(SendMessageRequestSchema)` to create a new message.
  */
 export const SendMessageRequestSchema: GenMessage<SendMessageRequest> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 13);
+  messageDesc(file_teletype_v1_agent, 14);
 
 /**
  * @generated from message teletype.v1.SendMessageResponse
@@ -436,7 +550,7 @@ export type SendMessageResponse = Message<"teletype.v1.SendMessageResponse"> & {
  * Use `create(SendMessageResponseSchema)` to create a new message.
  */
 export const SendMessageResponseSchema: GenMessage<SendMessageResponse> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 14);
+  messageDesc(file_teletype_v1_agent, 15);
 
 /**
  * @generated from message teletype.v1.RespondRequest
@@ -470,7 +584,7 @@ export type RespondRequest = Message<"teletype.v1.RespondRequest"> & {
  * Use `create(RespondRequestSchema)` to create a new message.
  */
 export const RespondRequestSchema: GenMessage<RespondRequest> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 15);
+  messageDesc(file_teletype_v1_agent, 16);
 
 /**
  * @generated from message teletype.v1.RespondResponse
@@ -483,7 +597,7 @@ export type RespondResponse = Message<"teletype.v1.RespondResponse"> & {
  * Use `create(RespondResponseSchema)` to create a new message.
  */
 export const RespondResponseSchema: GenMessage<RespondResponse> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 16);
+  messageDesc(file_teletype_v1_agent, 17);
 
 /**
  * @generated from message teletype.v1.CancelRequest
@@ -500,7 +614,7 @@ export type CancelRequest = Message<"teletype.v1.CancelRequest"> & {
  * Use `create(CancelRequestSchema)` to create a new message.
  */
 export const CancelRequestSchema: GenMessage<CancelRequest> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 17);
+  messageDesc(file_teletype_v1_agent, 18);
 
 /**
  * @generated from message teletype.v1.CancelResponse
@@ -513,7 +627,7 @@ export type CancelResponse = Message<"teletype.v1.CancelResponse"> & {
  * Use `create(CancelResponseSchema)` to create a new message.
  */
 export const CancelResponseSchema: GenMessage<CancelResponse> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 18);
+  messageDesc(file_teletype_v1_agent, 19);
 
 /**
  * @generated from message teletype.v1.WatchRequest
@@ -537,7 +651,7 @@ export type WatchRequest = Message<"teletype.v1.WatchRequest"> & {
  * Use `create(WatchRequestSchema)` to create a new message.
  */
 export const WatchRequestSchema: GenMessage<WatchRequest> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 19);
+  messageDesc(file_teletype_v1_agent, 20);
 
 /**
  * @generated from message teletype.v1.WatchResponse
@@ -561,7 +675,7 @@ export type WatchResponse = Message<"teletype.v1.WatchResponse"> & {
  * Use `create(WatchResponseSchema)` to create a new message.
  */
 export const WatchResponseSchema: GenMessage<WatchResponse> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 20);
+  messageDesc(file_teletype_v1_agent, 21);
 
 /**
  * SpecialistPolicy tightens the running node's policy for a specialist. It can make a
@@ -591,7 +705,7 @@ export type SpecialistPolicy = Message<"teletype.v1.SpecialistPolicy"> & {
  * Use `create(SpecialistPolicySchema)` to create a new message.
  */
 export const SpecialistPolicySchema: GenMessage<SpecialistPolicy> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 21);
+  messageDesc(file_teletype_v1_agent, 22);
 
 /**
  * @generated from message teletype.v1.Specialist
@@ -694,7 +808,7 @@ export type Specialist = Message<"teletype.v1.Specialist"> & {
  * Use `create(SpecialistSchema)` to create a new message.
  */
 export const SpecialistSchema: GenMessage<Specialist> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 22);
+  messageDesc(file_teletype_v1_agent, 23);
 
 /**
  * @generated from message teletype.v1.ListSpecialistsRequest
@@ -707,7 +821,7 @@ export type ListSpecialistsRequest = Message<"teletype.v1.ListSpecialistsRequest
  * Use `create(ListSpecialistsRequestSchema)` to create a new message.
  */
 export const ListSpecialistsRequestSchema: GenMessage<ListSpecialistsRequest> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 23);
+  messageDesc(file_teletype_v1_agent, 24);
 
 /**
  * @generated from message teletype.v1.ListSpecialistsResponse
@@ -724,7 +838,7 @@ export type ListSpecialistsResponse = Message<"teletype.v1.ListSpecialistsRespon
  * Use `create(ListSpecialistsResponseSchema)` to create a new message.
  */
 export const ListSpecialistsResponseSchema: GenMessage<ListSpecialistsResponse> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 24);
+  messageDesc(file_teletype_v1_agent, 25);
 
 /**
  * @generated from message teletype.v1.PutSpecialistRequest
@@ -741,7 +855,7 @@ export type PutSpecialistRequest = Message<"teletype.v1.PutSpecialistRequest"> &
  * Use `create(PutSpecialistRequestSchema)` to create a new message.
  */
 export const PutSpecialistRequestSchema: GenMessage<PutSpecialistRequest> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 25);
+  messageDesc(file_teletype_v1_agent, 26);
 
 /**
  * @generated from message teletype.v1.PutSpecialistResponse
@@ -758,7 +872,7 @@ export type PutSpecialistResponse = Message<"teletype.v1.PutSpecialistResponse">
  * Use `create(PutSpecialistResponseSchema)` to create a new message.
  */
 export const PutSpecialistResponseSchema: GenMessage<PutSpecialistResponse> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 26);
+  messageDesc(file_teletype_v1_agent, 27);
 
 /**
  * @generated from message teletype.v1.DeleteSpecialistRequest
@@ -775,7 +889,7 @@ export type DeleteSpecialistRequest = Message<"teletype.v1.DeleteSpecialistReque
  * Use `create(DeleteSpecialistRequestSchema)` to create a new message.
  */
 export const DeleteSpecialistRequestSchema: GenMessage<DeleteSpecialistRequest> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 27);
+  messageDesc(file_teletype_v1_agent, 28);
 
 /**
  * @generated from message teletype.v1.DeleteSpecialistResponse
@@ -788,7 +902,7 @@ export type DeleteSpecialistResponse = Message<"teletype.v1.DeleteSpecialistResp
  * Use `create(DeleteSpecialistResponseSchema)` to create a new message.
  */
 export const DeleteSpecialistResponseSchema: GenMessage<DeleteSpecialistResponse> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 28);
+  messageDesc(file_teletype_v1_agent, 29);
 
 /**
  * @generated from message teletype.v1.ListMemoriesRequest
@@ -812,7 +926,7 @@ export type ListMemoriesRequest = Message<"teletype.v1.ListMemoriesRequest"> & {
  * Use `create(ListMemoriesRequestSchema)` to create a new message.
  */
 export const ListMemoriesRequestSchema: GenMessage<ListMemoriesRequest> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 29);
+  messageDesc(file_teletype_v1_agent, 30);
 
 /**
  * @generated from message teletype.v1.Memory
@@ -839,7 +953,7 @@ export type Memory = Message<"teletype.v1.Memory"> & {
  * Use `create(MemorySchema)` to create a new message.
  */
 export const MemorySchema: GenMessage<Memory> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 30);
+  messageDesc(file_teletype_v1_agent, 31);
 
 /**
  * @generated from message teletype.v1.ListMemoriesResponse
@@ -856,7 +970,7 @@ export type ListMemoriesResponse = Message<"teletype.v1.ListMemoriesResponse"> &
  * Use `create(ListMemoriesResponseSchema)` to create a new message.
  */
 export const ListMemoriesResponseSchema: GenMessage<ListMemoriesResponse> = /*@__PURE__*/
-  messageDesc(file_teletype_v1_agent, 31);
+  messageDesc(file_teletype_v1_agent, 32);
 
 /**
  * @generated from enum teletype.v1.SessionStatus
@@ -964,6 +1078,13 @@ export enum EventKind {
    * @generated from enum value: EVENT_KIND_THINKING_DELTA = 10;
    */
   THINKING_DELTA = 10,
+
+  /**
+   * The delegate tool started a session (via_* say which); text is "task" or "tool".
+   *
+   * @generated from enum value: EVENT_KIND_DELEGATION = 11;
+   */
+  DELEGATION = 11,
 }
 
 /**

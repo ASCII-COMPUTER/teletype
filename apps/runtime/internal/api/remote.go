@@ -54,16 +54,7 @@ func (s *AgentService) remote(ctx context.Context, id string) (teletypev1connect
 
 // saveRef records the latest known state of a remote session.
 func (s *AgentService) saveRef(node string, sess *teletypev1.Session) {
-	if sess == nil || sess.GetId() == "" {
-		return
-	}
-	data, err := proto.Marshal(sess)
-	if err != nil {
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	_ = s.Agents.Sessions().PutRemote(ctx, agent.RemoteRef{ID: sess.GetId(), Node: node, Data: data, UpdatedAt: sess.GetUpdatedAt().AsTime()})
+	saveRemoteRef(s.Agents.Sessions(), node, sess)
 }
 
 // forward starts a session on another node that can run the specialist, trying

@@ -74,6 +74,25 @@ message Session {
   string node_name = 10;
   // The node that started it, when that was another node.
   string origin_node = 11;
+  // Set when another session delegated this one.
+  Delegation delegation = 12;
+}
+
+// Delegation marks a session started by another session's delegate tool. It runs with
+// the requester's permissions: its rules and tool list only narrow what the running
+// node's own policy allows.
+message Delegation {
+  string parent_session = 1;
+  // The node running the parent session.
+  string parent_node = 2;
+  // The parent's specialist; empty for the general agent.
+  string parent_specialist = 3;
+  // 1 for a session delegated by a top-level session, 2 for one it delegated, ...
+  uint32 depth = 4;
+  // The requester's ask and deny rules.
+  SpecialistPolicy policy = 5;
+  // Tool-name patterns the requester may use; empty means all.
+  repeated string tools = 6;
 }
 
 enum EventKind {
@@ -96,6 +115,8 @@ enum EventKind {
   // Incremental output, streamed live only (seq 0).
   EVENT_KIND_TEXT_DELTA = 9;
   EVENT_KIND_THINKING_DELTA = 10;
+  // The delegate tool started a session (via_* say which); text is "task" or "tool".
+  EVENT_KIND_DELEGATION = 11;
 }
 
 enum Decision {
@@ -127,6 +148,12 @@ message SessionEvent {
   // On DONE: token usage for the turn and the model that answered.
   Usage usage = 10;
   string model = 11;
+  // Set on events mirrored from a delegated session: which session, specialist and
+  // node they came from. Approving a mirrored call (by its call_id here) approves it
+  // in that session.
+  string via_session = 12;
+  string via_specialist = 13;
+  string via_node = 14;
 }
 
 message ListModelsRequest {}
@@ -155,6 +182,15 @@ message StartSessionRequest {
   // Overrides the specialist's or node's default model.
   string model = 2;
   string workdir = 3;
+  // Run as this specialist; text is then sent as is (no @mention or routing).
+  string specialist = 4;
+  // A direct tool call instead of a message: run this one tool as the specialist,
+  // without a model, through the same policy, approvals and audit.
+  string tool = 5;
+  string tool_input_json = 6;
+  Delegation delegation = 7;
+  // The requesting user already approved this exact tool call.
+  bool approved = 8;
 }
 
 message StartSessionResponse {

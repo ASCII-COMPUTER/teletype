@@ -112,6 +112,7 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		Members:      memberNodes(peers, ident.ID(), cfg.Name, capabilities),
 		RouterModel:  cfg.RouterModel,
 		RemotePolicy: policy.Rules{Allow: cfg.RemotePolicy.Allow, Ask: cfg.RemotePolicy.Ask, Deny: cfg.RemotePolicy.Deny},
+		Remote:       &api.PeerSessions{Peers: peers, Store: sessions},
 		Log:          log.With("component", "agent"),
 	})
 	if err != nil {

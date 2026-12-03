@@ -303,10 +303,32 @@ the format `teletype specialist put` takes:
     instructions.
   - `memory_save` is allowed by default because it only changes the agent's own notes.
     Every call is still audited.
-- **Delegation** is specialist to specialist *(milestone 3)*. Two forms:
-  1. **Remote tool call:** deterministic, no model involved, easy to audit.
-  2. **Delegated task:** a goal; the target runs its own loop, streams progress back,
-     and can pause for approval. Runs with the *requester's* permissions.
+- **Delegation:** a session hands work to a specialist with the `delegate` tool. The
+  system prompt lists the specialists it can delegate to, and where they run. Two forms:
+  1. **Delegated task** (`{"to", "task"}`): the specialist runs its own model loop on
+     the task, and its final answer is the tool result.
+  2. **Direct tool call** (`{"to", "tool", "input"}`): one tool runs as that specialist,
+     on its node, with no model involved. Deterministic and easy to audit.
+
+  How it works:
+  - Either form runs as a child session, on this node if the specialist can run here,
+    otherwise on a member node that can (through the remote-session API, reachable
+    nodes first). The child records a `delegation`: parent session, parent node and
+    specialist, and depth.
+  - **The child runs with the requester's permissions.** It gets the requester's ask and
+    deny rules and the requester's tool list, and both only narrow the running node's
+    policy. The running node's own policy, and `remote_policy`, still apply.
+  - Progress streams back: the child's tool calls, results, approvals and messages are
+    mirrored into the parent session, marked with where they came from (`via_*`).
+  - A call the child needs approved shows up in the parent, and approving it there
+    approves it in the child. This works through chains, and across nodes.
+  - Cancelling the parent cancels the child.
+  - `delegate` itself asks by default, like any tool that does something. Approving a
+    direct call's delegation (once, not "always") also approves that exact call, so
+    the user isn't asked twice.
+  - Delegation is limited to 3 levels. A specialist whose `tools` list is set needs
+    `delegate` in it to delegate.
+  - The child's tool calls are audited with `delegated_by`.
 
 ### 6.3 Policy
 
@@ -350,7 +372,7 @@ exists only in the cloud code.
    - ✅ Part B: specialists in the KB, placement, `@routing` and a router model, memory.
 3. **Delegation:**
    - ✅ Part 1: remote sessions (start, drive and approve sessions on other nodes; `@routing` across nodes).
-   - Part 2: specialist-to-specialist delegation (remote tool calls, delegated tasks).
+   - ✅ Part 2: delegation (delegated tasks and direct tool calls, here or on other nodes, with the requester's permissions).
    - Part 3: runbook distillation, then the first end-to-end demo.
 4. **External harnesses:** harness-host with Claude Code + Codex, MCP bridge.
 5. **Surfaces:** desktop (Tauri), mobile (Expo) with push approvals.

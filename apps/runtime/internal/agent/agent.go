@@ -35,6 +35,9 @@ const (
 	EventError         EventKind = "error"
 	EventTextDelta     EventKind = "text_delta"
 	EventThinkingDelta EventKind = "thinking_delta"
+	// EventDelegation: the delegate tool started a session (see Via); Text is "task"
+	// or "tool".
+	EventDelegation EventKind = "delegation"
 )
 
 // Event is one entry in a session's history. Delta events are live-only (Seq 0).
@@ -50,6 +53,16 @@ type Event struct {
 	IsError  bool            `json:"is_error,omitempty"`
 	Usage    *llm.Usage      `json:"usage,omitempty"`
 	Model    string          `json:"model,omitempty"`
+	// Via is set on events mirrored from a delegated session.
+	Via *Via `json:"via,omitempty"`
+}
+
+// Via says which delegated session an event came from.
+type Via struct {
+	Session    string `json:"session"`
+	Specialist string `json:"specialist"`
+	// Node is the name of the node running it.
+	Node string `json:"node"`
 }
 
 // Update is what watchers receive: an event, or a session status change.
@@ -94,7 +107,10 @@ type Config struct {
 	// RemotePolicy tightens the policy for sessions other nodes start here. Like a
 	// specialist's policy, it can't loosen the node's own.
 	RemotePolicy policy.Rules
-	Log          *slog.Logger
+	// Remote reaches sessions on other nodes, for delegating to specialists that
+	// can't run here. Optional.
+	Remote Remote
+	Log    *slog.Logger
 }
 
 // Manager owns this node's sessions.
@@ -121,8 +137,11 @@ type session struct {
 	messages []llm.Message
 	cancel   context.CancelFunc // set while a turn runs
 	pending  map[string]chan approval
-	grants   map[string]bool // tools approved for the rest of the session
-	subs     map[chan Update]struct{}
+	// relays are delegated sessions' calls waiting for approval, by the call ID
+	// they have in this session.
+	relays map[string]relay
+	grants map[string]bool // tools approved for the rest of the session
+	subs   map[chan Update]struct{}
 	// memory is the memory block of the system prompt, read once per loaded session
 	// so the prompt stays byte-stable (and cached) while new notes are saved.
 	memory       string
@@ -190,10 +209,15 @@ type CreateOptions struct {
 	Specialist string
 	// Origin is the node starting the session, if it isn't this one.
 	Origin string
+	// Delegation is set when another session delegates this one.
+	Delegation *Delegation
 }
 
 // Create starts a new, empty session.
 func (m *Manager) Create(ctx context.Context, o CreateOptions) (Info, error) {
+	if d := o.Delegation; d != nil && (d.Depth < 1 || d.Depth > MaxDelegationDepth) {
+		return Info{}, ErrTooDeep
+	}
 	model := o.Model
 	if o.Specialist != "" {
 		d, err := m.placeHere(ctx, o.Specialist)
@@ -215,7 +239,7 @@ func (m *Manager) Create(ctx context.Context, o CreateOptions) (Info, error) {
 		workdir = m.cfg.WorkDir
 	}
 	now := time.Now()
-	in := Info{ID: newID(), Title: o.Title, Model: model, WorkDir: workdir, Specialist: o.Specialist, Origin: o.Origin, Status: StatusIdle, CreatedAt: now, UpdatedAt: now}
+	in := Info{ID: newID(), Title: o.Title, Model: model, WorkDir: workdir, Specialist: o.Specialist, Origin: o.Origin, Delegation: o.Delegation, Status: StatusIdle, CreatedAt: now, UpdatedAt: now}
 	if err := m.cfg.Store.create(ctx, in); err != nil {
 		return Info{}, err
 	}
@@ -281,7 +305,7 @@ func (m *Manager) load(id string) (*session, error) {
 	}
 	s := &session{
 		m: m, info: info, seq: seq, messages: msgs,
-		pending: map[string]chan approval{}, grants: map[string]bool{}, subs: map[chan Update]struct{}{},
+		pending: map[string]chan approval{}, relays: map[string]relay{}, grants: map[string]bool{}, subs: map[chan Update]struct{}{},
 	}
 	m.live[id] = s
 	return s, nil
@@ -297,30 +321,11 @@ func (m *Manager) Send(ctx context.Context, id, text string) error {
 	if err != nil {
 		return err
 	}
-	s.mu.Lock()
-	if s.cancel != nil {
-		s.mu.Unlock()
-		return ErrBusy
+	turnCtx, cancel, err := s.claim()
+	if err != nil {
+		return err
 	}
-	turnCtx, cancel := context.WithCancel(m.ctx)
-	s.cancel = cancel
-	untitled := s.info.Title == ""
-	s.mu.Unlock()
-
-	if untitled {
-		title := text
-		if i := strings.IndexByte(title, '\n'); i >= 0 {
-			title = title[:i]
-		}
-		if len(title) > 60 {
-			title = strings.TrimSpace(title[:57]) + "…"
-		}
-		if err := m.cfg.Store.setTitle(ctx, id, title); err == nil {
-			s.mu.Lock()
-			s.info.Title = title
-			s.mu.Unlock()
-		}
-	}
+	s.titleFrom(ctx, text)
 
 	// A turn that was interrupted mid-tool-call leaves tool_use blocks without
 	// results; answer them so the conversation stays valid.
@@ -339,19 +344,57 @@ func (m *Manager) Send(ctx context.Context, id, text string) error {
 		return err
 	}
 	s.emit(Event{Kind: EventUser, Text: text})
-	s.setStatus(StatusRunning)
+	s.launch(turnCtx, cancel, s.runTurn)
+	return nil
+}
 
-	m.wg.Add(1)
+// claim reserves the session for a turn, which the caller must launch (or cancel).
+func (s *session) claim() (context.Context, context.CancelFunc, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.cancel != nil {
+		return nil, nil, ErrBusy
+	}
+	ctx, cancel := context.WithCancel(s.m.ctx)
+	s.cancel = cancel
+	return ctx, cancel, nil
+}
+
+// launch runs a claimed turn in the background.
+func (s *session) launch(ctx context.Context, cancel context.CancelFunc, run func(context.Context)) {
+	s.setStatus(StatusRunning)
+	s.m.wg.Add(1)
 	go func() {
-		defer m.wg.Done()
+		defer s.m.wg.Done()
 		defer cancel()
-		s.runTurn(turnCtx)
+		run(ctx)
 		s.mu.Lock()
 		s.cancel = nil
 		s.mu.Unlock()
 		s.setStatus(StatusIdle)
 	}()
-	return nil
+}
+
+// titleFrom titles an untitled session after its first message.
+func (s *session) titleFrom(ctx context.Context, text string) {
+	s.mu.Lock()
+	untitled := s.info.Title == ""
+	s.mu.Unlock()
+	if !untitled {
+		return
+	}
+	title := text
+	if i := strings.IndexByte(title, '\n'); i >= 0 {
+		title = title[:i]
+	}
+	if len(title) > 60 {
+		title = strings.TrimSpace(title[:57]) + "…"
+	}
+	if err := s.m.cfg.Store.setTitle(ctx, s.info.ID, title); err == nil {
+		s.mu.Lock()
+		s.info.Title = title
+		s.mu.Unlock()
+	}
 }
 
 // Respond resolves a tool call waiting for approval.
@@ -365,12 +408,17 @@ func (m *Manager) Respond(id, callID string, approve, always bool) error {
 	if ok {
 		delete(s.pending, callID)
 	}
+	r, relayed := s.relays[callID]
 	s.mu.Unlock()
-	if !ok {
-		return ErrNoApproval
+	switch {
+	case ok:
+		ch <- approval{approve: approve, always: always}
+		return nil
+	case relayed:
+		// A delegated session's call: answer it there. Its approval event clears the relay.
+		return r.respond(r.callID, approve, always)
 	}
-	ch <- approval{approve: approve, always: always}
-	return nil
+	return ErrNoApproval
 }
 
 // Cancel stops a session's running turn, if any.
@@ -489,7 +537,7 @@ func (s *session) runTurn(ctx context.Context) {
 		s.emit(Event{Kind: EventError, Text: err.Error()})
 		return
 	}
-	env := &tools.Env{WorkDir: s.info.WorkDir, Store: m.cfg.KB, OnAppend: m.cfg.OnAppend, Specialist: s.info.Specialist}
+	env := s.env()
 	var usage llm.Usage
 	// answeredBy is the model that actually answered (it can differ after a server-side fallback).
 	answeredBy := model
@@ -595,6 +643,10 @@ func (s *session) runTurn(ctx context.Context) {
 	}
 }
 
+func (s *session) env() *tools.Env {
+	return &tools.Env{WorkDir: s.info.WorkDir, Store: s.m.cfg.KB, OnAppend: s.m.cfg.OnAppend, Specialist: s.info.Specialist}
+}
+
 // answerAll answers tool calls without running them.
 func (s *session) answerAll(uses []llm.Block, reason string) error {
 	results := make([]llm.Block, len(uses))
@@ -630,10 +682,15 @@ func (s *session) callTool(ctx context.Context, env *tools.Env, rt *turnSetup, t
 
 	decision, reason := policy.Narrowed(m.cfg.Policy, rt.policy, tool)
 	s.mu.Lock()
-	if decision == policy.Ask && s.grants[tool.Name] {
+	switch {
+	case decision == policy.Ask && rt.preapproved:
+		decision, reason = policy.Allow, "approved by the user in the delegating session"
+	case decision == policy.Ask && s.grants[tool.Name]:
 		decision, reason = policy.Allow, "approved for this session"
 	}
 	s.mu.Unlock()
+	// userApproved: the user approved this exact call (not a standing grant).
+	userApproved := false
 	s.emit(Event{Kind: EventToolCall, CallID: tu.ID, Tool: tu.Name, Input: tu.Input, Decision: decision, Text: reason})
 
 	if decision == policy.Ask {
@@ -654,6 +711,7 @@ func (s *session) callTool(ctx context.Context, env *tools.Env, rt *turnSetup, t
 		s.setStatus(StatusRunning)
 		if a.approve {
 			decision = policy.Allow
+			userApproved = !a.always
 			if a.always {
 				s.mu.Lock()
 				s.grants[tool.Name] = true
@@ -668,6 +726,14 @@ func (s *session) callTool(ctx context.Context, env *tools.Env, rt *turnSetup, t
 	m.audit(s.info, tu, decision)
 	if decision == policy.Deny {
 		return fail("the user denied this call; ask them how to proceed or try something else")
+	}
+	if tool.Name == tools.DelegateName {
+		out, isErr := s.delegate(ctx, rt, tu, userApproved)
+		if isErr {
+			return fail(out)
+		}
+		s.emit(Event{Kind: EventToolResult, CallID: tu.ID, Tool: tu.Name, Text: out})
+		return llm.Block{Type: llm.BlockToolResult, ToolUseID: tu.ID, Text: out}
 	}
 	out, err := tool.Run(ctx, env, tu.Input)
 	if err != nil {
@@ -708,6 +774,9 @@ func (m *Manager) audit(in Info, tu llm.Block, d policy.Decision) {
 	}
 	if in.Origin != "" {
 		rec["requested_by"] = in.Origin
+	}
+	if d := in.Delegation; d != nil {
+		rec["delegated_by"] = d.ParentSession
 	}
 	payload, err := json.Marshal(rec)
 	if err != nil {

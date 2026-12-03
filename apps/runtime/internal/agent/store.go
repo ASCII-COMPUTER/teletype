@@ -27,7 +27,8 @@ CREATE TABLE IF NOT EXISTS sessions (
 	created_at INTEGER NOT NULL,
 	updated_at INTEGER NOT NULL,
 	specialist TEXT    NOT NULL DEFAULT '',
-	origin     TEXT    NOT NULL DEFAULT ''
+	origin     TEXT    NOT NULL DEFAULT '',
+	delegation TEXT    NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS remote_sessions (
 	id         TEXT PRIMARY KEY,
@@ -69,11 +70,13 @@ type Info struct {
 	// Specialist is the ID of the specialist the session runs as ("" for the general agent).
 	Specialist string
 	// Origin is the ID of the node that started the session, if it wasn't this one.
-	Origin    string
-	WorkDir   string
-	Status    Status
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	Origin string
+	// Delegation is set when another session delegated this one.
+	Delegation *Delegation
+	WorkDir    string
+	Status     Status
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 // Store persists sessions in SQLite.
@@ -104,7 +107,7 @@ func OpenStore(path string) (*Store, error) {
 
 // migrate brings databases created by older versions up to the current schema.
 func migrate(db *sql.DB) error {
-	for _, col := range []string{"specialist", "origin"} {
+	for _, col := range []string{"specialist", "origin", "delegation"} {
 		var n int
 		if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('sessions') WHERE name = ?`, col).Scan(&n); err != nil {
 			return err
@@ -118,14 +121,22 @@ func migrate(db *sql.DB) error {
 	return nil
 }
 
-const infoColumns = `id, title, model, workdir, status, created_at, updated_at, specialist, origin`
+const infoColumns = `id, title, model, workdir, status, created_at, updated_at, specialist, origin, delegation`
 
 func (s *Store) Close() error { return s.db.Close() }
 
 func (s *Store) create(ctx context.Context, in Info) error {
+	var deleg string
+	if in.Delegation != nil {
+		b, err := json.Marshal(in.Delegation)
+		if err != nil {
+			return err
+		}
+		deleg = string(b)
+	}
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO sessions (`+infoColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		in.ID, in.Title, in.Model, in.WorkDir, string(in.Status), in.CreatedAt.UnixMilli(), in.UpdatedAt.UnixMilli(), in.Specialist, in.Origin)
+		`INSERT INTO sessions (`+infoColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		in.ID, in.Title, in.Model, in.WorkDir, string(in.Status), in.CreatedAt.UnixMilli(), in.UpdatedAt.UnixMilli(), in.Specialist, in.Origin, deleg)
 	return err
 }
 
@@ -144,8 +155,15 @@ func scanInfo(row interface{ Scan(...any) error }) (Info, error) {
 	var in Info
 	var status string
 	var created, updated int64
-	if err := row.Scan(&in.ID, &in.Title, &in.Model, &in.WorkDir, &status, &created, &updated, &in.Specialist, &in.Origin); err != nil {
+	var deleg string
+	if err := row.Scan(&in.ID, &in.Title, &in.Model, &in.WorkDir, &status, &created, &updated, &in.Specialist, &in.Origin, &deleg); err != nil {
 		return in, err
+	}
+	if deleg != "" {
+		in.Delegation = &Delegation{}
+		if err := json.Unmarshal([]byte(deleg), in.Delegation); err != nil {
+			return in, fmt.Errorf("session %s: delegation: %w", in.ID, err)
+		}
 	}
 	in.Status = Status(status)
 	in.CreatedAt, in.UpdatedAt = time.UnixMilli(created), time.UnixMilli(updated)

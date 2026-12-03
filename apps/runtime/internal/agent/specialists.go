@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -167,27 +168,46 @@ type StartOptions struct {
 	// Origin is the node starting the session, if it isn't this one. Such sessions are
 	// only routed to specialists that run here.
 	Origin string
+	// Specialist runs the session as that specialist, sending Text as is (no
+	// @mention or routing).
+	Specialist string
+	// Tool makes the session one direct tool call (with Input) instead of a message.
+	Tool  string
+	Input json.RawMessage
+	// Delegation is set when another session delegates this one.
+	Delegation *Delegation
+	// Approved means the requesting user already approved this exact tool call.
+	Approved bool
 }
 
 // Start creates a session for a first message and sends it. "@id ..." runs it as that
 // specialist; otherwise the router model (if configured) may pick one. A bare "@id"
 // creates the session without sending anything.
 func (m *Manager) Start(ctx context.Context, o StartOptions) (Info, error) {
-	id, rest, mentioned := specialist.ParseMention(o.Text)
-	if !mentioned {
-		if rest == "" {
-			return Info{}, ErrEmpty
+	id, rest := o.Specialist, strings.TrimSpace(o.Text)
+	if id == "" {
+		var mentioned bool
+		id, rest, mentioned = specialist.ParseMention(o.Text)
+		if !mentioned && o.Tool == "" {
+			if rest == "" {
+				return Info{}, ErrEmpty
+			}
+			id = m.route(ctx, rest, o.Origin != "")
 		}
-		id = m.route(ctx, rest, o.Origin != "")
 	}
-	in, err := m.Create(ctx, CreateOptions{Model: o.Model, WorkDir: o.WorkDir, Specialist: id, Origin: o.Origin})
+	in, err := m.Create(ctx, CreateOptions{Model: o.Model, WorkDir: o.WorkDir, Specialist: id, Origin: o.Origin, Delegation: o.Delegation})
 	if err != nil {
 		return Info{}, err
 	}
-	if rest == "" {
+	switch {
+	case o.Tool != "":
+		err = m.call(ctx, in.ID, o.Tool, o.Input, o.Approved)
+	case rest != "":
+		err = m.Send(ctx, in.ID, rest)
+	default:
 		return in, nil
 	}
-	if err := m.Send(ctx, in.ID, rest); err != nil {
+	if err != nil {
 		return in, err
 	}
 	s, err := m.load(in.ID)
@@ -263,6 +283,8 @@ type turnSetup struct {
 	system string
 	tools  *tools.Set
 	policy policy.Rules
+	// preapproved: the user approved this turn's direct tool call before it started.
+	preapproved bool
 }
 
 func (s *session) prepare(ctx context.Context) (*turnSetup, error) {
@@ -281,13 +303,28 @@ func (s *session) prepare(ctx context.Context) (*turnSetup, error) {
 		}
 		rt.policy = spec.Policy
 	}
+	// These rules all only narrow the node's policy, so they combine by concatenation.
 	if s.info.Origin != "" {
-		// Both lists only narrow the node's policy, so they combine by concatenation.
-		rp := m.cfg.RemotePolicy
-		rt.policy = policy.Rules{
-			Allow: append(slices.Clone(rt.policy.Allow), rp.Allow...),
-			Ask:   append(slices.Clone(rt.policy.Ask), rp.Ask...),
-			Deny:  append(slices.Clone(rt.policy.Deny), rp.Deny...),
+		rt.policy = concatRules(rt.policy, m.cfg.RemotePolicy)
+	}
+	if d := s.info.Delegation; d != nil {
+		// A delegated session runs with the requester's permissions.
+		rt.policy = concatRules(rt.policy, d.Rules)
+		if len(d.Tools) > 0 {
+			rt.tools = rt.tools.Filter(d.Tools)
+		}
+		if d.Depth >= MaxDelegationDepth {
+			rt.tools = rt.tools.Without(tools.DelegateName)
+		}
+	}
+	var team string
+	if _, ok := rt.tools.Get(tools.DelegateName); ok {
+		var err error
+		if team, err = m.team(ctx, s.info.Specialist); err != nil {
+			return nil, err
+		}
+		if team == "" {
+			rt.tools = rt.tools.Without(tools.DelegateName) // nobody to delegate to
 		}
 	}
 	s.mu.Lock()
@@ -302,8 +339,37 @@ func (s *session) prepare(ctx context.Context) (*turnSetup, error) {
 		s.memory, s.memoryLoaded = mem, true
 		s.mu.Unlock()
 	}
-	rt.system = m.systemPrompt(s.info, spec, mem)
+	rt.system = m.systemPrompt(s.info, spec, mem, team)
 	return rt, nil
+}
+
+func concatRules(a, b policy.Rules) policy.Rules {
+	return policy.Rules{
+		Allow: append(slices.Clone(a.Allow), b.Allow...),
+		Ask:   append(slices.Clone(a.Ask), b.Ask...),
+		Deny:  append(slices.Clone(a.Deny), b.Deny...),
+	}
+}
+
+// team lists the specialists a session can delegate to (all but its own), for the
+// system prompt.
+func (m *Manager) team(ctx context.Context, self string) (string, error) {
+	list, err := m.Specialists(ctx)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	for _, v := range list {
+		if v.ID == self || len(v.RunsOn) == 0 {
+			continue
+		}
+		desc := strings.ReplaceAll(strings.TrimSpace(v.Description), "\n", " ")
+		if desc == "" {
+			desc = v.DisplayName()
+		}
+		fmt.Fprintf(&b, "- @%s: %s (runs on %s)\n", v.ID, desc, strings.Join(v.RunsOn, ", "))
+	}
+	return b.String(), nil
 }
 
 const (

@@ -23,6 +23,12 @@ function statusLabel(s: SessionStatus | undefined): string {
 function summarize(input: string): string {
   try {
     const v = JSON.parse(input) as Record<string, unknown>;
+    if (typeof v.to === "string" && (typeof v.task === "string" || typeof v.tool === "string")) {
+      // delegate: who, and what
+      return typeof v.task === "string"
+        ? `@${v.to}: ${v.task}`
+        : `@${v.to} · ${String(v.tool)} ${summarize(JSON.stringify(v.input ?? {}))}`;
+    }
     for (const k of ["command", "path", "query", "kind"]) {
       if (typeof v[k] === "string") return v[k] as string;
     }
@@ -30,6 +36,11 @@ function summarize(input: string): string {
     // Not JSON (e.g. truncated input); show it raw.
   }
   return input;
+}
+
+// viaLabel names where a mirrored event came from: "@gpu on server".
+function viaLabel(ev: SessionEvent): string {
+  return ev.viaNode ? `@${ev.viaSpecialist} on ${ev.viaNode}` : `@${ev.viaSpecialist}`;
 }
 
 function pretty(input: string): string {
@@ -360,6 +371,7 @@ function Conversation({
           {session ? (
             <>
               {session.specialist ? `@${session.specialist}` : "general agent"}
+              {session.delegation ? ` (delegated by session ${session.delegation.parentSession})` : ""}
               {session.originNode && session.nodeName ? ` on ${session.nodeName}` : ""} · {session.model} ·{" "}
               <code>{session.workdir}</code> ·{" "}
               {statusLabel(session.status)}
@@ -435,7 +447,21 @@ function EventView({ ev }: { ev: SessionEvent }) {
     case EventKind.USER:
       return <div className="msg user">{ev.text}</div>;
     case EventKind.ASSISTANT:
+      if (ev.viaSession) {
+        return (
+          <div className="msg delegated">
+            <span className="via">{viaLabel(ev)}</span> {ev.text}
+          </div>
+        );
+      }
       return <div className="msg assistant">{ev.text}</div>;
+    case EventKind.DELEGATION:
+      return (
+        <p className="delegation">
+          ⇢ <span className="via">{viaLabel(ev)}</span> {ev.text === "tool" ? "is running the call" : "is working on it"}
+          <span className="muted"> · session {ev.viaSession}</span>
+        </p>
+      );
     case EventKind.THINKING:
       return (
         <details className="thinking">
@@ -482,8 +508,12 @@ function ToolCard({
   }
 
   return (
-    <details className={pending ? "tool pending" : "tool"} open={pending || undefined}>
+    <details
+      className={(pending ? "tool pending" : "tool") + (call.viaSession ? " delegated" : "")}
+      open={pending || undefined}
+    >
       <summary>
+        {call.viaSession && <span className="via">{viaLabel(call)}</span>}
         <span className="tool-name">{call.tool}</span>
         <code className="tool-arg">{summarize(call.inputJson)}</code>
         <span className={result?.isError || denied ? "tool-state bad" : "tool-state"}>

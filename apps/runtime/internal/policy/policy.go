@@ -78,16 +78,16 @@ func rank(d Decision) int {
 // Stricter reports whether a is more restrictive than b.
 func Stricter(a, b Decision) bool { return rank(a) > rank(b) }
 
-// Narrowed applies extra rules on top of the node's decision. They can make a
-// decision stricter but never looser: a specialist's rules (which any member node can
-// write) can't grant what this node's own policy doesn't.
+// Narrowed applies extra rules (a specialist's, remote_policy, a delegation's) on top
+// of the node's decision. They can make a decision stricter but never looser: rules
+// that other nodes can write can't grant what this node's own policy doesn't.
 func Narrowed(node Rules, extra Rules, t *tools.Tool) (Decision, string) {
 	d, reason := node.Decide(t)
 	if e, ok := extra.Match(t.Name); ok && Stricter(e, d) {
 		if e == Deny {
-			return Deny, "denied by the specialist's policy"
+			return Deny, "denied for this session (specialist, remote or delegation rules)"
 		}
-		return Ask, "the specialist's policy requires approval"
+		return Ask, "this session's rules require approval (specialist, remote or delegation)"
 	}
 	return d, reason
 }

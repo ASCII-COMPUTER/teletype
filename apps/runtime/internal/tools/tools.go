@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -134,7 +135,7 @@ func NewSet(ts ...*Tool) *Set {
 
 // Default is every built-in tool.
 func Default() *Set {
-	return NewSet(fsRead(), fsList(), fsWrite(), fsEdit(), shell(), kbSearch(), kbRecord(), memorySave())
+	return NewSet(fsRead(), fsList(), fsWrite(), fsEdit(), shell(), kbSearch(), kbRecord(), memorySave(), delegate())
 }
 
 // Get looks a tool up by name.
@@ -173,6 +174,17 @@ func (s *Set) Filter(patterns []string) *Set {
 				out.tools[n] = t
 				break
 			}
+		}
+	}
+	return out
+}
+
+// Without returns the set minus the named tools.
+func (s *Set) Without(names ...string) *Set {
+	out := NewSet()
+	for n, t := range s.tools {
+		if !slices.Contains(names, n) {
+			out.tools[n] = t
 		}
 	}
 	return out
