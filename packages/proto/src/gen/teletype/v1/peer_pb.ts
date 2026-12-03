@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file teletype/v1/peer.proto.
  */
 export const file_teletype_v1_peer: GenFile = /*@__PURE__*/
-  fileDesc("ChZ0ZWxldHlwZS92MS9wZWVyLnByb3RvEgt0ZWxldHlwZS52MSJiCgZJbnZpdGUSEgoKbmV0d29ya19pZBgBIAEoCRIPCgdpbnZpdGVyGAIgASgJEg0KBWFkZHJzGAMgAygJEg4KBnNlY3JldBgEIAEoDBIUCgxleHBpcmVzX3VuaXgYBSABKAMiQgoTUmVkZWVtSW52aXRlUmVxdWVzdBIOCgZzZWNyZXQYASABKAwSDAoEbmFtZRgCIAEoCRINCgVhZGRycxgDIAMoCSIqChRSZWRlZW1JbnZpdGVSZXNwb25zZRISCgpuZXR3b3JrX2lkGAEgASgJIg8KDU5vdGlmeVJlcXVlc3QiEAoOTm90aWZ5UmVzcG9uc2UyuAIKC1BlZXJTZXJ2aWNlElMKDFJlZGVlbUludml0ZRIgLnRlbGV0eXBlLnYxLlJlZGVlbUludml0ZVJlcXVlc3QaIS50ZWxldHlwZS52MS5SZWRlZW1JbnZpdGVSZXNwb25zZRJPCglHZXRTdGF0dXMSHS50ZWxldHlwZS52MS5HZXRTdGF0dXNSZXF1ZXN0Gh4udGVsZXR5cGUudjEuR2V0U3RhdHVzUmVzcG9uc2UiA5ACARJACgRQdWxsEhgudGVsZXR5cGUudjEuUHVsbFJlcXVlc3QaGS50ZWxldHlwZS52MS5QdWxsUmVzcG9uc2UiA5ACARJBCgZOb3RpZnkSGi50ZWxldHlwZS52MS5Ob3RpZnlSZXF1ZXN0GhsudGVsZXR5cGUudjEuTm90aWZ5UmVzcG9uc2VCTFpKZ2l0aHViLmNvbS9hc2NpaS1jb21wdXRlci90ZWxldHlwZS9hcHBzL3J1bnRpbWUvZ2VuL3RlbGV0eXBlL3YxO3RlbGV0eXBldjFiBnByb3RvMw", [file_teletype_v1_knowledge]);
+  fileDesc("ChZ0ZWxldHlwZS92MS9wZWVyLnByb3RvEgt0ZWxldHlwZS52MSJyCgZJbnZpdGUSEgoKbmV0d29ya19pZBgBIAEoCRIPCgdpbnZpdGVyGAIgASgJEg0KBWFkZHJzGAMgAygJEg4KBnNlY3JldBgEIAEoDBIUCgxleHBpcmVzX3VuaXgYBSABKAMSDgoGcmVsYXlzGAYgAygJIlIKE1JlZGVlbUludml0ZVJlcXVlc3QSDgoGc2VjcmV0GAEgASgMEgwKBG5hbWUYAiABKAkSDQoFYWRkcnMYAyADKAkSDgoGcmVsYXlzGAQgAygJIioKFFJlZGVlbUludml0ZVJlc3BvbnNlEhIKCm5ldHdvcmtfaWQYASABKAkiDwoNTm90aWZ5UmVxdWVzdCIQCg5Ob3RpZnlSZXNwb25zZTK4AgoLUGVlclNlcnZpY2USUwoMUmVkZWVtSW52aXRlEiAudGVsZXR5cGUudjEuUmVkZWVtSW52aXRlUmVxdWVzdBohLnRlbGV0eXBlLnYxLlJlZGVlbUludml0ZVJlc3BvbnNlEk8KCUdldFN0YXR1cxIdLnRlbGV0eXBlLnYxLkdldFN0YXR1c1JlcXVlc3QaHi50ZWxldHlwZS52MS5HZXRTdGF0dXNSZXNwb25zZSIDkAIBEkAKBFB1bGwSGC50ZWxldHlwZS52MS5QdWxsUmVxdWVzdBoZLnRlbGV0eXBlLnYxLlB1bGxSZXNwb25zZSIDkAIBEkEKBk5vdGlmeRIaLnRlbGV0eXBlLnYxLk5vdGlmeVJlcXVlc3QaGy50ZWxldHlwZS52MS5Ob3RpZnlSZXNwb25zZUJMWkpnaXRodWIuY29tL2FzY2lpLWNvbXB1dGVyL3RlbGV0eXBlL2FwcHMvcnVudGltZS9nZW4vdGVsZXR5cGUvdjE7dGVsZXR5cGV2MWIGcHJvdG8z", [file_teletype_v1_knowledge]);
 
 /**
  * Invite is what an invite code encodes: "tt-invite-" + base64url(Invite).
@@ -50,6 +50,14 @@ export type Invite = Message<"teletype.v1.Invite"> & {
    * @generated from field: int64 expires_unix = 5;
    */
   expiresUnix: bigint;
+
+  /**
+   * Relay URLs the inviter is connected to for this network. A joiner that can't reach
+   * any address directly connects through one of these.
+   *
+   * @generated from field: repeated string relays = 6;
+   */
+  relays: string[];
 };
 
 /**
@@ -79,6 +87,11 @@ export type RedeemInviteRequest = Message<"teletype.v1.RedeemInviteRequest"> & {
    * @generated from field: repeated string addrs = 3;
    */
   addrs: string[];
+
+  /**
+   * @generated from field: repeated string relays = 4;
+   */
+  relays: string[];
 };
 
 /**

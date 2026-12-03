@@ -34,11 +34,18 @@ func (s *NetworkService) GetNetwork(ctx context.Context, _ *connect.Request[tele
 	}
 	self := s.Peers.Self()
 	res := &teletypev1.GetNetworkResponse{NetworkId: s.State.ID(), Self: self.String()}
+	if url, connected, rerr := s.Peers.RelayStatus(); url != "" {
+		res.RelayUrl, res.RelayConnected = url, connected
+		if rerr != nil && !connected {
+			res.RelayError = rerr.Error()
+		}
+	}
 	for _, m := range mem.Sorted() {
 		pm := &teletypev1.Member{
 			NodeId:    m.ID.String(),
 			Name:      m.Name,
 			Addrs:     m.Addrs,
+			Relays:    m.Relays,
 			IsSelf:    m.ID == self,
 			IsFounder: m.Founder,
 		}

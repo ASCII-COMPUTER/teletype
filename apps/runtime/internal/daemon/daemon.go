@@ -26,6 +26,9 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	if err := config.CheckListen(cfg.Listen); err != nil {
 		return err
 	}
+	if err := config.CheckRelayURL(cfg.RelayURL); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
 		return err
 	}
@@ -53,6 +56,8 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		Name:       cfg.Name,
 		ListenAddr: cfg.PeerListen,
 		Advertise:  cfg.Advertise,
+		RelayURL:   cfg.RelayURL,
+		DisableLAN: cfg.DisableLAN,
 		Log:        log.With("component", "peer"),
 	})
 	if err != nil {

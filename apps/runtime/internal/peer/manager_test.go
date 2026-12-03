@@ -26,6 +26,12 @@ type testNode struct {
 
 func startNode(t *testing.T, seed byte, name string) *testNode {
 	t.Helper()
+	return startNodeWith(t, seed, name, nil)
+}
+
+// startNodeWith is startNode with a hook to adjust the config.
+func startNodeWith(t *testing.T, seed byte, name string, adjust func(*Config)) *testNode {
+	t.Helper()
 	ident, _ := identity.FromSeed(bytes.Repeat([]byte{seed}, 32))
 	store, err := kb.Open(":memory:", ident)
 	if err != nil {
@@ -35,15 +41,20 @@ func startNode(t *testing.T, seed byte, name string) *testNode {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := New(Config{
+	cfg := Config{
 		Identity:     ident,
 		Store:        store,
 		State:        state,
 		Name:         name,
 		ListenAddr:   "127.0.0.1:0",
 		SyncInterval: time.Hour, // tests drive syncs explicitly or via notifications
+		DisableLAN:   true,      // enabled explicitly by LAN tests
 		Log:          testLogger(),
-	})
+	}
+	if adjust != nil {
+		adjust(&cfg)
+	}
+	m, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

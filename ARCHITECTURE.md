@@ -109,7 +109,7 @@ tasks), specialist definitions and memory, all with provenance and last-verified
 Every node serves Connect RPC over HTTP + WebSocket and advertises a set of **routes**.
 Clients and peers use the fastest route that works:
 
-1. **LAN:** mDNS discovery, direct connection. Free.
+1. **LAN:** discovery beacons, direct connection. Free.
 2. **Your own reachability:** an existing Tailscale/WireGuard setup or a public IP. Free.
    This is the zero-infra path.
 3. **TELETYPE Relay:** the node keeps an outbound WebSocket (443) to the hosted relay.
@@ -127,6 +127,34 @@ original plan: same guarantees, standard library only.)
 The peer listener (default `0.0.0.0:7341`) is separate from the local API (loopback
 only). It serves `PeerService` and only to members of this node's network, except
 `RedeemInvite`, which needs a valid invite secret.
+
+**Route selection.** For each member a node tries, in order: a fresh LAN address heard
+from a discovery beacon, the last route that worked, the member's advertised addresses,
+then the relay (if both are on the same one). A member last reached through the relay has
+its direct addresses re-probed every 5 minutes, so connections move back off the relay.
+Peer status shows the route in use (`host:port`, or `relay:<url>`).
+
+**LAN discovery.** Every node in a network multicasts a 48-byte beacon to
+`239.255.73.41:7342` on each LAN interface every 30s: a tag (`sha256("teletype-lan-v1 "
+‖ network ID)[:8]`), its node ID and its peer port. Hearing a new node triggers an
+early reply, so neighbours find each other in seconds. Beacons aren't signed and don't
+need to be: a beacon only suggests an address, and the connection there is TLS pinned to
+the claimed key. A LAN address that fails to connect is ignored for 5 minutes. Turn it off
+with `"disable_lan": true` in `config.json`.
+
+**Relay route.** A node with a relay (`--relay URL` / `"relay_url"`, or the relay named
+in the invite it joined with) keeps one WebSocket to
+`/v1/networks/{id}/connect?node&ts&sig`, where `sig` is the node key's signature over
+`"teletype-relay-v1
+" + network + "
+" + node + "
+" + ts` (valid ±5 minutes). Frames
+are `relay.v1.Frame{peer, payload}`; the relay swaps `peer` from destination to source
+and forwards. Inside the payloads, a small mux carries byte streams
+(`[type | 0x80 if sent by the opener][u32 stream id][data]`, types open/data/close), and
+each stream is a full TLS connection to the peer's `PeerService`. Invites carry the
+inviter's relays, and a joiner that can't reach any inviter address directly redeems the
+invite over the relay. Members publish their relays in `node.profile`.
 
 **Membership** lives in the KB, so it replicates like everything else:
 
@@ -224,9 +252,9 @@ exists only in the cloud code.
 ## 8. Milestones
 
 0. ✅ **Foundations:** monorepo, toolchain, identity, KB log, node API, web UI shell, relay skeleton.
-1. **Two nodes, one KB:**
+1. ✅ **Two nodes, one KB:**
    - ✅ Part A: membership, pairing, pinned-key TLS, direct routes, background sync.
-   - Part B: relay route (TLS over relayed streams), LAN discovery (mDNS).
+   - ✅ Part B: relay route (TLS over relayed streams), LAN discovery (multicast beacons).
 2. **Agents:** native harness + providers, tools, policy/approvals, specialists in the KB.
 3. **Delegation:** capability advertisement, remote tool calls, delegated tasks, runbook distillation.
 4. **External harnesses:** harness-host with Claude Code + Codex, MCP bridge.

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -34,6 +35,12 @@ type Config struct {
 	PeerListen string `json:"peer_listen,omitempty"`
 	// Advertise overrides the peer addresses this node publishes to the network.
 	Advertise []string `json:"advertise,omitempty"`
+	// RelayURL is the relay used when peers can't reach each other directly (e.g.
+	// "https://relay.example.com"). If unset, the relay from the invite this node
+	// joined with is used; a node that founds a network without one has no relay.
+	RelayURL string `json:"relay_url,omitempty"`
+	// DisableLAN turns off LAN discovery (multicast beacons on 239.255.73.41:7342).
+	DisableLAN bool `json:"disable_lan,omitempty"`
 }
 
 // KeyPath is where the node's identity is stored.
@@ -95,6 +102,26 @@ func Load(dataDir string) (*Config, error) {
 		c.PeerListen = DefaultPeerListen
 	}
 	return c, nil
+}
+
+// CheckRelayURL validates a relay URL: http(s) or ws(s), with a host.
+func CheckRelayURL(raw string) error {
+	if raw == "" {
+		return nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return fmt.Errorf("relay url %q: %w", raw, err)
+	}
+	switch u.Scheme {
+	case "https", "wss", "http", "ws":
+	default:
+		return fmt.Errorf("relay url %q: scheme must be https, wss, http or ws", raw)
+	}
+	if u.Host == "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
+		return fmt.Errorf("relay url %q: want scheme://host[:port][/path]", raw)
+	}
+	return nil
 }
 
 // CheckListen refuses non-loopback addresses. Remote access arrives with pairing and

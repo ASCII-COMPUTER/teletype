@@ -60,6 +60,7 @@ func (h handler) RedeemInvite(ctx context.Context, req *connect.Request[teletype
 			Node:      caller.String(),
 			Name:      truncate(req.Msg.GetName(), 64),
 			Addrs:     limitAddrs(req.Msg.GetAddrs()),
+			Relays:    limitAddrs(req.Msg.GetRelays()),
 		})
 		if err != nil {
 			return nil, connect.NewError(connect.CodeInternal, err)

@@ -100,6 +100,7 @@ func runDaemon(ctx context.Context, args []string) error {
 	listen := fs.String("listen", "", "local API listen address (default "+config.DefaultListen+")")
 	peerListen := fs.String("peer-listen", "", "node-to-node listen address (default "+config.DefaultPeerListen+")")
 	name := fs.String("name", "", "node name (default hostname)")
+	relayURL := fs.String("relay", "", "relay URL for reaching peers that aren't directly reachable")
 	_ = fs.Parse(args)
 
 	cfg, err := config.Load(*dataDir)
@@ -115,7 +116,14 @@ func runDaemon(ctx context.Context, args []string) error {
 	if *peerListen != "" {
 		cfg.PeerListen = *peerListen
 	}
-	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	if *relayURL != "" {
+		cfg.RelayURL = *relayURL
+	}
+	level := slog.LevelInfo
+	if os.Getenv("TELETYPE_LOG") == "debug" {
+		level = slog.LevelDebug
+	}
+	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
 	return daemon.Run(ctx, cfg, log)
 }
 

@@ -59,7 +59,20 @@ teletype peers               # members and their status
 ```
 
 Each node listens for other nodes on port 7341 (`--peer-listen`). Connections are mutually
-authenticated TLS pinned to node keys, and only members of the network are served.
+authenticated TLS pinned to node keys, and only members of the network are served. Nodes
+on the same LAN find each other automatically (multicast on UDP 7342).
+
+Nodes that can't reach each other directly (different networks, NAT) connect through a
+relay. Start the inviting node with one and joiners pick it up from the invite:
+
+```sh
+mise run dev:relay                                     # local relay on http://127.0.0.1:8787
+teletype daemon --relay http://127.0.0.1:8787          # or "relay_url" in config.json
+```
+
+TLS runs end to end inside relayed streams, so the relay only sees ciphertext. To check
+the Go client against a running relay: `TELETYPE_RELAY_URL=http://127.0.0.1:8787 go test
+-run Interop ./apps/runtime/internal/relay/`. Set `TELETYPE_LOG=debug` for verbose daemon logs.
 
 After changing anything in `proto/`, run `mise run gen`. Generated code is committed.
 

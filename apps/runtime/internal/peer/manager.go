@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"runtime"
 	"slices"
 	"strconv"
@@ -22,7 +23,9 @@ import (
 	"github.com/ascii-computer/teletype/apps/runtime/internal/identity"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/kb"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/kbwire"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/lan"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/network"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/relay"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/version"
 )
 
@@ -45,6 +48,13 @@ type Config struct {
 	// Advertise overrides the addresses published for this node. By default they're
 	// derived from the listener and the machine's network interfaces.
 	Advertise []string
+	// RelayURL, if set, is the relay this node connects to for its network. Otherwise
+	// the relay from the invite it joined with is used.
+	RelayURL string
+	// DisableLAN turns off LAN discovery.
+	DisableLAN bool
+	// LANGroup overrides the LAN discovery multicast group and port (tests).
+	LANGroup netip.AddrPort
 	// SyncInterval is how often to sync with every member (default 30s). Notifications
 	// trigger syncs in between.
 	SyncInterval time.Duration
@@ -80,6 +90,22 @@ type Manager struct {
 	peers map[identity.NodeID]*peerState
 
 	wake chan identity.NodeID // zero ID: sync everyone
+
+	// ctx bounds background work started outside Run (e.g. relay clients started by
+	// Join). It is cancelled when Run returns.
+	ctx    context.Context
+	cancel context.CancelFunc
+
+	relayMu   sync.Mutex
+	relay     *relay.Client
+	relayStop context.CancelFunc
+
+	// directTried records when a relayed peer was last probed on its direct addresses.
+	directTried map[identity.NodeID]time.Time
+
+	// LAN discovery, guarded by mu.
+	lan     *lan.Discovery
+	lanSeen map[identity.NodeID]lanSighting
 }
 
 // New creates a Manager. Call Listen, then Run.
@@ -94,13 +120,18 @@ func New(cfg Config) (*Manager, error) {
 	if err != nil {
 		return nil, err
 	}
+	ctx, cancel := context.WithCancel(context.Background())
 	return &Manager{
-		cfg:     cfg,
-		log:     cfg.Log,
-		cert:    cert,
-		invites: network.NewInvites(),
-		peers:   map[identity.NodeID]*peerState{},
-		wake:    make(chan identity.NodeID, 64),
+		cfg:         cfg,
+		log:         cfg.Log,
+		cert:        cert,
+		invites:     network.NewInvites(),
+		peers:       map[identity.NodeID]*peerState{},
+		wake:        make(chan identity.NodeID, 64),
+		ctx:         ctx,
+		cancel:      cancel,
+		directTried: map[identity.NodeID]time.Time{},
+		lanSeen:     map[identity.NodeID]lanSighting{},
 	}, nil
 }
 
@@ -131,9 +162,19 @@ func (m *Manager) Run(ctx context.Context) error {
 	if m.ln == nil {
 		return errors.New("peer: Run called before Listen")
 	}
+	defer m.cancel()
+	go func() {
+		select {
+		case <-ctx.Done():
+			m.cancel()
+		case <-m.ctx.Done():
+		}
+	}()
 	errc := make(chan error, 1)
 	go func() { errc <- m.srv.ServeTLS(m.ln, "", "") }()
 
+	m.startRelay()
+	m.startLAN(m.ctx)
 	if err := m.PublishProfile(ctx); err != nil {
 		m.log.Warn("publishing node profile", "err", err)
 	}
@@ -247,6 +288,7 @@ func (m *Manager) PublishProfile(ctx context.Context) error {
 		NetworkID: networkID,
 		Name:      m.cfg.Name,
 		Addrs:     m.AdvertisedAddrs(),
+		Relays:    m.advertisedRelays(),
 		OS:        runtime.GOOS,
 		Arch:      runtime.GOARCH,
 		Version:   version.String(),
@@ -256,7 +298,8 @@ func (m *Manager) PublishProfile(ctx context.Context) error {
 		return err
 	}
 	if prev, ok := network.LatestOwnProfile(entries, m.cfg.Identity.ID(), networkID); ok &&
-		prev.Name == p.Name && slices.Equal(prev.Addrs, p.Addrs) && prev.Version == p.Version &&
+		prev.Name == p.Name && slices.Equal(prev.Addrs, p.Addrs) && slices.Equal(prev.Relays, p.Relays) &&
+		prev.Version == p.Version &&
 		prev.OS == p.OS && prev.Arch == p.Arch {
 		return nil
 	}
@@ -277,11 +320,13 @@ func (m *Manager) CreateInvite(ctx context.Context, ttl time.Duration) (string, 
 		if err != nil {
 			return "", time.Time{}, err
 		}
-		if err := m.cfg.State.Set(id); err != nil {
+		if err := m.cfg.State.Set(id, m.cfg.State.Relay()); err != nil {
 			return "", time.Time{}, err
 		}
 		networkID = id
 		m.log.Info("founded a new network", "network", id)
+		m.startRelay()
+		m.announceLAN()
 		if err := m.PublishProfile(ctx); err != nil {
 			return "", time.Time{}, err
 		}
@@ -294,13 +339,15 @@ func (m *Manager) CreateInvite(ctx context.Context, ttl time.Duration) (string, 
 		NetworkId:   networkID,
 		Inviter:     m.cfg.Identity.ID().String(),
 		Addrs:       m.AdvertisedAddrs(),
+		Relays:      m.advertisedRelays(),
 		Secret:      secret,
 		ExpiresUnix: expires.Unix(),
 	})
 	return code, expires, err
 }
 
-// Join redeems an invite code from another node and joins its network.
+// Join redeems an invite code from another node and joins its network. The inviter's
+// direct addresses are tried first, then the relay named in the invite.
 func (m *Manager) Join(ctx context.Context, code string) (string, identity.NodeID, error) {
 	inv, inviter, err := network.DecodeInvite(code, time.Now())
 	if err != nil {
@@ -319,47 +366,93 @@ func (m *Manager) Join(ctx context.Context, code string) (string, identity.NodeI
 		}
 	}
 
-	var client teletypev1connect.PeerServiceClient
+	// The relay this node will use in the new network: its own configured relay if the
+	// inviter is on it too, otherwise the inviter's.
+	learned, joinRelay := "", ""
+	if relays := inv.GetRelays(); len(relays) > 0 {
+		learned = relays[0]
+		switch {
+		case m.cfg.RelayURL == "":
+			joinRelay = learned
+		case slices.Contains(relays, m.cfg.RelayURL):
+			joinRelay = m.cfg.RelayURL
+		}
+	}
+
+	req := &teletypev1.RedeemInviteRequest{
+		Secret: inv.GetSecret(),
+		Name:   m.cfg.Name,
+		Addrs:  m.AdvertisedAddrs(),
+	}
 	var ps *peerState
 	var res *connect.Response[teletypev1.RedeemInviteResponse]
 	var errs []error
-	for _, addr := range inv.GetAddrs() {
-		ps = m.newPeerState(addr, inviter)
-		client = ps.client
+	try := func(p *peerState, label string) (done bool, fatal error) {
 		attemptCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-		res, err = client.RedeemInvite(attemptCtx, connect.NewRequest(&teletypev1.RedeemInviteRequest{
-			Secret: inv.GetSecret(),
-			Name:   m.cfg.Name,
-			Addrs:  m.AdvertisedAddrs(),
-		}))
+		r, err := p.client.RedeemInvite(attemptCtx, connect.NewRequest(req))
 		cancel()
 		if err == nil {
+			ps, res = p, r
+			return true, nil
+		}
+		p.tr.CloseIdleConnections()
+		if code := connect.CodeOf(err); code == connect.CodePermissionDenied || code == connect.CodeFailedPrecondition {
+			return false, fmt.Errorf("%w: %s", ErrInviteRejected, remoteMessage(err))
+		}
+		errs = append(errs, fmt.Errorf("%s: %w", label, err))
+		return false, nil
+	}
+	for _, addr := range inv.GetAddrs() {
+		done, fatal := try(m.newPeerState(addr, inviter), addr)
+		if fatal != nil {
+			return "", inviter, fatal
+		}
+		if done {
 			break
 		}
-		ps.tr.CloseIdleConnections()
-		if code := connect.CodeOf(err); code == connect.CodePermissionDenied || code == connect.CodeFailedPrecondition {
-			return "", inviter, fmt.Errorf("%w: %s", ErrInviteRejected, remoteMessage(err))
-		}
-		errs = append(errs, fmt.Errorf("%s: %w", addr, err))
 	}
-	if err != nil {
+	relayStarted := false
+	if res == nil && joinRelay != "" {
+		rc := m.ensureRelay(joinRelay, inv.GetNetworkId())
+		relayStarted = true
+		req.Relays = []string{joinRelay}
+		waitCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		werr := rc.WaitConnected(waitCtx)
+		cancel()
+		if werr != nil {
+			errs = append(errs, fmt.Errorf("%s%s: %w", relayPrefix, joinRelay, werr))
+		} else {
+			if _, fatal := try(m.newRelayPeerState(rc, inviter), relayPrefix+joinRelay); fatal != nil {
+				m.stopRelay()
+				return "", inviter, fatal
+			}
+		}
+	}
+	if res == nil {
+		if relayStarted {
+			m.stopRelay()
+		}
 		return "", inviter, fmt.Errorf("%w: %w", ErrUnreachable, errors.Join(errs...))
 	}
 	networkID := res.Msg.GetNetworkId()
 	if networkID != inv.GetNetworkId() {
+		if relayStarted {
+			m.stopRelay()
+		}
 		return "", inviter, fmt.Errorf("inviter answered for network %s, invite was for %s", networkID, inv.GetNetworkId())
 	}
-	if err := m.cfg.State.Set(networkID); err != nil {
+	if err := m.cfg.State.Set(networkID, learned); err != nil {
 		return "", inviter, err
 	}
-	m.log.Info("joined network", "network", networkID, "via", inviter.String())
+	m.log.Info("joined network", "network", networkID, "via", inviter.String(), "route", ps.Addr)
+	m.startRelay()
 
 	// Pull the inviter's view of the network (including our own admission) right away,
 	// so membership checks work in both directions before the next periodic sync.
 	m.mu.Lock()
 	m.peers[inviter] = ps
 	m.mu.Unlock()
-	if _, err := kb.Sync(ctx, m.cfg.Store, kbwire.Remote{Client: client}); err != nil {
+	if _, err := kb.Sync(ctx, m.cfg.Store, kbwire.Remote{Client: ps.client}); err != nil {
 		m.log.Warn("initial sync with inviter", "err", err)
 	}
 	m.markOnline(inviter, ps.Addr, nil)
@@ -367,6 +460,9 @@ func (m *Manager) Join(ctx context.Context, code string) (string, identity.NodeI
 		m.log.Warn("publishing node profile", "err", err)
 	}
 	m.NotifyPeers()
+	// Announce on the LAN only now: members that hear us can verify our membership
+	// once we hold the network's entries.
+	m.announceLAN()
 	return networkID, inviter, nil
 }
 
@@ -432,11 +528,7 @@ func (m *Manager) connect(ctx context.Context, member *network.Member) (*peerSta
 	}
 	m.mu.Unlock()
 
-	candidates := slices.Clone(member.Addrs)
-	if cachedAddr != "" {
-		candidates = slices.DeleteFunc(candidates, func(a string) bool { return a == cachedAddr })
-		candidates = append([]string{cachedAddr}, candidates...)
-	}
+	candidates := m.candidates(member, cachedAddr)
 	if len(candidates) == 0 {
 		return nil, errors.New("no known addresses")
 	}
@@ -444,7 +536,7 @@ func (m *Manager) connect(ctx context.Context, member *network.Member) (*peerSta
 	for _, addr := range candidates {
 		ps := cached
 		if ps == nil || ps.client == nil || cachedAddr != addr {
-			ps = m.newPeerState(addr, member.ID)
+			ps = m.peerStateFor(addr, member.ID)
 		}
 		probeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 		_, err := ps.client.GetStatus(probeCtx, connect.NewRequest(&teletypev1.GetStatusRequest{}))
@@ -465,6 +557,7 @@ func (m *Manager) connect(ctx context.Context, member *network.Member) (*peerSta
 		if connect.CodeOf(err) == connect.CodePermissionDenied {
 			return nil, err
 		}
+		m.lanFailed(member.ID, addr)
 		errs = append(errs, fmt.Errorf("%s: %w", addr, err))
 	}
 	return nil, errors.Join(errs...)

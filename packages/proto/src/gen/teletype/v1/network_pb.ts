@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file teletype/v1/network.proto.
  */
 export const file_teletype_v1_network: GenFile = /*@__PURE__*/
-  fileDesc("Chl0ZWxldHlwZS92MS9uZXR3b3JrLnByb3RvEgt0ZWxldHlwZS52MSJtCgpQZWVyU3RhdHVzEg4KBm9ubGluZRgBIAEoCBIMCgRhZGRyGAIgASgJEi0KCWxhc3Rfc2VlbhgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKbGFzdF9lcnJvchgEIAEoCSKEAQoGTWVtYmVyEg8KB25vZGVfaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVhZGRycxgDIAMoCRIPCgdpc19zZWxmGAQgASgIEhIKCmlzX2ZvdW5kZXIYBSABKAgSJwoGc3RhdHVzGAYgASgLMhcudGVsZXR5cGUudjEuUGVlclN0YXR1cyITChFHZXROZXR3b3JrUmVxdWVzdCJcChJHZXROZXR3b3JrUmVzcG9uc2USEgoKbmV0d29ya19pZBgBIAEoCRIMCgRzZWxmGAIgASgJEiQKB21lbWJlcnMYAyADKAsyEy50ZWxldHlwZS52MS5NZW1iZXIiKgoTQ3JlYXRlSW52aXRlUmVxdWVzdBITCgt0dGxfc2Vjb25kcxgBIAEoDSJUChRDcmVhdGVJbnZpdGVSZXNwb25zZRIMCgRjb2RlGAEgASgJEi4KCmV4cGlyZXNfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIiIKEkpvaW5OZXR3b3JrUmVxdWVzdBIMCgRjb2RlGAEgASgJIjoKE0pvaW5OZXR3b3JrUmVzcG9uc2USEgoKbmV0d29ya19pZBgBIAEoCRIPCgdpbnZpdGVyGAIgASgJIhAKDlN5bmNOb3dSZXF1ZXN0IjMKD1N5bmNOb3dSZXNwb25zZRIQCghpbmdlc3RlZBgBIAEoDRIOCgZlcnJvcnMYAiADKAky0QIKDk5ldHdvcmtTZXJ2aWNlElIKCkdldE5ldHdvcmsSHi50ZWxldHlwZS52MS5HZXROZXR3b3JrUmVxdWVzdBofLnRlbGV0eXBlLnYxLkdldE5ldHdvcmtSZXNwb25zZSIDkAIBElMKDENyZWF0ZUludml0ZRIgLnRlbGV0eXBlLnYxLkNyZWF0ZUludml0ZVJlcXVlc3QaIS50ZWxldHlwZS52MS5DcmVhdGVJbnZpdGVSZXNwb25zZRJQCgtKb2luTmV0d29yaxIfLnRlbGV0eXBlLnYxLkpvaW5OZXR3b3JrUmVxdWVzdBogLnRlbGV0eXBlLnYxLkpvaW5OZXR3b3JrUmVzcG9uc2USRAoHU3luY05vdxIbLnRlbGV0eXBlLnYxLlN5bmNOb3dSZXF1ZXN0GhwudGVsZXR5cGUudjEuU3luY05vd1Jlc3BvbnNlQkxaSmdpdGh1Yi5jb20vYXNjaWktY29tcHV0ZXIvdGVsZXR5cGUvYXBwcy9ydW50aW1lL2dlbi90ZWxldHlwZS92MTt0ZWxldHlwZXYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
+  fileDesc("Chl0ZWxldHlwZS92MS9uZXR3b3JrLnByb3RvEgt0ZWxldHlwZS52MSJtCgpQZWVyU3RhdHVzEg4KBm9ubGluZRgBIAEoCBIMCgRhZGRyGAIgASgJEi0KCWxhc3Rfc2VlbhgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKbGFzdF9lcnJvchgEIAEoCSKUAQoGTWVtYmVyEg8KB25vZGVfaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVhZGRycxgDIAMoCRIPCgdpc19zZWxmGAQgASgIEhIKCmlzX2ZvdW5kZXIYBSABKAgSJwoGc3RhdHVzGAYgASgLMhcudGVsZXR5cGUudjEuUGVlclN0YXR1cxIOCgZyZWxheXMYByADKAkiEwoRR2V0TmV0d29ya1JlcXVlc3QinQEKEkdldE5ldHdvcmtSZXNwb25zZRISCgpuZXR3b3JrX2lkGAEgASgJEgwKBHNlbGYYAiABKAkSJAoHbWVtYmVycxgDIAMoCzITLnRlbGV0eXBlLnYxLk1lbWJlchIRCglyZWxheV91cmwYBCABKAkSFwoPcmVsYXlfY29ubmVjdGVkGAUgASgIEhMKC3JlbGF5X2Vycm9yGAYgASgJIioKE0NyZWF0ZUludml0ZVJlcXVlc3QSEwoLdHRsX3NlY29uZHMYASABKA0iVAoUQ3JlYXRlSW52aXRlUmVzcG9uc2USDAoEY29kZRgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIiChJKb2luTmV0d29ya1JlcXVlc3QSDAoEY29kZRgBIAEoCSI6ChNKb2luTmV0d29ya1Jlc3BvbnNlEhIKCm5ldHdvcmtfaWQYASABKAkSDwoHaW52aXRlchgCIAEoCSIQCg5TeW5jTm93UmVxdWVzdCIzCg9TeW5jTm93UmVzcG9uc2USEAoIaW5nZXN0ZWQYASABKA0SDgoGZXJyb3JzGAIgAygJMtECCg5OZXR3b3JrU2VydmljZRJSCgpHZXROZXR3b3JrEh4udGVsZXR5cGUudjEuR2V0TmV0d29ya1JlcXVlc3QaHy50ZWxldHlwZS52MS5HZXROZXR3b3JrUmVzcG9uc2UiA5ACARJTCgxDcmVhdGVJbnZpdGUSIC50ZWxldHlwZS52MS5DcmVhdGVJbnZpdGVSZXF1ZXN0GiEudGVsZXR5cGUudjEuQ3JlYXRlSW52aXRlUmVzcG9uc2USUAoLSm9pbk5ldHdvcmsSHy50ZWxldHlwZS52MS5Kb2luTmV0d29ya1JlcXVlc3QaIC50ZWxldHlwZS52MS5Kb2luTmV0d29ya1Jlc3BvbnNlEkQKB1N5bmNOb3cSGy50ZWxldHlwZS52MS5TeW5jTm93UmVxdWVzdBocLnRlbGV0eXBlLnYxLlN5bmNOb3dSZXNwb25zZUJMWkpnaXRodWIuY29tL2FzY2lpLWNvbXB1dGVyL3RlbGV0eXBlL2FwcHMvcnVudGltZS9nZW4vdGVsZXR5cGUvdjE7dGVsZXR5cGV2MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message teletype.v1.PeerStatus
@@ -24,7 +24,7 @@ export type PeerStatus = Message<"teletype.v1.PeerStatus"> & {
   online: boolean;
 
   /**
-   * Address of the last successful connection.
+   * Address of the last successful connection ("relay:<url>" when relayed).
    *
    * @generated from field: string addr = 2;
    */
@@ -83,6 +83,13 @@ export type Member = Message<"teletype.v1.Member"> & {
    * @generated from field: teletype.v1.PeerStatus status = 6;
    */
   status?: PeerStatus | undefined;
+
+  /**
+   * Relays the member is reachable through.
+   *
+   * @generated from field: repeated string relays = 7;
+   */
+  relays: string[];
 };
 
 /**
@@ -125,6 +132,23 @@ export type GetNetworkResponse = Message<"teletype.v1.GetNetworkResponse"> & {
    * @generated from field: repeated teletype.v1.Member members = 3;
    */
   members: Member[];
+
+  /**
+   * The relay this node uses for the network, if any, and its connection state.
+   *
+   * @generated from field: string relay_url = 4;
+   */
+  relayUrl: string;
+
+  /**
+   * @generated from field: bool relay_connected = 5;
+   */
+  relayConnected: boolean;
+
+  /**
+   * @generated from field: string relay_error = 6;
+   */
+  relayError: string;
 };
 
 /**

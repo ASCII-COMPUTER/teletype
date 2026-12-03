@@ -23,7 +23,7 @@ service NetworkService {
 
 message PeerStatus {
   bool online = 1;
-  // Address of the last successful connection.
+  // Address of the last successful connection ("relay:<url>" when relayed).
   string addr = 2;
   google.protobuf.Timestamp last_seen = 3;
   string last_error = 4;
@@ -37,6 +37,8 @@ message Member {
   bool is_founder = 5;
   // Unset for this node.
   PeerStatus status = 6;
+  // Relays the member is reachable through.
+  repeated string relays = 7;
 }
 
 message GetNetworkRequest {}
@@ -46,6 +48,10 @@ message GetNetworkResponse {
   string network_id = 1;
   string self = 2;
   repeated Member members = 3;
+  // The relay this node uses for the network, if any, and its connection state.
+  string relay_url = 4;
+  bool relay_connected = 5;
+  string relay_error = 6;
 }
 
 message CreateInviteRequest {

@@ -15,6 +15,7 @@ type Member struct {
 	ID      identity.NodeID
 	Name    string
 	Addrs   []string
+	Relays  []string
 	Founder bool
 	// AddedBy is the member that admitted this node (zero for the founder).
 	AddedBy identity.NodeID
@@ -122,7 +123,7 @@ func Derive(entries []*kb.Entry, networkID string) *Membership {
 				continue
 			}
 			if !m.Has(a.id) {
-				m.Members[a.id] = &Member{ID: a.id, Name: a.p.Name, Addrs: a.p.Addrs, AddedBy: a.by}
+				m.Members[a.id] = &Member{ID: a.id, Name: a.p.Name, Addrs: a.p.Addrs, Relays: a.p.Relays, AddedBy: a.by}
 				changed = true
 			}
 		}
@@ -153,6 +154,7 @@ func Derive(entries []*kb.Entry, networkID string) *Membership {
 		if len(p.Addrs) > 0 {
 			mem.Addrs = p.Addrs
 		}
+		mem.Relays = p.Relays
 		mem.OS, mem.Arch, mem.Version = p.OS, p.Arch, p.Version
 	}
 	return m

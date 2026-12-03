@@ -46,6 +46,7 @@ type MemberAddedPayload struct {
 	Node      string   `json:"node"`
 	Name      string   `json:"name,omitempty"`
 	Addrs     []string `json:"addrs,omitempty"`
+	Relays    []string `json:"relays,omitempty"`
 }
 
 // ProfilePayload is the payload of a node.profile entry. Only a node's own profile
@@ -54,6 +55,7 @@ type ProfilePayload struct {
 	NetworkID string   `json:"network_id"`
 	Name      string   `json:"name,omitempty"`
 	Addrs     []string `json:"addrs,omitempty"`
+	Relays    []string `json:"relays,omitempty"`
 	OS        string   `json:"os,omitempty"`
 	Arch      string   `json:"arch,omitempty"`
 	Version   string   `json:"version,omitempty"`
@@ -91,13 +93,17 @@ func Found(ctx context.Context, store *kb.Store) (string, error) {
 // State is this node's local record of which network it belongs to (network.json in
 // the data directory). It isn't replicated.
 type State struct {
-	path string
-	mu   sync.RWMutex
-	id   string
+	path  string
+	mu    sync.RWMutex
+	id    string
+	relay string
 }
 
 type stateFile struct {
 	NetworkID string `json:"network_id"`
+	// RelayURL is the relay learned from the invite this node joined with. A relay set
+	// in the node config takes precedence.
+	RelayURL string `json:"relay_url,omitempty"`
 }
 
 // LoadState reads network.json from dataDir; a missing file means no network yet.
@@ -114,7 +120,7 @@ func LoadState(dataDir string) (*State, error) {
 	if err := json.Unmarshal(data, &f); err != nil {
 		return nil, fmt.Errorf("%s: %w", s.path, err)
 	}
-	s.id = f.NetworkID
+	s.id, s.relay = f.NetworkID, f.RelayURL
 	return s, nil
 }
 
@@ -125,11 +131,18 @@ func (s *State) ID() string {
 	return s.id
 }
 
-// Set records the network ID and persists it.
-func (s *State) Set(id string) error {
+// Relay returns the relay URL learned when joining, or "".
+func (s *State) Relay() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.relay
+}
+
+// Set records the network ID and relay URL and persists them.
+func (s *State) Set(id, relay string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	data, err := json.MarshalIndent(stateFile{NetworkID: id}, "", "  ")
+	data, err := json.MarshalIndent(stateFile{NetworkID: id, RelayURL: relay}, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -140,6 +153,6 @@ func (s *State) Set(id string) error {
 	if err := os.Rename(tmp, s.path); err != nil {
 		return err
 	}
-	s.id = id
+	s.id, s.relay = id, relay
 	return nil
 }

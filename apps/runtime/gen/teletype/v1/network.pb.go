@@ -25,7 +25,7 @@ const (
 type PeerStatus struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Online bool                   `protobuf:"varint,1,opt,name=online,proto3" json:"online,omitempty"`
-	// Address of the last successful connection.
+	// Address of the last successful connection ("relay:<url>" when relayed).
 	Addr          string                 `protobuf:"bytes,2,opt,name=addr,proto3" json:"addr,omitempty"`
 	LastSeen      *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=last_seen,json=lastSeen,proto3" json:"last_seen,omitempty"`
 	LastError     string                 `protobuf:"bytes,4,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
@@ -99,7 +99,9 @@ type Member struct {
 	IsSelf    bool                   `protobuf:"varint,4,opt,name=is_self,json=isSelf,proto3" json:"is_self,omitempty"`
 	IsFounder bool                   `protobuf:"varint,5,opt,name=is_founder,json=isFounder,proto3" json:"is_founder,omitempty"`
 	// Unset for this node.
-	Status        *PeerStatus `protobuf:"bytes,6,opt,name=status,proto3" json:"status,omitempty"`
+	Status *PeerStatus `protobuf:"bytes,6,opt,name=status,proto3" json:"status,omitempty"`
+	// Relays the member is reachable through.
+	Relays        []string `protobuf:"bytes,7,rep,name=relays,proto3" json:"relays,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -176,6 +178,13 @@ func (x *Member) GetStatus() *PeerStatus {
 	return nil
 }
 
+func (x *Member) GetRelays() []string {
+	if x != nil {
+		return x.Relays
+	}
+	return nil
+}
+
 type GetNetworkRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -215,11 +224,15 @@ func (*GetNetworkRequest) Descriptor() ([]byte, []int) {
 type GetNetworkResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Empty if this node hasn't founded or joined a network.
-	NetworkId     string    `protobuf:"bytes,1,opt,name=network_id,json=networkId,proto3" json:"network_id,omitempty"`
-	Self          string    `protobuf:"bytes,2,opt,name=self,proto3" json:"self,omitempty"`
-	Members       []*Member `protobuf:"bytes,3,rep,name=members,proto3" json:"members,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	NetworkId string    `protobuf:"bytes,1,opt,name=network_id,json=networkId,proto3" json:"network_id,omitempty"`
+	Self      string    `protobuf:"bytes,2,opt,name=self,proto3" json:"self,omitempty"`
+	Members   []*Member `protobuf:"bytes,3,rep,name=members,proto3" json:"members,omitempty"`
+	// The relay this node uses for the network, if any, and its connection state.
+	RelayUrl       string `protobuf:"bytes,4,opt,name=relay_url,json=relayUrl,proto3" json:"relay_url,omitempty"`
+	RelayConnected bool   `protobuf:"varint,5,opt,name=relay_connected,json=relayConnected,proto3" json:"relay_connected,omitempty"`
+	RelayError     string `protobuf:"bytes,6,opt,name=relay_error,json=relayError,proto3" json:"relay_error,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *GetNetworkResponse) Reset() {
@@ -271,6 +284,27 @@ func (x *GetNetworkResponse) GetMembers() []*Member {
 		return x.Members
 	}
 	return nil
+}
+
+func (x *GetNetworkResponse) GetRelayUrl() string {
+	if x != nil {
+		return x.RelayUrl
+	}
+	return ""
+}
+
+func (x *GetNetworkResponse) GetRelayConnected() bool {
+	if x != nil {
+		return x.RelayConnected
+	}
+	return false
+}
+
+func (x *GetNetworkResponse) GetRelayError() string {
+	if x != nil {
+		return x.RelayError
+	}
+	return ""
 }
 
 type CreateInviteRequest struct {
@@ -565,7 +599,7 @@ const file_teletype_v1_network_proto_rawDesc = "" +
 	"\x04addr\x18\x02 \x01(\tR\x04addr\x127\n" +
 	"\tlast_seen\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\blastSeen\x12\x1d\n" +
 	"\n" +
-	"last_error\x18\x04 \x01(\tR\tlastError\"\xb4\x01\n" +
+	"last_error\x18\x04 \x01(\tR\tlastError\"\xcc\x01\n" +
 	"\x06Member\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -573,13 +607,18 @@ const file_teletype_v1_network_proto_rawDesc = "" +
 	"\ais_self\x18\x04 \x01(\bR\x06isSelf\x12\x1d\n" +
 	"\n" +
 	"is_founder\x18\x05 \x01(\bR\tisFounder\x12/\n" +
-	"\x06status\x18\x06 \x01(\v2\x17.teletype.v1.PeerStatusR\x06status\"\x13\n" +
-	"\x11GetNetworkRequest\"v\n" +
+	"\x06status\x18\x06 \x01(\v2\x17.teletype.v1.PeerStatusR\x06status\x12\x16\n" +
+	"\x06relays\x18\a \x03(\tR\x06relays\"\x13\n" +
+	"\x11GetNetworkRequest\"\xdd\x01\n" +
 	"\x12GetNetworkResponse\x12\x1d\n" +
 	"\n" +
 	"network_id\x18\x01 \x01(\tR\tnetworkId\x12\x12\n" +
 	"\x04self\x18\x02 \x01(\tR\x04self\x12-\n" +
-	"\amembers\x18\x03 \x03(\v2\x13.teletype.v1.MemberR\amembers\"6\n" +
+	"\amembers\x18\x03 \x03(\v2\x13.teletype.v1.MemberR\amembers\x12\x1b\n" +
+	"\trelay_url\x18\x04 \x01(\tR\brelayUrl\x12'\n" +
+	"\x0frelay_connected\x18\x05 \x01(\bR\x0erelayConnected\x12\x1f\n" +
+	"\vrelay_error\x18\x06 \x01(\tR\n" +
+	"relayError\"6\n" +
 	"\x13CreateInviteRequest\x12\x1f\n" +
 	"\vttl_seconds\x18\x01 \x01(\rR\n" +
 	"ttlSeconds\"e\n" +

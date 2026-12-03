@@ -30,8 +30,11 @@ type Invite struct {
 	// Peer addresses ("host:port") where the inviter may be reachable.
 	Addrs []string `protobuf:"bytes,3,rep,name=addrs,proto3" json:"addrs,omitempty"`
 	// One-time secret, 32 random bytes.
-	Secret        []byte `protobuf:"bytes,4,opt,name=secret,proto3" json:"secret,omitempty"`
-	ExpiresUnix   int64  `protobuf:"varint,5,opt,name=expires_unix,json=expiresUnix,proto3" json:"expires_unix,omitempty"`
+	Secret      []byte `protobuf:"bytes,4,opt,name=secret,proto3" json:"secret,omitempty"`
+	ExpiresUnix int64  `protobuf:"varint,5,opt,name=expires_unix,json=expiresUnix,proto3" json:"expires_unix,omitempty"`
+	// Relay URLs the inviter is connected to for this network. A joiner that can't reach
+	// any address directly connects through one of these.
+	Relays        []string `protobuf:"bytes,6,rep,name=relays,proto3" json:"relays,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -101,12 +104,20 @@ func (x *Invite) GetExpiresUnix() int64 {
 	return 0
 }
 
+func (x *Invite) GetRelays() []string {
+	if x != nil {
+		return x.Relays
+	}
+	return nil
+}
+
 type RedeemInviteRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Secret []byte                 `protobuf:"bytes,1,opt,name=secret,proto3" json:"secret,omitempty"`
 	// The joining node's name and peer addresses, recorded in its membership entry.
 	Name          string   `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	Addrs         []string `protobuf:"bytes,3,rep,name=addrs,proto3" json:"addrs,omitempty"`
+	Relays        []string `protobuf:"bytes,4,rep,name=relays,proto3" json:"relays,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -158,6 +169,13 @@ func (x *RedeemInviteRequest) GetName() string {
 func (x *RedeemInviteRequest) GetAddrs() []string {
 	if x != nil {
 		return x.Addrs
+	}
+	return nil
+}
+
+func (x *RedeemInviteRequest) GetRelays() []string {
+	if x != nil {
+		return x.Relays
 	}
 	return nil
 }
@@ -282,18 +300,20 @@ var File_teletype_v1_peer_proto protoreflect.FileDescriptor
 
 const file_teletype_v1_peer_proto_rawDesc = "" +
 	"\n" +
-	"\x16teletype/v1/peer.proto\x12\vteletype.v1\x1a\x1bteletype/v1/knowledge.proto\"\x92\x01\n" +
+	"\x16teletype/v1/peer.proto\x12\vteletype.v1\x1a\x1bteletype/v1/knowledge.proto\"\xaa\x01\n" +
 	"\x06Invite\x12\x1d\n" +
 	"\n" +
 	"network_id\x18\x01 \x01(\tR\tnetworkId\x12\x18\n" +
 	"\ainviter\x18\x02 \x01(\tR\ainviter\x12\x14\n" +
 	"\x05addrs\x18\x03 \x03(\tR\x05addrs\x12\x16\n" +
 	"\x06secret\x18\x04 \x01(\fR\x06secret\x12!\n" +
-	"\fexpires_unix\x18\x05 \x01(\x03R\vexpiresUnix\"W\n" +
+	"\fexpires_unix\x18\x05 \x01(\x03R\vexpiresUnix\x12\x16\n" +
+	"\x06relays\x18\x06 \x03(\tR\x06relays\"o\n" +
 	"\x13RedeemInviteRequest\x12\x16\n" +
 	"\x06secret\x18\x01 \x01(\fR\x06secret\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
-	"\x05addrs\x18\x03 \x03(\tR\x05addrs\"5\n" +
+	"\x05addrs\x18\x03 \x03(\tR\x05addrs\x12\x16\n" +
+	"\x06relays\x18\x04 \x03(\tR\x06relays\"5\n" +
 	"\x14RedeemInviteResponse\x12\x1d\n" +
 	"\n" +
 	"network_id\x18\x01 \x01(\tR\tnetworkId\"\x0f\n" +

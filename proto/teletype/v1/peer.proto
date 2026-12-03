@@ -36,6 +36,9 @@ message Invite {
   // One-time secret, 32 random bytes.
   bytes secret = 4;
   int64 expires_unix = 5;
+  // Relay URLs the inviter is connected to for this network. A joiner that can't reach
+  // any address directly connects through one of these.
+  repeated string relays = 6;
 }
 
 message RedeemInviteRequest {
@@ -43,6 +46,7 @@ message RedeemInviteRequest {
   // The joining node's name and peer addresses, recorded in its membership entry.
   string name = 2;
   repeated string addrs = 3;
+  repeated string relays = 4;
 }
 
 message RedeemInviteResponse {

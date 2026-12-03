@@ -53,7 +53,18 @@ func runPeers(ctx context.Context) error {
 		fmt.Println("This node isn't in a network yet. Run `teletype invite` to start one, or `teletype join CODE`.")
 		return nil
 	}
-	fmt.Printf("network %s\n\n", res.Msg.GetNetworkId())
+	fmt.Printf("network %s\n", res.Msg.GetNetworkId())
+	if r := res.Msg.GetRelayUrl(); r != "" {
+		state := "connected"
+		if !res.Msg.GetRelayConnected() {
+			state = "connecting"
+			if e := res.Msg.GetRelayError(); e != "" {
+				state = "disconnected: " + e
+			}
+		}
+		fmt.Printf("relay   %s (%s)\n", r, state)
+	}
+	fmt.Println()
 	w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
 	fmt.Fprintln(w, "NAME\tNODE\tSTATUS\tADDRESS\tLAST SEEN")
 	for _, m := range res.Msg.GetMembers() {

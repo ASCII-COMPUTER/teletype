@@ -84,6 +84,12 @@ export function NetworkPanel({ network, onChange }: { network?: GetNetworkRespon
           <p className="muted">
             <code title={network.networkId}>{network.networkId.slice(0, 12)}…</code> · {network.members.length} node(s)
           </p>
+          {network.relayUrl && (
+            <p className="muted" title={network.relayError || network.relayUrl}>
+              Relay {relayHost(network.relayUrl)} ·{" "}
+              {network.relayConnected ? "connected" : network.relayError ? "disconnected" : "connecting…"}
+            </p>
+          )}
           <ul className="members">
             {network.members.map((m) => {
               const st = memberStatus(m);
@@ -92,7 +98,7 @@ export function NetworkPanel({ network, onChange }: { network?: GetNetworkRespon
                   <span className={st.className} />
                   <span className="member-name">{m.name || shortId(m.nodeId)}</span>
                   {m.isFounder && <span className="tag">founder</span>}
-                  <span className="seq">{m.isSelf ? st.label : m.status?.online ? m.status.addr : st.label}</span>
+                  <span className="seq">{m.isSelf ? st.label : m.status?.online ? routeLabel(m.status.addr) : st.label}</span>
                 </li>
               );
             })}
@@ -138,4 +144,17 @@ export function NetworkPanel({ network, onChange }: { network?: GetNetworkRespon
       {message && <p className={message.error ? "error" : "muted"}>{message.text}</p>}
     </>
   );
+}
+
+function relayHost(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+
+// Peer addresses are "host:port" for direct routes and "relay:<url>" when relayed.
+function routeLabel(addr: string): string {
+  return addr.startsWith("relay:") ? `via relay ${relayHost(addr.slice("relay:".length))}` : addr;
 }
