@@ -283,6 +283,11 @@ func (s *session) mirror(c *child, via *Via, ev Event) {
 			s.setStatus(StatusRunning)
 		}
 	default:
+		if ev.Kind == EventToolResult && !ev.IsError && s.m.changes(ev.Tool) {
+			s.mu.Lock()
+			s.changed = true // delegated work counts as this turn's
+			s.mu.Unlock()
+		}
 		s.emit(out)
 	}
 }

@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file teletype/v1/agent.proto.
  */
 export const file_teletype_v1_agent: GenFile = /*@__PURE__*/
-  fileDesc("Chd0ZWxldHlwZS92MS9hZ2VudC5wcm90bxILdGVsZXR5cGUudjEiygIKB1Nlc3Npb24SCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSDQoFbW9kZWwYAyABKAkSDwoHd29ya2RpchgEIAEoCRIqCgZzdGF0dXMYBSABKA4yGi50ZWxldHlwZS52MS5TZXNzaW9uU3RhdHVzEi4KCmNyZWF0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCnNwZWNpYWxpc3QYCCABKAkSDwoHbm9kZV9pZBgJIAEoCRIRCglub2RlX25hbWUYCiABKAkSEwoLb3JpZ2luX25vZGUYCyABKAkSKwoKZGVsZWdhdGlvbhgMIAEoCzIXLnRlbGV0eXBlLnYxLkRlbGVnYXRpb24ioQEKCkRlbGVnYXRpb24SFgoOcGFyZW50X3Nlc3Npb24YASABKAkSEwoLcGFyZW50X25vZGUYAiABKAkSGQoRcGFyZW50X3NwZWNpYWxpc3QYAyABKAkSDQoFZGVwdGgYBCABKA0SLQoGcG9saWN5GAUgASgLMh0udGVsZXR5cGUudjEuU3BlY2lhbGlzdFBvbGljeRINCgV0b29scxgGIAMoCSJrCgVVc2FnZRIUCgxpbnB1dF90b2tlbnMYASABKAMSFQoNb3V0cHV0X3Rva2VucxgCIAEoAxIZChFjYWNoZV9yZWFkX3Rva2VucxgDIAEoAxIaChJjYWNoZV93cml0ZV90b2tlbnMYBCABKAMi2AIKDFNlc3Npb25FdmVudBILCgNzZXEYASABKAMSKAoEdGltZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJAoEa2luZBgDIAEoDjIWLnRlbGV0eXBlLnYxLkV2ZW50S2luZBIMCgR0ZXh0GAQgASgJEg8KB2NhbGxfaWQYBSABKAkSDAoEdG9vbBgGIAEoCRISCgppbnB1dF9qc29uGAcgASgJEicKCGRlY2lzaW9uGAggASgOMhUudGVsZXR5cGUudjEuRGVjaXNpb24SEAoIaXNfZXJyb3IYCSABKAgSIQoFdXNhZ2UYCiABKAsyEi50ZWxldHlwZS52MS5Vc2FnZRINCgVtb2RlbBgLIAEoCRITCgt2aWFfc2Vzc2lvbhgMIAEoCRIWCg52aWFfc3BlY2lhbGlzdBgNIAEoCRIQCgh2aWFfbm9kZRgOIAEoCSITChFMaXN0TW9kZWxzUmVxdWVzdCI+ChJMaXN0TW9kZWxzUmVzcG9uc2USEQoJcHJvdmlkZXJzGAEgAygJEhUKDWRlZmF1bHRfbW9kZWwYAiABKAkiWQoUQ3JlYXRlU2Vzc2lvblJlcXVlc3QSDQoFbW9kZWwYASABKAkSDQoFdGl0bGUYAiABKAkSDwoHd29ya2RpchgDIAEoCRISCgpzcGVjaWFsaXN0GAQgASgJIj4KFUNyZWF0ZVNlc3Npb25SZXNwb25zZRIlCgdzZXNzaW9uGAEgASgLMhQudGVsZXR5cGUudjEuU2Vzc2lvbiK9AQoTU3RhcnRTZXNzaW9uUmVxdWVzdBIMCgR0ZXh0GAEgASgJEg0KBW1vZGVsGAIgASgJEg8KB3dvcmtkaXIYAyABKAkSEgoKc3BlY2lhbGlzdBgEIAEoCRIMCgR0b29sGAUgASgJEhcKD3Rvb2xfaW5wdXRfanNvbhgGIAEoCRIrCgpkZWxlZ2F0aW9uGAcgASgLMhcudGVsZXR5cGUudjEuRGVsZWdhdGlvbhIQCghhcHByb3ZlZBgIIAEoCCI9ChRTdGFydFNlc3Npb25SZXNwb25zZRIlCgdzZXNzaW9uGAEgASgLMhQudGVsZXR5cGUudjEuU2Vzc2lvbiIkChNMaXN0U2Vzc2lvbnNSZXF1ZXN0Eg0KBWxpbWl0GAEgASgNIj4KFExpc3RTZXNzaW9uc1Jlc3BvbnNlEiYKCHNlc3Npb25zGAEgAygLMhQudGVsZXR5cGUudjEuU2Vzc2lvbiIfChFHZXRTZXNzaW9uUmVxdWVzdBIKCgJpZBgBIAEoCSJmChJHZXRTZXNzaW9uUmVzcG9uc2USJQoHc2Vzc2lvbhgBIAEoCzIULnRlbGV0eXBlLnYxLlNlc3Npb24SKQoGZXZlbnRzGAIgAygLMhkudGVsZXR5cGUudjEuU2Vzc2lvbkV2ZW50IjYKElNlbmRNZXNzYWdlUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJEgwKBHRleHQYAiABKAkiFQoTU2VuZE1lc3NhZ2VSZXNwb25zZSJWCg5SZXNwb25kUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJEg8KB2NhbGxfaWQYAiABKAkSDwoHYXBwcm92ZRgDIAEoCBIOCgZhbHdheXMYBCABKAgiEQoPUmVzcG9uZFJlc3BvbnNlIiMKDUNhbmNlbFJlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCSIQCg5DYW5jZWxSZXNwb25zZSI1CgxXYXRjaFJlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRIRCglhZnRlcl9zZXEYAiABKAMiYAoNV2F0Y2hSZXNwb25zZRIoCgVldmVudBgBIAEoCzIZLnRlbGV0eXBlLnYxLlNlc3Npb25FdmVudBIlCgdzZXNzaW9uGAIgASgLMhQudGVsZXR5cGUudjEuU2Vzc2lvbiI8ChBTcGVjaWFsaXN0UG9saWN5Eg0KBWFsbG93GAEgAygJEgsKA2FzaxgCIAMoCRIMCgRkZW55GAMgAygJIroCCgpTcGVjaWFsaXN0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSFAoMaW5zdHJ1Y3Rpb25zGAQgASgJEg0KBW1vZGVsGAUgASgJEg0KBXRvb2xzGAYgAygJEhAKCHJlcXVpcmVzGAcgAygJEgwKBG5vZGUYCCABKAkSLQoGcG9saWN5GAkgASgLMh0udGVsZXR5cGUudjEuU3BlY2lhbGlzdFBvbGljeRIOCgZhdXRob3IYCiABKAkSLgoKdXBkYXRlZF9hdBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEQoJcnVuc19oZXJlGAwgASgIEhYKDnBsYWNlbWVudF9ub3RlGA0gASgJEg8KB3J1bnNfb24YDiADKAkiGAoWTGlzdFNwZWNpYWxpc3RzUmVxdWVzdCJHChdMaXN0U3BlY2lhbGlzdHNSZXNwb25zZRIsCgtzcGVjaWFsaXN0cxgBIAMoCzIXLnRlbGV0eXBlLnYxLlNwZWNpYWxpc3QiQwoUUHV0U3BlY2lhbGlzdFJlcXVlc3QSKwoKc3BlY2lhbGlzdBgBIAEoCzIXLnRlbGV0eXBlLnYxLlNwZWNpYWxpc3QiRAoVUHV0U3BlY2lhbGlzdFJlc3BvbnNlEisKCnNwZWNpYWxpc3QYASABKAsyFy50ZWxldHlwZS52MS5TcGVjaWFsaXN0IiUKF0RlbGV0ZVNwZWNpYWxpc3RSZXF1ZXN0EgoKAmlkGAEgASgJIhoKGERlbGV0ZVNwZWNpYWxpc3RSZXNwb25zZSI4ChNMaXN0TWVtb3JpZXNSZXF1ZXN0EhIKCnNwZWNpYWxpc3QYASABKAkSDQoFbGltaXQYAiABKA0iUAoGTWVtb3J5EgwKBHRleHQYASABKAkSDgoGYXV0aG9yGAIgASgJEigKBHRpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIj0KFExpc3RNZW1vcmllc1Jlc3BvbnNlEiUKCG1lbW9yaWVzGAEgAygLMhMudGVsZXR5cGUudjEuTWVtb3J5KoABCg1TZXNzaW9uU3RhdHVzEh4KGlNFU1NJT05fU1RBVFVTX1VOU1BFQ0lGSUVEEAASFwoTU0VTU0lPTl9TVEFUVVNfSURMRRABEhoKFlNFU1NJT05fU1RBVFVTX1JVTk5JTkcQAhIaChZTRVNTSU9OX1NUQVRVU19XQUlUSU5HEAMqvgIKCUV2ZW50S2luZBIaChZFVkVOVF9LSU5EX1VOU1BFQ0lGSUVEEAASEwoPRVZFTlRfS0lORF9VU0VSEAESGAoURVZFTlRfS0lORF9BU1NJU1RBTlQQAhIXChNFVkVOVF9LSU5EX1RISU5LSU5HEAMSGAoURVZFTlRfS0lORF9UT09MX0NBTEwQBBIaChZFVkVOVF9LSU5EX1RPT0xfUkVTVUxUEAUSFwoTRVZFTlRfS0lORF9BUFBST1ZBTBAGEhMKD0VWRU5UX0tJTkRfRE9ORRAHEhQKEEVWRU5UX0tJTkRfRVJST1IQCBIZChVFVkVOVF9LSU5EX1RFWFRfREVMVEEQCRIdChlFVkVOVF9LSU5EX1RISU5LSU5HX0RFTFRBEAoSGQoVRVZFTlRfS0lORF9ERUxFR0FUSU9OEAsqXQoIRGVjaXNpb24SGAoUREVDSVNJT05fVU5TUEVDSUZJRUQQABISCg5ERUNJU0lPTl9BTExPVxABEhAKDERFQ0lTSU9OX0FTSxACEhEKDURFQ0lTSU9OX0RFTlkQAzLQCAoMQWdlbnRTZXJ2aWNlElIKCkxpc3RNb2RlbHMSHi50ZWxldHlwZS52MS5MaXN0TW9kZWxzUmVxdWVzdBofLnRlbGV0eXBlLnYxLkxpc3RNb2RlbHNSZXNwb25zZSIDkAIBElYKDUNyZWF0ZVNlc3Npb24SIS50ZWxldHlwZS52MS5DcmVhdGVTZXNzaW9uUmVxdWVzdBoiLnRlbGV0eXBlLnYxLkNyZWF0ZVNlc3Npb25SZXNwb25zZRJTCgxTdGFydFNlc3Npb24SIC50ZWxldHlwZS52MS5TdGFydFNlc3Npb25SZXF1ZXN0GiEudGVsZXR5cGUudjEuU3RhcnRTZXNzaW9uUmVzcG9uc2USWAoMTGlzdFNlc3Npb25zEiAudGVsZXR5cGUudjEuTGlzdFNlc3Npb25zUmVxdWVzdBohLnRlbGV0eXBlLnYxLkxpc3RTZXNzaW9uc1Jlc3BvbnNlIgOQAgESUgoKR2V0U2Vzc2lvbhIeLnRlbGV0eXBlLnYxLkdldFNlc3Npb25SZXF1ZXN0Gh8udGVsZXR5cGUudjEuR2V0U2Vzc2lvblJlc3BvbnNlIgOQAgESUAoLU2VuZE1lc3NhZ2USHy50ZWxldHlwZS52MS5TZW5kTWVzc2FnZVJlcXVlc3QaIC50ZWxldHlwZS52MS5TZW5kTWVzc2FnZVJlc3BvbnNlEkQKB1Jlc3BvbmQSGy50ZWxldHlwZS52MS5SZXNwb25kUmVxdWVzdBocLnRlbGV0eXBlLnYxLlJlc3BvbmRSZXNwb25zZRJBCgZDYW5jZWwSGi50ZWxldHlwZS52MS5DYW5jZWxSZXF1ZXN0GhsudGVsZXR5cGUudjEuQ2FuY2VsUmVzcG9uc2USQAoFV2F0Y2gSGS50ZWxldHlwZS52MS5XYXRjaFJlcXVlc3QaGi50ZWxldHlwZS52MS5XYXRjaFJlc3BvbnNlMAESYQoPTGlzdFNwZWNpYWxpc3RzEiMudGVsZXR5cGUudjEuTGlzdFNwZWNpYWxpc3RzUmVxdWVzdBokLnRlbGV0eXBlLnYxLkxpc3RTcGVjaWFsaXN0c1Jlc3BvbnNlIgOQAgESVgoNUHV0U3BlY2lhbGlzdBIhLnRlbGV0eXBlLnYxLlB1dFNwZWNpYWxpc3RSZXF1ZXN0GiIudGVsZXR5cGUudjEuUHV0U3BlY2lhbGlzdFJlc3BvbnNlEl8KEERlbGV0ZVNwZWNpYWxpc3QSJC50ZWxldHlwZS52MS5EZWxldGVTcGVjaWFsaXN0UmVxdWVzdBolLnRlbGV0eXBlLnYxLkRlbGV0ZVNwZWNpYWxpc3RSZXNwb25zZRJYCgxMaXN0TWVtb3JpZXMSIC50ZWxldHlwZS52MS5MaXN0TWVtb3JpZXNSZXF1ZXN0GiEudGVsZXR5cGUudjEuTGlzdE1lbW9yaWVzUmVzcG9uc2UiA5ACAUJMWkpnaXRodWIuY29tL2FzY2lpLWNvbXB1dGVyL3RlbGV0eXBlL2FwcHMvcnVudGltZS9nZW4vdGVsZXR5cGUvdjE7dGVsZXR5cGV2MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("Chd0ZWxldHlwZS92MS9hZ2VudC5wcm90bxILdGVsZXR5cGUudjEiygIKB1Nlc3Npb24SCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSDQoFbW9kZWwYAyABKAkSDwoHd29ya2RpchgEIAEoCRIqCgZzdGF0dXMYBSABKA4yGi50ZWxldHlwZS52MS5TZXNzaW9uU3RhdHVzEi4KCmNyZWF0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCnNwZWNpYWxpc3QYCCABKAkSDwoHbm9kZV9pZBgJIAEoCRIRCglub2RlX25hbWUYCiABKAkSEwoLb3JpZ2luX25vZGUYCyABKAkSKwoKZGVsZWdhdGlvbhgMIAEoCzIXLnRlbGV0eXBlLnYxLkRlbGVnYXRpb24ioQEKCkRlbGVnYXRpb24SFgoOcGFyZW50X3Nlc3Npb24YASABKAkSEwoLcGFyZW50X25vZGUYAiABKAkSGQoRcGFyZW50X3NwZWNpYWxpc3QYAyABKAkSDQoFZGVwdGgYBCABKA0SLQoGcG9saWN5GAUgASgLMh0udGVsZXR5cGUudjEuU3BlY2lhbGlzdFBvbGljeRINCgV0b29scxgGIAMoCSJrCgVVc2FnZRIUCgxpbnB1dF90b2tlbnMYASABKAMSFQoNb3V0cHV0X3Rva2VucxgCIAEoAxIZChFjYWNoZV9yZWFkX3Rva2VucxgDIAEoAxIaChJjYWNoZV93cml0ZV90b2tlbnMYBCABKAMi2AIKDFNlc3Npb25FdmVudBILCgNzZXEYASABKAMSKAoEdGltZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJAoEa2luZBgDIAEoDjIWLnRlbGV0eXBlLnYxLkV2ZW50S2luZBIMCgR0ZXh0GAQgASgJEg8KB2NhbGxfaWQYBSABKAkSDAoEdG9vbBgGIAEoCRISCgppbnB1dF9qc29uGAcgASgJEicKCGRlY2lzaW9uGAggASgOMhUudGVsZXR5cGUudjEuRGVjaXNpb24SEAoIaXNfZXJyb3IYCSABKAgSIQoFdXNhZ2UYCiABKAsyEi50ZWxldHlwZS52MS5Vc2FnZRINCgVtb2RlbBgLIAEoCRITCgt2aWFfc2Vzc2lvbhgMIAEoCRIWCg52aWFfc3BlY2lhbGlzdBgNIAEoCRIQCgh2aWFfbm9kZRgOIAEoCSITChFMaXN0TW9kZWxzUmVxdWVzdCI+ChJMaXN0TW9kZWxzUmVzcG9uc2USEQoJcHJvdmlkZXJzGAEgAygJEhUKDWRlZmF1bHRfbW9kZWwYAiABKAkiWQoUQ3JlYXRlU2Vzc2lvblJlcXVlc3QSDQoFbW9kZWwYASABKAkSDQoFdGl0bGUYAiABKAkSDwoHd29ya2RpchgDIAEoCRISCgpzcGVjaWFsaXN0GAQgASgJIj4KFUNyZWF0ZVNlc3Npb25SZXNwb25zZRIlCgdzZXNzaW9uGAEgASgLMhQudGVsZXR5cGUudjEuU2Vzc2lvbiK9AQoTU3RhcnRTZXNzaW9uUmVxdWVzdBIMCgR0ZXh0GAEgASgJEg0KBW1vZGVsGAIgASgJEg8KB3dvcmtkaXIYAyABKAkSEgoKc3BlY2lhbGlzdBgEIAEoCRIMCgR0b29sGAUgASgJEhcKD3Rvb2xfaW5wdXRfanNvbhgGIAEoCRIrCgpkZWxlZ2F0aW9uGAcgASgLMhcudGVsZXR5cGUudjEuRGVsZWdhdGlvbhIQCghhcHByb3ZlZBgIIAEoCCI9ChRTdGFydFNlc3Npb25SZXNwb25zZRIlCgdzZXNzaW9uGAEgASgLMhQudGVsZXR5cGUudjEuU2Vzc2lvbiIkChNMaXN0U2Vzc2lvbnNSZXF1ZXN0Eg0KBWxpbWl0GAEgASgNIj4KFExpc3RTZXNzaW9uc1Jlc3BvbnNlEiYKCHNlc3Npb25zGAEgAygLMhQudGVsZXR5cGUudjEuU2Vzc2lvbiIfChFHZXRTZXNzaW9uUmVxdWVzdBIKCgJpZBgBIAEoCSJmChJHZXRTZXNzaW9uUmVzcG9uc2USJQoHc2Vzc2lvbhgBIAEoCzIULnRlbGV0eXBlLnYxLlNlc3Npb24SKQoGZXZlbnRzGAIgAygLMhkudGVsZXR5cGUudjEuU2Vzc2lvbkV2ZW50IjYKElNlbmRNZXNzYWdlUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJEgwKBHRleHQYAiABKAkiFQoTU2VuZE1lc3NhZ2VSZXNwb25zZSJWCg5SZXNwb25kUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJEg8KB2NhbGxfaWQYAiABKAkSDwoHYXBwcm92ZRgDIAEoCBIOCgZhbHdheXMYBCABKAgiEQoPUmVzcG9uZFJlc3BvbnNlIiMKDUNhbmNlbFJlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCSIQCg5DYW5jZWxSZXNwb25zZSI1CgxXYXRjaFJlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRIRCglhZnRlcl9zZXEYAiABKAMiYAoNV2F0Y2hSZXNwb25zZRIoCgVldmVudBgBIAEoCzIZLnRlbGV0eXBlLnYxLlNlc3Npb25FdmVudBIlCgdzZXNzaW9uGAIgASgLMhQudGVsZXR5cGUudjEuU2Vzc2lvbiI8ChBTcGVjaWFsaXN0UG9saWN5Eg0KBWFsbG93GAEgAygJEgsKA2FzaxgCIAMoCRIMCgRkZW55GAMgAygJIroCCgpTcGVjaWFsaXN0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSFAoMaW5zdHJ1Y3Rpb25zGAQgASgJEg0KBW1vZGVsGAUgASgJEg0KBXRvb2xzGAYgAygJEhAKCHJlcXVpcmVzGAcgAygJEgwKBG5vZGUYCCABKAkSLQoGcG9saWN5GAkgASgLMh0udGVsZXR5cGUudjEuU3BlY2lhbGlzdFBvbGljeRIOCgZhdXRob3IYCiABKAkSLgoKdXBkYXRlZF9hdBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEQoJcnVuc19oZXJlGAwgASgIEhYKDnBsYWNlbWVudF9ub3RlGA0gASgJEg8KB3J1bnNfb24YDiADKAkiGAoWTGlzdFNwZWNpYWxpc3RzUmVxdWVzdCJHChdMaXN0U3BlY2lhbGlzdHNSZXNwb25zZRIsCgtzcGVjaWFsaXN0cxgBIAMoCzIXLnRlbGV0eXBlLnYxLlNwZWNpYWxpc3QiQwoUUHV0U3BlY2lhbGlzdFJlcXVlc3QSKwoKc3BlY2lhbGlzdBgBIAEoCzIXLnRlbGV0eXBlLnYxLlNwZWNpYWxpc3QiRAoVUHV0U3BlY2lhbGlzdFJlc3BvbnNlEisKCnNwZWNpYWxpc3QYASABKAsyFy50ZWxldHlwZS52MS5TcGVjaWFsaXN0IiUKF0RlbGV0ZVNwZWNpYWxpc3RSZXF1ZXN0EgoKAmlkGAEgASgJIhoKGERlbGV0ZVNwZWNpYWxpc3RSZXNwb25zZSI4ChNMaXN0TWVtb3JpZXNSZXF1ZXN0EhIKCnNwZWNpYWxpc3QYASABKAkSDQoFbGltaXQYAiABKA0iUAoGTWVtb3J5EgwKBHRleHQYASABKAkSDgoGYXV0aG9yGAIgASgJEigKBHRpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIj0KFExpc3RNZW1vcmllc1Jlc3BvbnNlEiUKCG1lbW9yaWVzGAEgAygLMhMudGVsZXR5cGUudjEuTWVtb3J5IjIKC1J1bmJvb2tTdGVwEgoKAmRvGAEgASgJEgsKA3J1bhgCIAEoCRIKCgJvbhgDIAEoCSLcAgoHUnVuYm9vaxIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIPCgdzdW1tYXJ5GAMgASgJEhIKCmFwcGxpZXNfdG8YBCADKAkSFQoNcHJlcmVxdWlzaXRlcxgFIAMoCRInCgVzdGVwcxgGIAMoCzIYLnRlbGV0eXBlLnYxLlJ1bmJvb2tTdGVwEg4KBnZlcmlmeRgHIAMoCRINCgVub3RlcxgIIAMoCRIWCg5zb3VyY2Vfc2Vzc2lvbhgJIAEoCRITCgtzb3VyY2Vfbm9kZRgKIAEoCRIYChBzb3VyY2Vfbm9kZV9uYW1lGAsgASgJEhkKEXNvdXJjZV9zcGVjaWFsaXN0GAwgASgJEg4KBmF1dGhvchgNIAEoCRIuCgp1cGRhdGVkX2F0GA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghtYXJrZG93bhgPIAEoCSIwChNMaXN0UnVuYm9va3NSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEgoKAmlkGAIgASgJIj4KFExpc3RSdW5ib29rc1Jlc3BvbnNlEiYKCHJ1bmJvb2tzGAEgAygLMhQudGVsZXR5cGUudjEuUnVuYm9vayIiChREZWxldGVSdW5ib29rUmVxdWVzdBIKCgJpZBgBIAEoCSIXChVEZWxldGVSdW5ib29rUmVzcG9uc2UiKwoVRGlzdGlsbFJ1bmJvb2tSZXF1ZXN0EhIKCnNlc3Npb25faWQYASABKAkiUAoWRGlzdGlsbFJ1bmJvb2tSZXNwb25zZRIlCgdydW5ib29rGAEgASgLMhQudGVsZXR5cGUudjEuUnVuYm9vaxIPCgdza2lwcGVkGAIgASgJKoABCg1TZXNzaW9uU3RhdHVzEh4KGlNFU1NJT05fU1RBVFVTX1VOU1BFQ0lGSUVEEAASFwoTU0VTU0lPTl9TVEFUVVNfSURMRRABEhoKFlNFU1NJT05fU1RBVFVTX1JVTk5JTkcQAhIaChZTRVNTSU9OX1NUQVRVU19XQUlUSU5HEAMq1gIKCUV2ZW50S2luZBIaChZFVkVOVF9LSU5EX1VOU1BFQ0lGSUVEEAASEwoPRVZFTlRfS0lORF9VU0VSEAESGAoURVZFTlRfS0lORF9BU1NJU1RBTlQQAhIXChNFVkVOVF9LSU5EX1RISU5LSU5HEAMSGAoURVZFTlRfS0lORF9UT09MX0NBTEwQBBIaChZFVkVOVF9LSU5EX1RPT0xfUkVTVUxUEAUSFwoTRVZFTlRfS0lORF9BUFBST1ZBTBAGEhMKD0VWRU5UX0tJTkRfRE9ORRAHEhQKEEVWRU5UX0tJTkRfRVJST1IQCBIZChVFVkVOVF9LSU5EX1RFWFRfREVMVEEQCRIdChlFVkVOVF9LSU5EX1RISU5LSU5HX0RFTFRBEAoSGQoVRVZFTlRfS0lORF9ERUxFR0FUSU9OEAsSFgoSRVZFTlRfS0lORF9SVU5CT09LEAwqXQoIRGVjaXNpb24SGAoUREVDSVNJT05fVU5TUEVDSUZJRUQQABISCg5ERUNJU0lPTl9BTExPVxABEhAKDERFQ0lTSU9OX0FTSxACEhEKDURFQ0lTSU9OX0RFTlkQAzLdCgoMQWdlbnRTZXJ2aWNlElIKCkxpc3RNb2RlbHMSHi50ZWxldHlwZS52MS5MaXN0TW9kZWxzUmVxdWVzdBofLnRlbGV0eXBlLnYxLkxpc3RNb2RlbHNSZXNwb25zZSIDkAIBElYKDUNyZWF0ZVNlc3Npb24SIS50ZWxldHlwZS52MS5DcmVhdGVTZXNzaW9uUmVxdWVzdBoiLnRlbGV0eXBlLnYxLkNyZWF0ZVNlc3Npb25SZXNwb25zZRJTCgxTdGFydFNlc3Npb24SIC50ZWxldHlwZS52MS5TdGFydFNlc3Npb25SZXF1ZXN0GiEudGVsZXR5cGUudjEuU3RhcnRTZXNzaW9uUmVzcG9uc2USWAoMTGlzdFNlc3Npb25zEiAudGVsZXR5cGUudjEuTGlzdFNlc3Npb25zUmVxdWVzdBohLnRlbGV0eXBlLnYxLkxpc3RTZXNzaW9uc1Jlc3BvbnNlIgOQAgESUgoKR2V0U2Vzc2lvbhIeLnRlbGV0eXBlLnYxLkdldFNlc3Npb25SZXF1ZXN0Gh8udGVsZXR5cGUudjEuR2V0U2Vzc2lvblJlc3BvbnNlIgOQAgESUAoLU2VuZE1lc3NhZ2USHy50ZWxldHlwZS52MS5TZW5kTWVzc2FnZVJlcXVlc3QaIC50ZWxldHlwZS52MS5TZW5kTWVzc2FnZVJlc3BvbnNlEkQKB1Jlc3BvbmQSGy50ZWxldHlwZS52MS5SZXNwb25kUmVxdWVzdBocLnRlbGV0eXBlLnYxLlJlc3BvbmRSZXNwb25zZRJBCgZDYW5jZWwSGi50ZWxldHlwZS52MS5DYW5jZWxSZXF1ZXN0GhsudGVsZXR5cGUudjEuQ2FuY2VsUmVzcG9uc2USQAoFV2F0Y2gSGS50ZWxldHlwZS52MS5XYXRjaFJlcXVlc3QaGi50ZWxldHlwZS52MS5XYXRjaFJlc3BvbnNlMAESYQoPTGlzdFNwZWNpYWxpc3RzEiMudGVsZXR5cGUudjEuTGlzdFNwZWNpYWxpc3RzUmVxdWVzdBokLnRlbGV0eXBlLnYxLkxpc3RTcGVjaWFsaXN0c1Jlc3BvbnNlIgOQAgESVgoNUHV0U3BlY2lhbGlzdBIhLnRlbGV0eXBlLnYxLlB1dFNwZWNpYWxpc3RSZXF1ZXN0GiIudGVsZXR5cGUudjEuUHV0U3BlY2lhbGlzdFJlc3BvbnNlEl8KEERlbGV0ZVNwZWNpYWxpc3QSJC50ZWxldHlwZS52MS5EZWxldGVTcGVjaWFsaXN0UmVxdWVzdBolLnRlbGV0eXBlLnYxLkRlbGV0ZVNwZWNpYWxpc3RSZXNwb25zZRJYCgxMaXN0TWVtb3JpZXMSIC50ZWxldHlwZS52MS5MaXN0TWVtb3JpZXNSZXF1ZXN0GiEudGVsZXR5cGUudjEuTGlzdE1lbW9yaWVzUmVzcG9uc2UiA5ACARJYCgxMaXN0UnVuYm9va3MSIC50ZWxldHlwZS52MS5MaXN0UnVuYm9va3NSZXF1ZXN0GiEudGVsZXR5cGUudjEuTGlzdFJ1bmJvb2tzUmVzcG9uc2UiA5ACARJWCg1EZWxldGVSdW5ib29rEiEudGVsZXR5cGUudjEuRGVsZXRlUnVuYm9va1JlcXVlc3QaIi50ZWxldHlwZS52MS5EZWxldGVSdW5ib29rUmVzcG9uc2USWQoORGlzdGlsbFJ1bmJvb2sSIi50ZWxldHlwZS52MS5EaXN0aWxsUnVuYm9va1JlcXVlc3QaIy50ZWxldHlwZS52MS5EaXN0aWxsUnVuYm9va1Jlc3BvbnNlQkxaSmdpdGh1Yi5jb20vYXNjaWktY29tcHV0ZXIvdGVsZXR5cGUvYXBwcy9ydW50aW1lL2dlbi90ZWxldHlwZS92MTt0ZWxldHlwZXYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message teletype.v1.Session
@@ -973,6 +973,248 @@ export const ListMemoriesResponseSchema: GenMessage<ListMemoriesResponse> = /*@_
   messageDesc(file_teletype_v1_agent, 32);
 
 /**
+ * @generated from message teletype.v1.RunbookStep
+ */
+export type RunbookStep = Message<"teletype.v1.RunbookStep"> & {
+  /**
+   * What the step does and why.
+   *
+   * @generated from field: string do = 1;
+   */
+  do: string;
+
+  /**
+   * The exact command or action, if any.
+   *
+   * @generated from field: string run = 2;
+   */
+  run: string;
+
+  /**
+   * The machine it runs on, if it matters.
+   *
+   * @generated from field: string on = 3;
+   */
+  on: string;
+};
+
+/**
+ * Describes the message teletype.v1.RunbookStep.
+ * Use `create(RunbookStepSchema)` to create a new message.
+ */
+export const RunbookStepSchema: GenMessage<RunbookStep> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_agent, 33);
+
+/**
+ * @generated from message teletype.v1.Runbook
+ */
+export type Runbook = Message<"teletype.v1.Runbook"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * @generated from field: string summary = 3;
+   */
+  summary: string;
+
+  /**
+   * Tags such as "project:acme" or "host:server".
+   *
+   * @generated from field: repeated string applies_to = 4;
+   */
+  appliesTo: string[];
+
+  /**
+   * @generated from field: repeated string prerequisites = 5;
+   */
+  prerequisites: string[];
+
+  /**
+   * @generated from field: repeated teletype.v1.RunbookStep steps = 6;
+   */
+  steps: RunbookStep[];
+
+  /**
+   * @generated from field: repeated string verify = 7;
+   */
+  verify: string[];
+
+  /**
+   * @generated from field: repeated string notes = 8;
+   */
+  notes: string[];
+
+  /**
+   * Where it was distilled from.
+   *
+   * @generated from field: string source_session = 9;
+   */
+  sourceSession: string;
+
+  /**
+   * @generated from field: string source_node = 10;
+   */
+  sourceNode: string;
+
+  /**
+   * @generated from field: string source_node_name = 11;
+   */
+  sourceNodeName: string;
+
+  /**
+   * @generated from field: string source_specialist = 12;
+   */
+  sourceSpecialist: string;
+
+  /**
+   * Output only.
+   *
+   * @generated from field: string author = 13;
+   */
+  author: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp updated_at = 14;
+   */
+  updatedAt?: Timestamp | undefined;
+
+  /**
+   * The runbook rendered as Markdown.
+   *
+   * @generated from field: string markdown = 15;
+   */
+  markdown: string;
+};
+
+/**
+ * Describes the message teletype.v1.Runbook.
+ * Use `create(RunbookSchema)` to create a new message.
+ */
+export const RunbookSchema: GenMessage<Runbook> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_agent, 34);
+
+/**
+ * @generated from message teletype.v1.ListRunbooksRequest
+ */
+export type ListRunbooksRequest = Message<"teletype.v1.ListRunbooksRequest"> & {
+  /**
+   * Keep runbooks containing every word.
+   *
+   * @generated from field: string query = 1;
+   */
+  query: string;
+
+  /**
+   * Only this runbook.
+   *
+   * @generated from field: string id = 2;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message teletype.v1.ListRunbooksRequest.
+ * Use `create(ListRunbooksRequestSchema)` to create a new message.
+ */
+export const ListRunbooksRequestSchema: GenMessage<ListRunbooksRequest> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_agent, 35);
+
+/**
+ * @generated from message teletype.v1.ListRunbooksResponse
+ */
+export type ListRunbooksResponse = Message<"teletype.v1.ListRunbooksResponse"> & {
+  /**
+   * @generated from field: repeated teletype.v1.Runbook runbooks = 1;
+   */
+  runbooks: Runbook[];
+};
+
+/**
+ * Describes the message teletype.v1.ListRunbooksResponse.
+ * Use `create(ListRunbooksResponseSchema)` to create a new message.
+ */
+export const ListRunbooksResponseSchema: GenMessage<ListRunbooksResponse> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_agent, 36);
+
+/**
+ * @generated from message teletype.v1.DeleteRunbookRequest
+ */
+export type DeleteRunbookRequest = Message<"teletype.v1.DeleteRunbookRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message teletype.v1.DeleteRunbookRequest.
+ * Use `create(DeleteRunbookRequestSchema)` to create a new message.
+ */
+export const DeleteRunbookRequestSchema: GenMessage<DeleteRunbookRequest> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_agent, 37);
+
+/**
+ * @generated from message teletype.v1.DeleteRunbookResponse
+ */
+export type DeleteRunbookResponse = Message<"teletype.v1.DeleteRunbookResponse"> & {
+};
+
+/**
+ * Describes the message teletype.v1.DeleteRunbookResponse.
+ * Use `create(DeleteRunbookResponseSchema)` to create a new message.
+ */
+export const DeleteRunbookResponseSchema: GenMessage<DeleteRunbookResponse> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_agent, 38);
+
+/**
+ * @generated from message teletype.v1.DistillRunbookRequest
+ */
+export type DistillRunbookRequest = Message<"teletype.v1.DistillRunbookRequest"> & {
+  /**
+   * @generated from field: string session_id = 1;
+   */
+  sessionId: string;
+};
+
+/**
+ * Describes the message teletype.v1.DistillRunbookRequest.
+ * Use `create(DistillRunbookRequestSchema)` to create a new message.
+ */
+export const DistillRunbookRequestSchema: GenMessage<DistillRunbookRequest> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_agent, 39);
+
+/**
+ * @generated from message teletype.v1.DistillRunbookResponse
+ */
+export type DistillRunbookResponse = Message<"teletype.v1.DistillRunbookResponse"> & {
+  /**
+   * The saved runbook, or empty with the reason nothing was saved.
+   *
+   * @generated from field: teletype.v1.Runbook runbook = 1;
+   */
+  runbook?: Runbook | undefined;
+
+  /**
+   * @generated from field: string skipped = 2;
+   */
+  skipped: string;
+};
+
+/**
+ * Describes the message teletype.v1.DistillRunbookResponse.
+ * Use `create(DistillRunbookResponseSchema)` to create a new message.
+ */
+export const DistillRunbookResponseSchema: GenMessage<DistillRunbookResponse> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_agent, 40);
+
+/**
  * @generated from enum teletype.v1.SessionStatus
  */
 export enum SessionStatus {
@@ -1085,6 +1327,13 @@ export enum EventKind {
    * @generated from enum value: EVENT_KIND_DELEGATION = 11;
    */
   DELEGATION = 11,
+
+  /**
+   * A runbook was distilled from this session; text names it.
+   *
+   * @generated from enum value: EVENT_KIND_RUNBOOK = 12;
+   */
+  RUNBOOK = 12,
 }
 
 /**
@@ -1259,6 +1508,36 @@ export const AgentService: GenService<{
     methodKind: "unary";
     input: typeof ListMemoriesRequestSchema;
     output: typeof ListMemoriesResponseSchema;
+  },
+  /**
+   * Runbooks are procedures distilled from sessions, kept in the knowledge base.
+   *
+   * @generated from rpc teletype.v1.AgentService.ListRunbooks
+   */
+  listRunbooks: {
+    methodKind: "unary";
+    input: typeof ListRunbooksRequestSchema;
+    output: typeof ListRunbooksResponseSchema;
+  },
+  /**
+   * @generated from rpc teletype.v1.AgentService.DeleteRunbook
+   */
+  deleteRunbook: {
+    methodKind: "unary";
+    input: typeof DeleteRunbookRequestSchema;
+    output: typeof DeleteRunbookResponseSchema;
+  },
+  /**
+   * DistillRunbook distills a runbook from a session now (or updates the one it
+   * produced before). Nodes also do this on their own after turns that changed
+   * something, unless disable_auto_runbooks is set.
+   *
+   * @generated from rpc teletype.v1.AgentService.DistillRunbook
+   */
+  distillRunbook: {
+    methodKind: "unary";
+    input: typeof DistillRunbookRequestSchema;
+    output: typeof DistillRunbookResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_teletype_v1_agent, 0);

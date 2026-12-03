@@ -111,6 +111,8 @@ func (h *harness) open(t *testing.T, rules policy.Rules) {
 	reg.Add(h.p)
 	cfg := Config{Store: store, KB: h.kb, Providers: reg, DefaultModel: "fake:model", WorkDir: h.dir, Policy: rules, NodeName: "test"}
 	cfg.Self = specialist.Node{ID: h.kb.Self(), Name: "test", Capabilities: []string{"os:linux", "docker"}}
+	// Distillation would take responses from the script; tests that want it turn it on.
+	cfg.DisableAutoRunbooks = true
 	if h.tweak != nil {
 		h.tweak(&cfg)
 	}

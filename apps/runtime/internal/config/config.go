@@ -61,6 +61,11 @@ type Config struct {
 	// RouterModel, if set, picks a specialist for new sessions that don't @mention one
 	// (a small, fast model is enough).
 	RouterModel string `json:"router_model,omitempty"`
+	// RunbookModel distills runbooks from sessions (default: the session's model).
+	RunbookModel string `json:"runbook_model,omitempty"`
+	// DisableAutoRunbooks stops distilling runbooks after turns that changed something
+	// (they can still be distilled on request).
+	DisableAutoRunbooks bool `json:"disable_auto_runbooks,omitempty"`
 	// DisableRemoteSessions refuses agent sessions started by other nodes.
 	DisableRemoteSessions bool `json:"disable_remote_sessions,omitempty"`
 	// RemotePolicy tightens the policy for sessions other nodes start here (it can't

@@ -12,6 +12,7 @@ import (
 
 	"github.com/ascii-computer/teletype/apps/runtime/internal/identity"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/kb"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/runbook"
 )
 
 func newEnv(t *testing.T) *Env {
@@ -150,5 +151,33 @@ func TestFilterAndMatch(t *testing.T) {
 	}
 	if !Match("*", "shell") || Match("fs", "fs_read") || !Match("fs_read", "fs_read") {
 		t.Fatal("Match")
+	}
+}
+
+func TestSearchSkipsRuntimeKindsAndOldRunbooks(t *testing.T) {
+	ctx := context.Background()
+	env := newEnv(t)
+	if _, err := run(t, env, "kb_record", `{"kind":"runbook","data":{"id":"x"}}`); err == nil || !strings.Contains(err.Error(), "reserved") {
+		t.Fatalf("recording a runbook directly: %v", err)
+	}
+	env.Store.Append(ctx, "agent.tool_call", []byte(`{"tool":"shell","input":"deploy acme"}`))
+	env.Store.Append(ctx, "service.deployed", []byte(`{"project":"acme","how":"deploy with compose"}`))
+	runbook.Put(ctx, env.Store, runbook.Runbook{ID: "deploy-acme", Title: "Deploy acme (old)", Steps: []runbook.Step{{Do: "old"}}})
+	runbook.Put(ctx, env.Store, runbook.Runbook{ID: "deploy-acme", Title: "Deploy acme", Steps: []runbook.Step{{Do: "new"}}})
+
+	out, err := run(t, env, "kb_search", `{"query":"acme deploy"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(out, "2 entries") || strings.Contains(out, "agent.tool_call") || strings.Contains(out, "(old)") {
+		t.Fatalf("search:\n%s", out)
+	}
+	// The audit log is still searchable when asked for.
+	if out, _ := run(t, env, "kb_search", `{"query":"acme","kind":"agent."}`); !strings.HasPrefix(out, "1 entries") {
+		t.Fatalf("audit search:\n%s", out)
+	}
+	runbook.Delete(ctx, env.Store, "deploy-acme")
+	if out, _ := run(t, env, "kb_search", `{"kind":"runbook"}`); out != "No matching entries." {
+		t.Fatalf("deleted runbook found:\n%s", out)
 	}
 }

@@ -258,6 +258,8 @@ type Filter struct {
 	Kind   string
 	// KindPrefix matches kinds starting with it (e.g. "service.").
 	KindPrefix string
+	// ExcludeKindPrefixes leaves out kinds starting with any of these.
+	ExcludeKindPrefixes []string
 	// Text keeps entries whose kind or payload contains every word of it
 	// (case-insensitive substring match).
 	Text  string
@@ -279,6 +281,10 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Entry, error) {
 	if f.KindPrefix != "" {
 		where = append(where, "kind LIKE ? ESCAPE '!'")
 		args = append(args, likeEscape(f.KindPrefix)+"%")
+	}
+	for _, p := range f.ExcludeKindPrefixes {
+		where = append(where, "kind NOT LIKE ? ESCAPE '!'")
+		args = append(args, likeEscape(p)+"%")
 	}
 	for _, word := range strings.Fields(strings.ToLower(f.Text)) {
 		where = append(where, "(lower(kind) LIKE ? ESCAPE '!' OR lower(CAST(payload AS TEXT)) LIKE ? ESCAPE '!')")

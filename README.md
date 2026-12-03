@@ -108,6 +108,20 @@ the requester's permissions, streams back into the requesting session, and asks 
 approval there. `delegate` asks before each use; add `"delegate"` to `policy.allow` to let
 agents delegate freely (the delegated tool calls are still checked).
 
+When a session does something worth repeating (it ran a command or changed files), the node
+distills a **runbook** from it: the steps that worked, with the exact commands, saved to the
+shared knowledge base. Agents on every node see the list of runbooks and look one up before
+doing the same job, or when asked how something is done.
+
+```sh
+teletype runbook ls                     # runbooks from every node
+teletype runbook show deploy-acme
+teletype runbook distill SESSION        # distill one now (or update it)
+```
+
+Set `"runbook_model"` to distill with a cheaper model, or `"disable_auto_runbooks": true`
+to only distill on request.
+
 Link two nodes so they share one knowledge base:
 
 ```sh

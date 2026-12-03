@@ -4,13 +4,15 @@ import type { Entry, GetNetworkResponse, GetStatusResponse, NodeInfo } from "@te
 import { decodePayload, encodePayload, hlcToDate, kbClient, networkClient, nodeClient, shortId } from "./api.ts";
 import { NetworkPanel } from "./NetworkPanel.tsx";
 import { ChatPanel } from "./ChatPanel.tsx";
+import { RunbookPanel } from "./RunbookPanel.tsx";
 
 const POLL_MS = 3000;
 
-type View = "chat" | "node";
+type View = "chat" | "runbooks" | "node";
 
 function initialView(): View {
-  return window.location.hash === "#node" ? "node" : "chat";
+  const h = window.location.hash.slice(1);
+  return h === "node" || h === "runbooks" ? h : "chat";
 }
 
 function errorText(err: unknown): string {
@@ -27,7 +29,7 @@ export function App() {
 
   function show(v: View) {
     setView(v);
-    history.replaceState(null, "", v === "chat" ? window.location.pathname : "#node");
+    history.replaceState(null, "", v === "chat" ? window.location.pathname : "#" + v);
   }
 
   const refresh = useCallback(async () => {
@@ -48,6 +50,13 @@ export function App() {
     }
   }, []);
 
+  // Links such as "#runbooks" switch views.
+  useEffect(() => {
+    const onHash = () => setView(initialView());
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
   useEffect(() => {
     void refresh();
     const timer = setInterval(() => void refresh(), POLL_MS);
@@ -65,6 +74,9 @@ export function App() {
           <button type="button" className={view === "chat" ? "tab active" : "tab"} onClick={() => show("chat")}>
             Chat
           </button>
+          <button type="button" className={view === "runbooks" ? "tab active" : "tab"} onClick={() => show("runbooks")}>
+            Runbooks
+          </button>
           <button type="button" className={view === "node" ? "tab active" : "tab"} onClick={() => show("node")}>
             Node
           </button>
@@ -81,6 +93,8 @@ export function App() {
 
       {view === "chat" ? (
         <ChatPanel />
+      ) : view === "runbooks" ? (
+        <RunbookPanel />
       ) : (
       <main className="grid">
         <section className="panel">

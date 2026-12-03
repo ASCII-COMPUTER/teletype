@@ -61,6 +61,25 @@ type meshNode struct {
 
 func startMeshNode(t *testing.T, seed byte, name string, caps []string, refuse bool) *meshNode {
 	t.Helper()
+	return startMeshNodeWith(t, meshOpts{seed: seed, name: name, caps: caps, refuse: refuse})
+}
+
+type meshOpts struct {
+	seed   byte
+	name   string
+	caps   []string
+	refuse bool
+	// model defaults to echoModel; runbooks turns on automatic runbook distillation.
+	model    llm.Provider
+	runbooks bool
+}
+
+func startMeshNodeWith(t *testing.T, o meshOpts) *meshNode {
+	t.Helper()
+	seed, name, caps, refuse := o.seed, o.name, o.caps, o.refuse
+	if o.model == nil {
+		o.model = echoModel{}
+	}
 	dir := t.TempDir()
 	ident, _ := identity.FromSeed(bytes.Repeat([]byte{seed}, 32))
 	store, err := kb.Open(":memory:", ident)
@@ -84,12 +103,12 @@ func startMeshNode(t *testing.T, seed byte, name string, caps []string, refuse b
 		t.Fatal(err)
 	}
 	reg := llm.NewRegistry()
-	reg.Add(echoModel{})
+	reg.Add(o.model)
 	self := specialist.Node{ID: ident.ID(), Name: name, Capabilities: caps}
 	agents, err := agent.NewManager(agent.Config{
 		Store: sessions, KB: store, Providers: reg, DefaultModel: "fake:m", WorkDir: dir, NodeName: name,
 		OnAppend: peers.NotifyPeers, Self: self, Log: log,
-		Remote: &PeerSessions{Peers: peers, Store: sessions},
+		Remote: &PeerSessions{Peers: peers, Store: sessions}, DisableAutoRunbooks: !o.runbooks,
 		Members: func(ctx context.Context) ([]specialist.Node, error) {
 			nodes := []specialist.Node{self}
 			mem, err := peers.Membership(ctx)

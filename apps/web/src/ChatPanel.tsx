@@ -355,6 +355,19 @@ function Conversation({
   const items = useMemo(() => timeline(events), [events]);
   const busy = session?.status === SessionStatus.RUNNING || session?.status === SessionStatus.WAITING;
 
+  const [distilling, setDistilling] = useState(false);
+  async function distill() {
+    setDistilling(true);
+    try {
+      const res = await agentClient.distillRunbook({ sessionId });
+      setError(res.runbook ? undefined : `No runbook saved: ${res.skipped}`);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setDistilling(false);
+    }
+  }
+
   async function respond(callId: string, approve: boolean, always = false) {
     try {
       await agentClient.respond({ sessionId, callId, approve, always });
@@ -366,7 +379,20 @@ function Conversation({
   return (
     <>
       <header className="chat-head">
-        <div className="chat-title">{session?.title || "New session"}</div>
+        <div className="chat-title-row">
+          <div className="chat-title">{session?.title || "New session"}</div>
+          {events.length > 0 && (
+            <button
+              type="button"
+              className="secondary small"
+              disabled={busy || distilling}
+              onClick={() => void distill()}
+              title="Distill a reusable procedure from this session into the shared knowledge base"
+            >
+              {distilling ? "Distilling…" : "Save as runbook"}
+            </button>
+          )}
+        </div>
         <div className="muted chat-sub">
           {session ? (
             <>
@@ -471,6 +497,12 @@ function EventView({ ev }: { ev: SessionEvent }) {
       );
     case EventKind.ERROR:
       return <p className="error">Error: {ev.text}</p>;
+    case EventKind.RUNBOOK:
+      return (
+        <p className="runbook-saved">
+          ≡ {ev.text} · <a href="#runbooks">Runbooks</a>
+        </p>
+      );
     case EventKind.DONE: {
       const u = ev.usage;
       const input = u ? u.inputTokens + u.cacheReadTokens + u.cacheWriteTokens : 0n;

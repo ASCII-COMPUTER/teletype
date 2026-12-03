@@ -99,6 +99,8 @@ const (
 	EventKind_EVENT_KIND_THINKING_DELTA EventKind = 10
 	// The delegate tool started a session (via_* say which); text is "task" or "tool".
 	EventKind_EVENT_KIND_DELEGATION EventKind = 11
+	// A runbook was distilled from this session; text names it.
+	EventKind_EVENT_KIND_RUNBOOK EventKind = 12
 )
 
 // Enum value maps for EventKind.
@@ -116,6 +118,7 @@ var (
 		9:  "EVENT_KIND_TEXT_DELTA",
 		10: "EVENT_KIND_THINKING_DELTA",
 		11: "EVENT_KIND_DELEGATION",
+		12: "EVENT_KIND_RUNBOOK",
 	}
 	EventKind_value = map[string]int32{
 		"EVENT_KIND_UNSPECIFIED":    0,
@@ -130,6 +133,7 @@ var (
 		"EVENT_KIND_TEXT_DELTA":     9,
 		"EVENT_KIND_THINKING_DELTA": 10,
 		"EVENT_KIND_DELEGATION":     11,
+		"EVENT_KIND_RUNBOOK":        12,
 	}
 )
 
@@ -2204,6 +2208,504 @@ func (x *ListMemoriesResponse) GetMemories() []*Memory {
 	return nil
 }
 
+type RunbookStep struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// What the step does and why.
+	Do string `protobuf:"bytes,1,opt,name=do,proto3" json:"do,omitempty"`
+	// The exact command or action, if any.
+	Run string `protobuf:"bytes,2,opt,name=run,proto3" json:"run,omitempty"`
+	// The machine it runs on, if it matters.
+	On            string `protobuf:"bytes,3,opt,name=on,proto3" json:"on,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunbookStep) Reset() {
+	*x = RunbookStep{}
+	mi := &file_teletype_v1_agent_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunbookStep) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunbookStep) ProtoMessage() {}
+
+func (x *RunbookStep) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_agent_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunbookStep.ProtoReflect.Descriptor instead.
+func (*RunbookStep) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *RunbookStep) GetDo() string {
+	if x != nil {
+		return x.Do
+	}
+	return ""
+}
+
+func (x *RunbookStep) GetRun() string {
+	if x != nil {
+		return x.Run
+	}
+	return ""
+}
+
+func (x *RunbookStep) GetOn() string {
+	if x != nil {
+		return x.On
+	}
+	return ""
+}
+
+type Runbook struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Id      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title   string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Summary string                 `protobuf:"bytes,3,opt,name=summary,proto3" json:"summary,omitempty"`
+	// Tags such as "project:acme" or "host:server".
+	AppliesTo     []string       `protobuf:"bytes,4,rep,name=applies_to,json=appliesTo,proto3" json:"applies_to,omitempty"`
+	Prerequisites []string       `protobuf:"bytes,5,rep,name=prerequisites,proto3" json:"prerequisites,omitempty"`
+	Steps         []*RunbookStep `protobuf:"bytes,6,rep,name=steps,proto3" json:"steps,omitempty"`
+	Verify        []string       `protobuf:"bytes,7,rep,name=verify,proto3" json:"verify,omitempty"`
+	Notes         []string       `protobuf:"bytes,8,rep,name=notes,proto3" json:"notes,omitempty"`
+	// Where it was distilled from.
+	SourceSession    string `protobuf:"bytes,9,opt,name=source_session,json=sourceSession,proto3" json:"source_session,omitempty"`
+	SourceNode       string `protobuf:"bytes,10,opt,name=source_node,json=sourceNode,proto3" json:"source_node,omitempty"`
+	SourceNodeName   string `protobuf:"bytes,11,opt,name=source_node_name,json=sourceNodeName,proto3" json:"source_node_name,omitempty"`
+	SourceSpecialist string `protobuf:"bytes,12,opt,name=source_specialist,json=sourceSpecialist,proto3" json:"source_specialist,omitempty"`
+	// Output only.
+	Author    string                 `protobuf:"bytes,13,opt,name=author,proto3" json:"author,omitempty"`
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// The runbook rendered as Markdown.
+	Markdown      string `protobuf:"bytes,15,opt,name=markdown,proto3" json:"markdown,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Runbook) Reset() {
+	*x = Runbook{}
+	mi := &file_teletype_v1_agent_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Runbook) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Runbook) ProtoMessage() {}
+
+func (x *Runbook) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_agent_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Runbook.ProtoReflect.Descriptor instead.
+func (*Runbook) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *Runbook) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Runbook) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *Runbook) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *Runbook) GetAppliesTo() []string {
+	if x != nil {
+		return x.AppliesTo
+	}
+	return nil
+}
+
+func (x *Runbook) GetPrerequisites() []string {
+	if x != nil {
+		return x.Prerequisites
+	}
+	return nil
+}
+
+func (x *Runbook) GetSteps() []*RunbookStep {
+	if x != nil {
+		return x.Steps
+	}
+	return nil
+}
+
+func (x *Runbook) GetVerify() []string {
+	if x != nil {
+		return x.Verify
+	}
+	return nil
+}
+
+func (x *Runbook) GetNotes() []string {
+	if x != nil {
+		return x.Notes
+	}
+	return nil
+}
+
+func (x *Runbook) GetSourceSession() string {
+	if x != nil {
+		return x.SourceSession
+	}
+	return ""
+}
+
+func (x *Runbook) GetSourceNode() string {
+	if x != nil {
+		return x.SourceNode
+	}
+	return ""
+}
+
+func (x *Runbook) GetSourceNodeName() string {
+	if x != nil {
+		return x.SourceNodeName
+	}
+	return ""
+}
+
+func (x *Runbook) GetSourceSpecialist() string {
+	if x != nil {
+		return x.SourceSpecialist
+	}
+	return ""
+}
+
+func (x *Runbook) GetAuthor() string {
+	if x != nil {
+		return x.Author
+	}
+	return ""
+}
+
+func (x *Runbook) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *Runbook) GetMarkdown() string {
+	if x != nil {
+		return x.Markdown
+	}
+	return ""
+}
+
+type ListRunbooksRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Keep runbooks containing every word.
+	Query string `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
+	// Only this runbook.
+	Id            string `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListRunbooksRequest) Reset() {
+	*x = ListRunbooksRequest{}
+	mi := &file_teletype_v1_agent_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRunbooksRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRunbooksRequest) ProtoMessage() {}
+
+func (x *ListRunbooksRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_agent_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRunbooksRequest.ProtoReflect.Descriptor instead.
+func (*ListRunbooksRequest) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *ListRunbooksRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+func (x *ListRunbooksRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type ListRunbooksResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Runbooks      []*Runbook             `protobuf:"bytes,1,rep,name=runbooks,proto3" json:"runbooks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListRunbooksResponse) Reset() {
+	*x = ListRunbooksResponse{}
+	mi := &file_teletype_v1_agent_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRunbooksResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRunbooksResponse) ProtoMessage() {}
+
+func (x *ListRunbooksResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_agent_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRunbooksResponse.ProtoReflect.Descriptor instead.
+func (*ListRunbooksResponse) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *ListRunbooksResponse) GetRunbooks() []*Runbook {
+	if x != nil {
+		return x.Runbooks
+	}
+	return nil
+}
+
+type DeleteRunbookRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteRunbookRequest) Reset() {
+	*x = DeleteRunbookRequest{}
+	mi := &file_teletype_v1_agent_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteRunbookRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteRunbookRequest) ProtoMessage() {}
+
+func (x *DeleteRunbookRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_agent_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteRunbookRequest.ProtoReflect.Descriptor instead.
+func (*DeleteRunbookRequest) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *DeleteRunbookRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type DeleteRunbookResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteRunbookResponse) Reset() {
+	*x = DeleteRunbookResponse{}
+	mi := &file_teletype_v1_agent_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteRunbookResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteRunbookResponse) ProtoMessage() {}
+
+func (x *DeleteRunbookResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_agent_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteRunbookResponse.ProtoReflect.Descriptor instead.
+func (*DeleteRunbookResponse) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{38}
+}
+
+type DistillRunbookRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DistillRunbookRequest) Reset() {
+	*x = DistillRunbookRequest{}
+	mi := &file_teletype_v1_agent_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DistillRunbookRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DistillRunbookRequest) ProtoMessage() {}
+
+func (x *DistillRunbookRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_agent_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DistillRunbookRequest.ProtoReflect.Descriptor instead.
+func (*DistillRunbookRequest) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *DistillRunbookRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+type DistillRunbookResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The saved runbook, or empty with the reason nothing was saved.
+	Runbook       *Runbook `protobuf:"bytes,1,opt,name=runbook,proto3" json:"runbook,omitempty"`
+	Skipped       string   `protobuf:"bytes,2,opt,name=skipped,proto3" json:"skipped,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DistillRunbookResponse) Reset() {
+	*x = DistillRunbookResponse{}
+	mi := &file_teletype_v1_agent_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DistillRunbookResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DistillRunbookResponse) ProtoMessage() {}
+
+func (x *DistillRunbookResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_agent_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DistillRunbookResponse.ProtoReflect.Descriptor instead.
+func (*DistillRunbookResponse) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_agent_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *DistillRunbookResponse) GetRunbook() *Runbook {
+	if x != nil {
+		return x.Runbook
+	}
+	return nil
+}
+
+func (x *DistillRunbookResponse) GetSkipped() string {
+	if x != nil {
+		return x.Skipped
+	}
+	return ""
+}
+
 var File_teletype_v1_agent_proto protoreflect.FileDescriptor
 
 const file_teletype_v1_agent_proto_rawDesc = "" +
@@ -2368,12 +2870,50 @@ const file_teletype_v1_agent_proto_rawDesc = "" +
 	"\x06author\x18\x02 \x01(\tR\x06author\x12.\n" +
 	"\x04time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\"G\n" +
 	"\x14ListMemoriesResponse\x12/\n" +
-	"\bmemories\x18\x01 \x03(\v2\x13.teletype.v1.MemoryR\bmemories*\x80\x01\n" +
+	"\bmemories\x18\x01 \x03(\v2\x13.teletype.v1.MemoryR\bmemories\"?\n" +
+	"\vRunbookStep\x12\x0e\n" +
+	"\x02do\x18\x01 \x01(\tR\x02do\x12\x10\n" +
+	"\x03run\x18\x02 \x01(\tR\x03run\x12\x0e\n" +
+	"\x02on\x18\x03 \x01(\tR\x02on\"\xfa\x03\n" +
+	"\aRunbook\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
+	"\asummary\x18\x03 \x01(\tR\asummary\x12\x1d\n" +
+	"\n" +
+	"applies_to\x18\x04 \x03(\tR\tappliesTo\x12$\n" +
+	"\rprerequisites\x18\x05 \x03(\tR\rprerequisites\x12.\n" +
+	"\x05steps\x18\x06 \x03(\v2\x18.teletype.v1.RunbookStepR\x05steps\x12\x16\n" +
+	"\x06verify\x18\a \x03(\tR\x06verify\x12\x14\n" +
+	"\x05notes\x18\b \x03(\tR\x05notes\x12%\n" +
+	"\x0esource_session\x18\t \x01(\tR\rsourceSession\x12\x1f\n" +
+	"\vsource_node\x18\n" +
+	" \x01(\tR\n" +
+	"sourceNode\x12(\n" +
+	"\x10source_node_name\x18\v \x01(\tR\x0esourceNodeName\x12+\n" +
+	"\x11source_specialist\x18\f \x01(\tR\x10sourceSpecialist\x12\x16\n" +
+	"\x06author\x18\r \x01(\tR\x06author\x129\n" +
+	"\n" +
+	"updated_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1a\n" +
+	"\bmarkdown\x18\x0f \x01(\tR\bmarkdown\";\n" +
+	"\x13ListRunbooksRequest\x12\x14\n" +
+	"\x05query\x18\x01 \x01(\tR\x05query\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\"H\n" +
+	"\x14ListRunbooksResponse\x120\n" +
+	"\brunbooks\x18\x01 \x03(\v2\x14.teletype.v1.RunbookR\brunbooks\"&\n" +
+	"\x14DeleteRunbookRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x17\n" +
+	"\x15DeleteRunbookResponse\"6\n" +
+	"\x15DistillRunbookRequest\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\"b\n" +
+	"\x16DistillRunbookResponse\x12.\n" +
+	"\arunbook\x18\x01 \x01(\v2\x14.teletype.v1.RunbookR\arunbook\x12\x18\n" +
+	"\askipped\x18\x02 \x01(\tR\askipped*\x80\x01\n" +
 	"\rSessionStatus\x12\x1e\n" +
 	"\x1aSESSION_STATUS_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13SESSION_STATUS_IDLE\x10\x01\x12\x1a\n" +
 	"\x16SESSION_STATUS_RUNNING\x10\x02\x12\x1a\n" +
-	"\x16SESSION_STATUS_WAITING\x10\x03*\xbe\x02\n" +
+	"\x16SESSION_STATUS_WAITING\x10\x03*\xd6\x02\n" +
 	"\tEventKind\x12\x1a\n" +
 	"\x16EVENT_KIND_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fEVENT_KIND_USER\x10\x01\x12\x18\n" +
@@ -2387,12 +2927,14 @@ const file_teletype_v1_agent_proto_rawDesc = "" +
 	"\x15EVENT_KIND_TEXT_DELTA\x10\t\x12\x1d\n" +
 	"\x19EVENT_KIND_THINKING_DELTA\x10\n" +
 	"\x12\x19\n" +
-	"\x15EVENT_KIND_DELEGATION\x10\v*]\n" +
+	"\x15EVENT_KIND_DELEGATION\x10\v\x12\x16\n" +
+	"\x12EVENT_KIND_RUNBOOK\x10\f*]\n" +
 	"\bDecision\x12\x18\n" +
 	"\x14DECISION_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eDECISION_ALLOW\x10\x01\x12\x10\n" +
 	"\fDECISION_ASK\x10\x02\x12\x11\n" +
-	"\rDECISION_DENY\x10\x032\xd0\b\n" +
+	"\rDECISION_DENY\x10\x032\xdd\n" +
+	"\n" +
 	"\fAgentService\x12R\n" +
 	"\n" +
 	"ListModels\x12\x1e.teletype.v1.ListModelsRequest\x1a\x1f.teletype.v1.ListModelsResponse\"\x03\x90\x02\x01\x12V\n" +
@@ -2408,7 +2950,10 @@ const file_teletype_v1_agent_proto_rawDesc = "" +
 	"\x0fListSpecialists\x12#.teletype.v1.ListSpecialistsRequest\x1a$.teletype.v1.ListSpecialistsResponse\"\x03\x90\x02\x01\x12V\n" +
 	"\rPutSpecialist\x12!.teletype.v1.PutSpecialistRequest\x1a\".teletype.v1.PutSpecialistResponse\x12_\n" +
 	"\x10DeleteSpecialist\x12$.teletype.v1.DeleteSpecialistRequest\x1a%.teletype.v1.DeleteSpecialistResponse\x12X\n" +
-	"\fListMemories\x12 .teletype.v1.ListMemoriesRequest\x1a!.teletype.v1.ListMemoriesResponse\"\x03\x90\x02\x01BLZJgithub.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1;teletypev1b\x06proto3"
+	"\fListMemories\x12 .teletype.v1.ListMemoriesRequest\x1a!.teletype.v1.ListMemoriesResponse\"\x03\x90\x02\x01\x12X\n" +
+	"\fListRunbooks\x12 .teletype.v1.ListRunbooksRequest\x1a!.teletype.v1.ListRunbooksResponse\"\x03\x90\x02\x01\x12V\n" +
+	"\rDeleteRunbook\x12!.teletype.v1.DeleteRunbookRequest\x1a\".teletype.v1.DeleteRunbookResponse\x12Y\n" +
+	"\x0eDistillRunbook\x12\".teletype.v1.DistillRunbookRequest\x1a#.teletype.v1.DistillRunbookResponseBLZJgithub.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1;teletypev1b\x06proto3"
 
 var (
 	file_teletype_v1_agent_proto_rawDescOnce sync.Once
@@ -2423,7 +2968,7 @@ func file_teletype_v1_agent_proto_rawDescGZIP() []byte {
 }
 
 var file_teletype_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_teletype_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
+var file_teletype_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
 var file_teletype_v1_agent_proto_goTypes = []any{
 	(SessionStatus)(0),               // 0: teletype.v1.SessionStatus
 	(EventKind)(0),                   // 1: teletype.v1.EventKind
@@ -2461,15 +3006,23 @@ var file_teletype_v1_agent_proto_goTypes = []any{
 	(*ListMemoriesRequest)(nil),      // 33: teletype.v1.ListMemoriesRequest
 	(*Memory)(nil),                   // 34: teletype.v1.Memory
 	(*ListMemoriesResponse)(nil),     // 35: teletype.v1.ListMemoriesResponse
-	(*timestamppb.Timestamp)(nil),    // 36: google.protobuf.Timestamp
+	(*RunbookStep)(nil),              // 36: teletype.v1.RunbookStep
+	(*Runbook)(nil),                  // 37: teletype.v1.Runbook
+	(*ListRunbooksRequest)(nil),      // 38: teletype.v1.ListRunbooksRequest
+	(*ListRunbooksResponse)(nil),     // 39: teletype.v1.ListRunbooksResponse
+	(*DeleteRunbookRequest)(nil),     // 40: teletype.v1.DeleteRunbookRequest
+	(*DeleteRunbookResponse)(nil),    // 41: teletype.v1.DeleteRunbookResponse
+	(*DistillRunbookRequest)(nil),    // 42: teletype.v1.DistillRunbookRequest
+	(*DistillRunbookResponse)(nil),   // 43: teletype.v1.DistillRunbookResponse
+	(*timestamppb.Timestamp)(nil),    // 44: google.protobuf.Timestamp
 }
 var file_teletype_v1_agent_proto_depIdxs = []int32{
 	0,  // 0: teletype.v1.Session.status:type_name -> teletype.v1.SessionStatus
-	36, // 1: teletype.v1.Session.created_at:type_name -> google.protobuf.Timestamp
-	36, // 2: teletype.v1.Session.updated_at:type_name -> google.protobuf.Timestamp
+	44, // 1: teletype.v1.Session.created_at:type_name -> google.protobuf.Timestamp
+	44, // 2: teletype.v1.Session.updated_at:type_name -> google.protobuf.Timestamp
 	4,  // 3: teletype.v1.Session.delegation:type_name -> teletype.v1.Delegation
 	25, // 4: teletype.v1.Delegation.policy:type_name -> teletype.v1.SpecialistPolicy
-	36, // 5: teletype.v1.SessionEvent.time:type_name -> google.protobuf.Timestamp
+	44, // 5: teletype.v1.SessionEvent.time:type_name -> google.protobuf.Timestamp
 	1,  // 6: teletype.v1.SessionEvent.kind:type_name -> teletype.v1.EventKind
 	2,  // 7: teletype.v1.SessionEvent.decision:type_name -> teletype.v1.Decision
 	5,  // 8: teletype.v1.SessionEvent.usage:type_name -> teletype.v1.Usage
@@ -2482,43 +3035,53 @@ var file_teletype_v1_agent_proto_depIdxs = []int32{
 	6,  // 15: teletype.v1.WatchResponse.event:type_name -> teletype.v1.SessionEvent
 	3,  // 16: teletype.v1.WatchResponse.session:type_name -> teletype.v1.Session
 	25, // 17: teletype.v1.Specialist.policy:type_name -> teletype.v1.SpecialistPolicy
-	36, // 18: teletype.v1.Specialist.updated_at:type_name -> google.protobuf.Timestamp
+	44, // 18: teletype.v1.Specialist.updated_at:type_name -> google.protobuf.Timestamp
 	26, // 19: teletype.v1.ListSpecialistsResponse.specialists:type_name -> teletype.v1.Specialist
 	26, // 20: teletype.v1.PutSpecialistRequest.specialist:type_name -> teletype.v1.Specialist
 	26, // 21: teletype.v1.PutSpecialistResponse.specialist:type_name -> teletype.v1.Specialist
-	36, // 22: teletype.v1.Memory.time:type_name -> google.protobuf.Timestamp
+	44, // 22: teletype.v1.Memory.time:type_name -> google.protobuf.Timestamp
 	34, // 23: teletype.v1.ListMemoriesResponse.memories:type_name -> teletype.v1.Memory
-	7,  // 24: teletype.v1.AgentService.ListModels:input_type -> teletype.v1.ListModelsRequest
-	9,  // 25: teletype.v1.AgentService.CreateSession:input_type -> teletype.v1.CreateSessionRequest
-	11, // 26: teletype.v1.AgentService.StartSession:input_type -> teletype.v1.StartSessionRequest
-	13, // 27: teletype.v1.AgentService.ListSessions:input_type -> teletype.v1.ListSessionsRequest
-	15, // 28: teletype.v1.AgentService.GetSession:input_type -> teletype.v1.GetSessionRequest
-	17, // 29: teletype.v1.AgentService.SendMessage:input_type -> teletype.v1.SendMessageRequest
-	19, // 30: teletype.v1.AgentService.Respond:input_type -> teletype.v1.RespondRequest
-	21, // 31: teletype.v1.AgentService.Cancel:input_type -> teletype.v1.CancelRequest
-	23, // 32: teletype.v1.AgentService.Watch:input_type -> teletype.v1.WatchRequest
-	27, // 33: teletype.v1.AgentService.ListSpecialists:input_type -> teletype.v1.ListSpecialistsRequest
-	29, // 34: teletype.v1.AgentService.PutSpecialist:input_type -> teletype.v1.PutSpecialistRequest
-	31, // 35: teletype.v1.AgentService.DeleteSpecialist:input_type -> teletype.v1.DeleteSpecialistRequest
-	33, // 36: teletype.v1.AgentService.ListMemories:input_type -> teletype.v1.ListMemoriesRequest
-	8,  // 37: teletype.v1.AgentService.ListModels:output_type -> teletype.v1.ListModelsResponse
-	10, // 38: teletype.v1.AgentService.CreateSession:output_type -> teletype.v1.CreateSessionResponse
-	12, // 39: teletype.v1.AgentService.StartSession:output_type -> teletype.v1.StartSessionResponse
-	14, // 40: teletype.v1.AgentService.ListSessions:output_type -> teletype.v1.ListSessionsResponse
-	16, // 41: teletype.v1.AgentService.GetSession:output_type -> teletype.v1.GetSessionResponse
-	18, // 42: teletype.v1.AgentService.SendMessage:output_type -> teletype.v1.SendMessageResponse
-	20, // 43: teletype.v1.AgentService.Respond:output_type -> teletype.v1.RespondResponse
-	22, // 44: teletype.v1.AgentService.Cancel:output_type -> teletype.v1.CancelResponse
-	24, // 45: teletype.v1.AgentService.Watch:output_type -> teletype.v1.WatchResponse
-	28, // 46: teletype.v1.AgentService.ListSpecialists:output_type -> teletype.v1.ListSpecialistsResponse
-	30, // 47: teletype.v1.AgentService.PutSpecialist:output_type -> teletype.v1.PutSpecialistResponse
-	32, // 48: teletype.v1.AgentService.DeleteSpecialist:output_type -> teletype.v1.DeleteSpecialistResponse
-	35, // 49: teletype.v1.AgentService.ListMemories:output_type -> teletype.v1.ListMemoriesResponse
-	37, // [37:50] is the sub-list for method output_type
-	24, // [24:37] is the sub-list for method input_type
-	24, // [24:24] is the sub-list for extension type_name
-	24, // [24:24] is the sub-list for extension extendee
-	0,  // [0:24] is the sub-list for field type_name
+	36, // 24: teletype.v1.Runbook.steps:type_name -> teletype.v1.RunbookStep
+	44, // 25: teletype.v1.Runbook.updated_at:type_name -> google.protobuf.Timestamp
+	37, // 26: teletype.v1.ListRunbooksResponse.runbooks:type_name -> teletype.v1.Runbook
+	37, // 27: teletype.v1.DistillRunbookResponse.runbook:type_name -> teletype.v1.Runbook
+	7,  // 28: teletype.v1.AgentService.ListModels:input_type -> teletype.v1.ListModelsRequest
+	9,  // 29: teletype.v1.AgentService.CreateSession:input_type -> teletype.v1.CreateSessionRequest
+	11, // 30: teletype.v1.AgentService.StartSession:input_type -> teletype.v1.StartSessionRequest
+	13, // 31: teletype.v1.AgentService.ListSessions:input_type -> teletype.v1.ListSessionsRequest
+	15, // 32: teletype.v1.AgentService.GetSession:input_type -> teletype.v1.GetSessionRequest
+	17, // 33: teletype.v1.AgentService.SendMessage:input_type -> teletype.v1.SendMessageRequest
+	19, // 34: teletype.v1.AgentService.Respond:input_type -> teletype.v1.RespondRequest
+	21, // 35: teletype.v1.AgentService.Cancel:input_type -> teletype.v1.CancelRequest
+	23, // 36: teletype.v1.AgentService.Watch:input_type -> teletype.v1.WatchRequest
+	27, // 37: teletype.v1.AgentService.ListSpecialists:input_type -> teletype.v1.ListSpecialistsRequest
+	29, // 38: teletype.v1.AgentService.PutSpecialist:input_type -> teletype.v1.PutSpecialistRequest
+	31, // 39: teletype.v1.AgentService.DeleteSpecialist:input_type -> teletype.v1.DeleteSpecialistRequest
+	33, // 40: teletype.v1.AgentService.ListMemories:input_type -> teletype.v1.ListMemoriesRequest
+	38, // 41: teletype.v1.AgentService.ListRunbooks:input_type -> teletype.v1.ListRunbooksRequest
+	40, // 42: teletype.v1.AgentService.DeleteRunbook:input_type -> teletype.v1.DeleteRunbookRequest
+	42, // 43: teletype.v1.AgentService.DistillRunbook:input_type -> teletype.v1.DistillRunbookRequest
+	8,  // 44: teletype.v1.AgentService.ListModels:output_type -> teletype.v1.ListModelsResponse
+	10, // 45: teletype.v1.AgentService.CreateSession:output_type -> teletype.v1.CreateSessionResponse
+	12, // 46: teletype.v1.AgentService.StartSession:output_type -> teletype.v1.StartSessionResponse
+	14, // 47: teletype.v1.AgentService.ListSessions:output_type -> teletype.v1.ListSessionsResponse
+	16, // 48: teletype.v1.AgentService.GetSession:output_type -> teletype.v1.GetSessionResponse
+	18, // 49: teletype.v1.AgentService.SendMessage:output_type -> teletype.v1.SendMessageResponse
+	20, // 50: teletype.v1.AgentService.Respond:output_type -> teletype.v1.RespondResponse
+	22, // 51: teletype.v1.AgentService.Cancel:output_type -> teletype.v1.CancelResponse
+	24, // 52: teletype.v1.AgentService.Watch:output_type -> teletype.v1.WatchResponse
+	28, // 53: teletype.v1.AgentService.ListSpecialists:output_type -> teletype.v1.ListSpecialistsResponse
+	30, // 54: teletype.v1.AgentService.PutSpecialist:output_type -> teletype.v1.PutSpecialistResponse
+	32, // 55: teletype.v1.AgentService.DeleteSpecialist:output_type -> teletype.v1.DeleteSpecialistResponse
+	35, // 56: teletype.v1.AgentService.ListMemories:output_type -> teletype.v1.ListMemoriesResponse
+	39, // 57: teletype.v1.AgentService.ListRunbooks:output_type -> teletype.v1.ListRunbooksResponse
+	41, // 58: teletype.v1.AgentService.DeleteRunbook:output_type -> teletype.v1.DeleteRunbookResponse
+	43, // 59: teletype.v1.AgentService.DistillRunbook:output_type -> teletype.v1.DistillRunbookResponse
+	44, // [44:60] is the sub-list for method output_type
+	28, // [28:44] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_teletype_v1_agent_proto_init() }
@@ -2532,7 +3095,7 @@ func file_teletype_v1_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_teletype_v1_agent_proto_rawDesc), len(file_teletype_v1_agent_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   33,
+			NumMessages:   41,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

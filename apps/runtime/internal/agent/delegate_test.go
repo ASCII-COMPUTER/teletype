@@ -31,9 +31,9 @@ func TestDelegateTask(t *testing.T) {
 	ctx := context.Background()
 	h := newHarness(t, policy.Rules{},
 		toolCall("d1", "delegate", `{"to":"helper","task":"list the disks"}`), // parent
-		toolCall("c1", "shell", `{"command":"echo disk-a"}`),                    // child
-		text("You have disk-a."),                                                 // child's answer
-		text("Helper says you have disk-a."),                                     // parent
+		toolCall("c1", "shell", `{"command":"echo disk-a"}`),                  // child
+		text("You have disk-a."),                                              // child's answer
+		text("Helper says you have disk-a."),                                  // parent
 	)
 	putSpec(t, h, specialist.Spec{ID: "helper", Description: "Disks and storage."})
 

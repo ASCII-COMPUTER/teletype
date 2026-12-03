@@ -260,6 +260,9 @@ events:
 				break // the delegated session's answer was already shown as it came in
 			}
 			u.showResult(ev)
+		case teletypev1.EventKind_EVENT_KIND_RUNBOOK:
+			u.endLine()
+			fmt.Println(u.paint(dim, "  ≡ "+ev.GetText()))
 		case teletypev1.EventKind_EVENT_KIND_TEXT_DELTA:
 			u.stream("text", ev.GetText())
 			u.textLive = true

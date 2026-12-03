@@ -48,6 +48,16 @@ service AgentService {
   rpc ListMemories(ListMemoriesRequest) returns (ListMemoriesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+
+  // Runbooks are procedures distilled from sessions, kept in the knowledge base.
+  rpc ListRunbooks(ListRunbooksRequest) returns (ListRunbooksResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc DeleteRunbook(DeleteRunbookRequest) returns (DeleteRunbookResponse);
+  // DistillRunbook distills a runbook from a session now (or updates the one it
+  // produced before). Nodes also do this on their own after turns that changed
+  // something, unless disable_auto_runbooks is set.
+  rpc DistillRunbook(DistillRunbookRequest) returns (DistillRunbookResponse);
 }
 
 enum SessionStatus {
@@ -117,6 +127,8 @@ enum EventKind {
   EVENT_KIND_THINKING_DELTA = 10;
   // The delegate tool started a session (via_* say which); text is "task" or "tool".
   EVENT_KIND_DELEGATION = 11;
+  // A runbook was distilled from this session; text names it.
+  EVENT_KIND_RUNBOOK = 12;
 }
 
 enum Decision {
@@ -320,4 +332,62 @@ message Memory {
 
 message ListMemoriesResponse {
   repeated Memory memories = 1;
+}
+
+message RunbookStep {
+  // What the step does and why.
+  string do = 1;
+  // The exact command or action, if any.
+  string run = 2;
+  // The machine it runs on, if it matters.
+  string on = 3;
+}
+
+message Runbook {
+  string id = 1;
+  string title = 2;
+  string summary = 3;
+  // Tags such as "project:acme" or "host:server".
+  repeated string applies_to = 4;
+  repeated string prerequisites = 5;
+  repeated RunbookStep steps = 6;
+  repeated string verify = 7;
+  repeated string notes = 8;
+  // Where it was distilled from.
+  string source_session = 9;
+  string source_node = 10;
+  string source_node_name = 11;
+  string source_specialist = 12;
+  // Output only.
+  string author = 13;
+  google.protobuf.Timestamp updated_at = 14;
+  // The runbook rendered as Markdown.
+  string markdown = 15;
+}
+
+message ListRunbooksRequest {
+  // Keep runbooks containing every word.
+  string query = 1;
+  // Only this runbook.
+  string id = 2;
+}
+
+message ListRunbooksResponse {
+  repeated Runbook runbooks = 1;
+}
+
+message DeleteRunbookRequest {
+  string id = 1;
+}
+
+message DeleteRunbookResponse {}
+
+message DistillRunbookRequest {
+  string session_id = 1;
+}
+
+message DistillRunbookResponse {
+  // The saved runbook, or empty with the reason nothing was saved.
+  Runbook runbook = 1;
+  string skipped = 2;
 }

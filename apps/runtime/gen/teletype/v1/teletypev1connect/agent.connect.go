@@ -67,6 +67,15 @@ const (
 	// AgentServiceListMemoriesProcedure is the fully-qualified name of the AgentService's ListMemories
 	// RPC.
 	AgentServiceListMemoriesProcedure = "/teletype.v1.AgentService/ListMemories"
+	// AgentServiceListRunbooksProcedure is the fully-qualified name of the AgentService's ListRunbooks
+	// RPC.
+	AgentServiceListRunbooksProcedure = "/teletype.v1.AgentService/ListRunbooks"
+	// AgentServiceDeleteRunbookProcedure is the fully-qualified name of the AgentService's
+	// DeleteRunbook RPC.
+	AgentServiceDeleteRunbookProcedure = "/teletype.v1.AgentService/DeleteRunbook"
+	// AgentServiceDistillRunbookProcedure is the fully-qualified name of the AgentService's
+	// DistillRunbook RPC.
+	AgentServiceDistillRunbookProcedure = "/teletype.v1.AgentService/DistillRunbook"
 )
 
 // AgentServiceClient is a client for the teletype.v1.AgentService service.
@@ -99,6 +108,13 @@ type AgentServiceClient interface {
 	DeleteSpecialist(context.Context, *connect.Request[v1.DeleteSpecialistRequest]) (*connect.Response[v1.DeleteSpecialistResponse], error)
 	// ListMemories returns a specialist's memory notes, newest first.
 	ListMemories(context.Context, *connect.Request[v1.ListMemoriesRequest]) (*connect.Response[v1.ListMemoriesResponse], error)
+	// Runbooks are procedures distilled from sessions, kept in the knowledge base.
+	ListRunbooks(context.Context, *connect.Request[v1.ListRunbooksRequest]) (*connect.Response[v1.ListRunbooksResponse], error)
+	DeleteRunbook(context.Context, *connect.Request[v1.DeleteRunbookRequest]) (*connect.Response[v1.DeleteRunbookResponse], error)
+	// DistillRunbook distills a runbook from a session now (or updates the one it
+	// produced before). Nodes also do this on their own after turns that changed
+	// something, unless disable_auto_runbooks is set.
+	DistillRunbook(context.Context, *connect.Request[v1.DistillRunbookRequest]) (*connect.Response[v1.DistillRunbookResponse], error)
 }
 
 // NewAgentServiceClient constructs a client for the teletype.v1.AgentService service. By default,
@@ -195,6 +211,25 @@ func NewAgentServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		listRunbooks: connect.NewClient[v1.ListRunbooksRequest, v1.ListRunbooksResponse](
+			httpClient,
+			baseURL+AgentServiceListRunbooksProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("ListRunbooks")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		deleteRunbook: connect.NewClient[v1.DeleteRunbookRequest, v1.DeleteRunbookResponse](
+			httpClient,
+			baseURL+AgentServiceDeleteRunbookProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("DeleteRunbook")),
+			connect.WithClientOptions(opts...),
+		),
+		distillRunbook: connect.NewClient[v1.DistillRunbookRequest, v1.DistillRunbookResponse](
+			httpClient,
+			baseURL+AgentServiceDistillRunbookProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("DistillRunbook")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -213,6 +248,9 @@ type agentServiceClient struct {
 	putSpecialist    *connect.Client[v1.PutSpecialistRequest, v1.PutSpecialistResponse]
 	deleteSpecialist *connect.Client[v1.DeleteSpecialistRequest, v1.DeleteSpecialistResponse]
 	listMemories     *connect.Client[v1.ListMemoriesRequest, v1.ListMemoriesResponse]
+	listRunbooks     *connect.Client[v1.ListRunbooksRequest, v1.ListRunbooksResponse]
+	deleteRunbook    *connect.Client[v1.DeleteRunbookRequest, v1.DeleteRunbookResponse]
+	distillRunbook   *connect.Client[v1.DistillRunbookRequest, v1.DistillRunbookResponse]
 }
 
 // ListModels calls teletype.v1.AgentService.ListModels.
@@ -280,6 +318,21 @@ func (c *agentServiceClient) ListMemories(ctx context.Context, req *connect.Requ
 	return c.listMemories.CallUnary(ctx, req)
 }
 
+// ListRunbooks calls teletype.v1.AgentService.ListRunbooks.
+func (c *agentServiceClient) ListRunbooks(ctx context.Context, req *connect.Request[v1.ListRunbooksRequest]) (*connect.Response[v1.ListRunbooksResponse], error) {
+	return c.listRunbooks.CallUnary(ctx, req)
+}
+
+// DeleteRunbook calls teletype.v1.AgentService.DeleteRunbook.
+func (c *agentServiceClient) DeleteRunbook(ctx context.Context, req *connect.Request[v1.DeleteRunbookRequest]) (*connect.Response[v1.DeleteRunbookResponse], error) {
+	return c.deleteRunbook.CallUnary(ctx, req)
+}
+
+// DistillRunbook calls teletype.v1.AgentService.DistillRunbook.
+func (c *agentServiceClient) DistillRunbook(ctx context.Context, req *connect.Request[v1.DistillRunbookRequest]) (*connect.Response[v1.DistillRunbookResponse], error) {
+	return c.distillRunbook.CallUnary(ctx, req)
+}
+
 // AgentServiceHandler is an implementation of the teletype.v1.AgentService service.
 type AgentServiceHandler interface {
 	// ListModels returns the configured model providers and the default model.
@@ -310,6 +363,13 @@ type AgentServiceHandler interface {
 	DeleteSpecialist(context.Context, *connect.Request[v1.DeleteSpecialistRequest]) (*connect.Response[v1.DeleteSpecialistResponse], error)
 	// ListMemories returns a specialist's memory notes, newest first.
 	ListMemories(context.Context, *connect.Request[v1.ListMemoriesRequest]) (*connect.Response[v1.ListMemoriesResponse], error)
+	// Runbooks are procedures distilled from sessions, kept in the knowledge base.
+	ListRunbooks(context.Context, *connect.Request[v1.ListRunbooksRequest]) (*connect.Response[v1.ListRunbooksResponse], error)
+	DeleteRunbook(context.Context, *connect.Request[v1.DeleteRunbookRequest]) (*connect.Response[v1.DeleteRunbookResponse], error)
+	// DistillRunbook distills a runbook from a session now (or updates the one it
+	// produced before). Nodes also do this on their own after turns that changed
+	// something, unless disable_auto_runbooks is set.
+	DistillRunbook(context.Context, *connect.Request[v1.DistillRunbookRequest]) (*connect.Response[v1.DistillRunbookResponse], error)
 }
 
 // NewAgentServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -402,6 +462,25 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	agentServiceListRunbooksHandler := connect.NewUnaryHandler(
+		AgentServiceListRunbooksProcedure,
+		svc.ListRunbooks,
+		connect.WithSchema(agentServiceMethods.ByName("ListRunbooks")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceDeleteRunbookHandler := connect.NewUnaryHandler(
+		AgentServiceDeleteRunbookProcedure,
+		svc.DeleteRunbook,
+		connect.WithSchema(agentServiceMethods.ByName("DeleteRunbook")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceDistillRunbookHandler := connect.NewUnaryHandler(
+		AgentServiceDistillRunbookProcedure,
+		svc.DistillRunbook,
+		connect.WithSchema(agentServiceMethods.ByName("DistillRunbook")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/teletype.v1.AgentService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AgentServiceListModelsProcedure:
@@ -430,6 +509,12 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 			agentServiceDeleteSpecialistHandler.ServeHTTP(w, r)
 		case AgentServiceListMemoriesProcedure:
 			agentServiceListMemoriesHandler.ServeHTTP(w, r)
+		case AgentServiceListRunbooksProcedure:
+			agentServiceListRunbooksHandler.ServeHTTP(w, r)
+		case AgentServiceDeleteRunbookProcedure:
+			agentServiceDeleteRunbookHandler.ServeHTTP(w, r)
+		case AgentServiceDistillRunbookProcedure:
+			agentServiceDistillRunbookHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -489,4 +574,16 @@ func (UnimplementedAgentServiceHandler) DeleteSpecialist(context.Context, *conne
 
 func (UnimplementedAgentServiceHandler) ListMemories(context.Context, *connect.Request[v1.ListMemoriesRequest]) (*connect.Response[v1.ListMemoriesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("teletype.v1.AgentService.ListMemories is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) ListRunbooks(context.Context, *connect.Request[v1.ListRunbooksRequest]) (*connect.Response[v1.ListRunbooksResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("teletype.v1.AgentService.ListRunbooks is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) DeleteRunbook(context.Context, *connect.Request[v1.DeleteRunbookRequest]) (*connect.Response[v1.DeleteRunbookResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("teletype.v1.AgentService.DeleteRunbook is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) DistillRunbook(context.Context, *connect.Request[v1.DistillRunbookRequest]) (*connect.Response[v1.DistillRunbookResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("teletype.v1.AgentService.DistillRunbook is not implemented"))
 }

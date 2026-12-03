@@ -86,6 +86,11 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 			return fmt.Errorf("router_model: %w", err)
 		}
 	}
+	if cfg.RunbookModel != "" {
+		if _, _, err := providers.Resolve(cfg.RunbookModel); err != nil {
+			return fmt.Errorf("runbook_model: %w", err)
+		}
+	}
 	workDir := cfg.WorkDir
 	if workDir == "" {
 		if workDir, err = os.UserHomeDir(); err != nil {
@@ -98,22 +103,24 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	}
 	defer sessions.Close()
 	agents, err := agent.NewManager(agent.Config{
-		Store:        sessions,
-		KB:           store,
-		Providers:    providers,
-		DefaultModel: defaultModel,
-		Effort:       cfg.Effort,
-		WorkDir:      workDir,
-		Tools:        tools.Default(),
-		Policy:       policy.Rules{Allow: cfg.Policy.Allow, Ask: cfg.Policy.Ask, Deny: cfg.Policy.Deny},
-		NodeName:     cfg.Name,
-		OnAppend:     peers.NotifyPeers,
-		Self:         specialist.Node{ID: ident.ID(), Name: cfg.Name, Capabilities: capabilities},
-		Members:      memberNodes(peers, ident.ID(), cfg.Name, capabilities),
-		RouterModel:  cfg.RouterModel,
-		RemotePolicy: policy.Rules{Allow: cfg.RemotePolicy.Allow, Ask: cfg.RemotePolicy.Ask, Deny: cfg.RemotePolicy.Deny},
-		Remote:       &api.PeerSessions{Peers: peers, Store: sessions},
-		Log:          log.With("component", "agent"),
+		Store:               sessions,
+		KB:                  store,
+		Providers:           providers,
+		DefaultModel:        defaultModel,
+		Effort:              cfg.Effort,
+		WorkDir:             workDir,
+		Tools:               tools.Default(),
+		Policy:              policy.Rules{Allow: cfg.Policy.Allow, Ask: cfg.Policy.Ask, Deny: cfg.Policy.Deny},
+		NodeName:            cfg.Name,
+		OnAppend:            peers.NotifyPeers,
+		Self:                specialist.Node{ID: ident.ID(), Name: cfg.Name, Capabilities: capabilities},
+		Members:             memberNodes(peers, ident.ID(), cfg.Name, capabilities),
+		RouterModel:         cfg.RouterModel,
+		RemotePolicy:        policy.Rules{Allow: cfg.RemotePolicy.Allow, Ask: cfg.RemotePolicy.Ask, Deny: cfg.RemotePolicy.Deny},
+		Remote:              &api.PeerSessions{Peers: peers, Store: sessions},
+		RunbookModel:        cfg.RunbookModel,
+		DisableAutoRunbooks: cfg.DisableAutoRunbooks,
+		Log:                 log.With("component", "agent"),
 	})
 	if err != nil {
 		return err

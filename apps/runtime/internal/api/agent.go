@@ -17,6 +17,7 @@ import (
 	"github.com/ascii-computer/teletype/apps/runtime/internal/llm"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/peer"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/policy"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/runbook"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/specialist"
 )
 
@@ -48,9 +49,9 @@ func agentError(err error) error {
 	switch {
 	case errors.As(err, &ce):
 		return err // already an RPC error (e.g. from another node)
-	case errors.Is(err, agent.ErrNotFound), errors.Is(err, agent.ErrNoApproval), errors.Is(err, specialist.ErrNotFound):
+	case errors.Is(err, agent.ErrNotFound), errors.Is(err, agent.ErrNoApproval), errors.Is(err, specialist.ErrNotFound), errors.Is(err, runbook.ErrNotFound):
 		return connect.NewError(connect.CodeNotFound, err)
-	case errors.Is(err, agent.ErrBusy), errors.As(err, &placement), errors.Is(err, agent.ErrTooDeep):
+	case errors.Is(err, agent.ErrBusy), errors.As(err, &placement), errors.Is(err, agent.ErrTooDeep), errors.Is(err, agent.ErrDistilling):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	case errors.Is(err, agent.ErrEmpty), errors.Is(err, llm.ErrUnknownProvider), errors.Is(err, specialist.ErrInvalid):
 		return connect.NewError(connect.CodeInvalidArgument, err)
@@ -122,6 +123,7 @@ var eventKinds = map[agent.EventKind]teletypev1.EventKind{
 	agent.EventTextDelta:     teletypev1.EventKind_EVENT_KIND_TEXT_DELTA,
 	agent.EventThinkingDelta: teletypev1.EventKind_EVENT_KIND_THINKING_DELTA,
 	agent.EventDelegation:    teletypev1.EventKind_EVENT_KIND_DELEGATION,
+	agent.EventRunbook:       teletypev1.EventKind_EVENT_KIND_RUNBOOK,
 }
 
 var decisions = map[policy.Decision]teletypev1.Decision{

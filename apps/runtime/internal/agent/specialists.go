@@ -328,18 +328,21 @@ func (s *session) prepare(ctx context.Context) (*turnSetup, error) {
 		}
 	}
 	s.mu.Lock()
-	loaded, mem := s.memoryLoaded, s.memory
+	loaded, mem, books := s.memoryLoaded, s.memory, s.runbooks
 	s.mu.Unlock()
 	if !loaded {
 		var err error
 		if mem, err = m.memoryBlock(ctx, s.info.Specialist); err != nil {
 			return nil, err
 		}
+		if books, err = m.runbookIndex(ctx); err != nil {
+			return nil, err
+		}
 		s.mu.Lock()
-		s.memory, s.memoryLoaded = mem, true
+		s.memory, s.runbooks, s.memoryLoaded = mem, books, true
 		s.mu.Unlock()
 	}
-	rt.system = m.systemPrompt(s.info, spec, mem, team)
+	rt.system = m.systemPrompt(s.info, spec, mem, team, books)
 	return rt, nil
 }
 

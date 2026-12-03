@@ -38,6 +38,8 @@ const (
 	// EventDelegation: the delegate tool started a session (see Via); Text is "task"
 	// or "tool".
 	EventDelegation EventKind = "delegation"
+	// EventRunbook: a runbook was distilled from the session; Text names it.
+	EventRunbook EventKind = "runbook"
 )
 
 // Event is one entry in a session's history. Delta events are live-only (Seq 0).
@@ -110,7 +112,11 @@ type Config struct {
 	// Remote reaches sessions on other nodes, for delegating to specialists that
 	// can't run here. Optional.
 	Remote Remote
-	Log    *slog.Logger
+	// RunbookModel distills runbooks from sessions (default: the session's model).
+	RunbookModel string
+	// DisableAutoRunbooks stops distilling runbooks after turns that changed something.
+	DisableAutoRunbooks bool
+	Log                 *slog.Logger
 }
 
 // Manager owns this node's sessions.
@@ -123,7 +129,9 @@ type Manager struct {
 
 	mu   sync.Mutex
 	live map[string]*session
-	wg   sync.WaitGroup
+	// distilling marks sessions whose runbook is being distilled.
+	distilling map[string]bool
+	wg         sync.WaitGroup
 }
 
 type approval struct{ approve, always bool }
@@ -146,6 +154,13 @@ type session struct {
 	// so the prompt stays byte-stable (and cached) while new notes are saved.
 	memory       string
 	memoryLoaded bool
+	// runbooks is the runbook index of the system prompt, read with memory.
+	runbooks string
+	// changed is set when the current turn ran a tool that changes things; lastKind
+	// and lastText describe the last stored event (how the turn ended).
+	changed  bool
+	lastKind EventKind
+	lastText string
 }
 
 // NewManager creates a Manager. Sessions a previous run left mid-turn are marked
@@ -164,7 +179,7 @@ func NewManager(cfg Config) (*Manager, error) {
 		cfg.Tools = tools.Default()
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	m := &Manager{cfg: cfg, log: cfg.Log, ctx: ctx, cancel: cancel, live: map[string]*session{}}
+	m := &Manager{cfg: cfg, log: cfg.Log, ctx: ctx, cancel: cancel, live: map[string]*session{}, distilling: map[string]bool{}}
 	ids, err := cfg.Store.unfinished(ctx)
 	if err != nil {
 		cancel()
@@ -344,7 +359,10 @@ func (m *Manager) Send(ctx context.Context, id, text string) error {
 		return err
 	}
 	s.emit(Event{Kind: EventUser, Text: text})
-	s.launch(turnCtx, cancel, s.runTurn)
+	s.launch(turnCtx, cancel, func(ctx context.Context) {
+		s.runTurn(ctx)
+		m.afterTurn(s)
+	})
 	return nil
 }
 
@@ -492,6 +510,7 @@ func (s *session) emit(ev Event) {
 	if ev.Kind != EventTextDelta && ev.Kind != EventThinkingDelta {
 		s.seq++
 		ev.Seq = s.seq
+		s.lastKind, s.lastText = ev.Kind, ev.Text
 		if err := s.m.cfg.Store.appendEvent(context.Background(), s.info.ID, ev); err != nil {
 			s.m.log.Error("storing session event", "session", s.info.ID, "err", err)
 		}
@@ -741,6 +760,11 @@ func (s *session) callTool(ctx context.Context, env *tools.Env, rt *turnSetup, t
 			return fail(out + "\n" + err.Error())
 		}
 		return fail(err.Error())
+	}
+	if m.changes(tool.Name) {
+		s.mu.Lock()
+		s.changed = true
+		s.mu.Unlock()
 	}
 	s.emit(Event{Kind: EventToolResult, CallID: tu.ID, Tool: tu.Name, Text: out})
 	return llm.Block{Type: llm.BlockToolResult, ToolUseID: tu.ID, Text: out}
