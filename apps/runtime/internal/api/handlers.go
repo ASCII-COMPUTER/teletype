@@ -10,11 +10,11 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	teletypev1 "github.com/ascii-comuter/teletype/apps/runtime/gen/teletype/v1"
-	"github.com/ascii-comuter/teletype/apps/runtime/gen/teletype/v1/teletypev1connect"
-	"github.com/ascii-comuter/teletype/apps/runtime/internal/identity"
-	"github.com/ascii-comuter/teletype/apps/runtime/internal/kb"
-	"github.com/ascii-comuter/teletype/apps/runtime/internal/version"
+	teletypev1 "github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1"
+	"github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1/teletypev1connect"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/identity"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/kb"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/version"
 )
 
 // NodeService answers questions about this node.

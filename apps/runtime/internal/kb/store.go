@@ -13,7 +13,7 @@ import (
 
 	_ "modernc.org/sqlite" // pure-Go SQLite driver, registered as "sqlite"
 
-	"github.com/ascii-comuter/teletype/apps/runtime/internal/identity"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/identity"
 )
 
 // Errors returned by Ingest.

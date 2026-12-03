@@ -3,9 +3,9 @@ package api
 import (
 	"fmt"
 
-	teletypev1 "github.com/ascii-comuter/teletype/apps/runtime/gen/teletype/v1"
-	"github.com/ascii-comuter/teletype/apps/runtime/internal/identity"
-	"github.com/ascii-comuter/teletype/apps/runtime/internal/kb"
+	teletypev1 "github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/identity"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/kb"
 )
 
 // EntryToProto converts a KB entry to its wire form.

@@ -11,12 +11,12 @@ import (
 	"os"
 	"time"
 
-	"github.com/ascii-comuter/teletype/apps/runtime/internal/api"
-	"github.com/ascii-comuter/teletype/apps/runtime/internal/config"
-	"github.com/ascii-comuter/teletype/apps/runtime/internal/identity"
-	"github.com/ascii-comuter/teletype/apps/runtime/internal/kb"
-	"github.com/ascii-comuter/teletype/apps/runtime/internal/version"
-	"github.com/ascii-comuter/teletype/apps/runtime/internal/webui"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/api"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/config"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/identity"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/kb"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/version"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/webui"
 )
 
 // Run starts the node and blocks until ctx is cancelled.

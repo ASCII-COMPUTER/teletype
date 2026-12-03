@@ -4,7 +4,7 @@ package version
 import "runtime/debug"
 
 // Version is set at release build time with
-// -ldflags "-X github.com/ascii-comuter/teletype/apps/runtime/internal/version.Version=v1.2.3".
+// -ldflags "-X github.com/ascii-computer/teletype/apps/runtime/internal/version.Version=v1.2.3".
 var Version = ""
 
 // String returns the release version, or a dev version derived from VCS info.

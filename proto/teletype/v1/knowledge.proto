@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package teletype.v1;
 
-option go_package = "github.com/ascii-comuter/teletype/apps/runtime/gen/teletype/v1;teletypev1";
+option go_package = "github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1;teletypev1";
 
 // KnowledgeService exposes the shared knowledge base.
 //

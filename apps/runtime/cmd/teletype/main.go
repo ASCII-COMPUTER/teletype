@@ -19,13 +19,13 @@ import (
 
 	"connectrpc.com/connect"
 
-	teletypev1 "github.com/ascii-comuter/teletype/apps/runtime/gen/teletype/v1"
-	"github.com/ascii-comuter/teletype/apps/runtime/gen/teletype/v1/teletypev1connect"
-	"github.com/ascii-comuter/teletype/apps/runtime/internal/config"
-	"github.com/ascii-comuter/teletype/apps/runtime/internal/daemon"
-	"github.com/ascii-comuter/teletype/apps/runtime/internal/identity"
-	"github.com/ascii-comuter/teletype/apps/runtime/internal/kb"
-	"github.com/ascii-comuter/teletype/apps/runtime/internal/version"
+	teletypev1 "github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1"
+	"github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1/teletypev1connect"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/config"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/daemon"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/identity"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/kb"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/version"
 )
 
 const usage = `teletype: an AI agent that runs on all your machines.

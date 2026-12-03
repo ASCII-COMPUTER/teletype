@@ -205,7 +205,7 @@ const file_teletype_v1_node_proto_rawDesc = "" +
 	"\x13GetNodeInfoResponse\x12)\n" +
 	"\x04node\x18\x01 \x01(\v2\x15.teletype.v1.NodeInfoR\x04node2d\n" +
 	"\vNodeService\x12U\n" +
-	"\vGetNodeInfo\x12\x1f.teletype.v1.GetNodeInfoRequest\x1a .teletype.v1.GetNodeInfoResponse\"\x03\x90\x02\x01BKZIgithub.com/ascii-comuter/teletype/apps/runtime/gen/teletype/v1;teletypev1b\x06proto3"
+	"\vGetNodeInfo\x12\x1f.teletype.v1.GetNodeInfoRequest\x1a .teletype.v1.GetNodeInfoResponse\"\x03\x90\x02\x01BLZJgithub.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1;teletypev1b\x06proto3"
 
 var (
 	file_teletype_v1_node_proto_rawDescOnce sync.Once

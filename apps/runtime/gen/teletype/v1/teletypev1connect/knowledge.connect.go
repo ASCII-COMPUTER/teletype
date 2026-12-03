@@ -8,7 +8,7 @@ import (
 	connect "connectrpc.com/connect"
 	context "context"
 	errors "errors"
-	v1 "github.com/ascii-comuter/teletype/apps/runtime/gen/teletype/v1"
+	v1 "github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1"
 	http "net/http"
 	strings "strings"
 )

@@ -566,7 +566,7 @@ const file_teletype_v1_knowledge_proto_rawDesc = "" +
 	"\x06Append\x12\x1a.teletype.v1.AppendRequest\x1a\x1b.teletype.v1.AppendResponse\x12@\n" +
 	"\x04List\x12\x18.teletype.v1.ListRequest\x1a\x19.teletype.v1.ListResponse\"\x03\x90\x02\x01\x12O\n" +
 	"\tGetStatus\x12\x1d.teletype.v1.GetStatusRequest\x1a\x1e.teletype.v1.GetStatusResponse\"\x03\x90\x02\x01\x12@\n" +
-	"\x04Pull\x12\x18.teletype.v1.PullRequest\x1a\x19.teletype.v1.PullResponse\"\x03\x90\x02\x01BKZIgithub.com/ascii-comuter/teletype/apps/runtime/gen/teletype/v1;teletypev1b\x06proto3"
+	"\x04Pull\x12\x18.teletype.v1.PullRequest\x1a\x19.teletype.v1.PullResponse\"\x03\x90\x02\x01BLZJgithub.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1;teletypev1b\x06proto3"
 
 var (
 	file_teletype_v1_knowledge_proto_rawDescOnce sync.Once

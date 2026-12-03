@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/ascii-comuter/teletype/apps/runtime/gen/teletype/v1/teletypev1connect"
+	"github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1/teletypev1connect"
 )
 
 // NewHandler builds the HTTP handler: Connect services, a health check, and the web UI

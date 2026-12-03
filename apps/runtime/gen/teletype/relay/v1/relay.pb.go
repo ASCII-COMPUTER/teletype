@@ -164,7 +164,7 @@ const file_teletype_relay_v1_relay_proto_rawDesc = "" +
 	"RelayError\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12\x12\n" +
-	"\x04peer\x18\x03 \x01(\tR\x04peerBNZLgithub.com/ascii-comuter/teletype/apps/runtime/gen/teletype/relay/v1;relayv1b\x06proto3"
+	"\x04peer\x18\x03 \x01(\tR\x04peerBOZMgithub.com/ascii-computer/teletype/apps/runtime/gen/teletype/relay/v1;relayv1b\x06proto3"
 
 var (
 	file_teletype_relay_v1_relay_proto_rawDescOnce sync.Once

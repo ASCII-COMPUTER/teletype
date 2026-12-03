@@ -4,7 +4,7 @@ package teletype.v1;
 
 import "google/protobuf/timestamp.proto";
 
-option go_package = "github.com/ascii-comuter/teletype/apps/runtime/gen/teletype/v1;teletypev1";
+option go_package = "github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1;teletypev1";
 
 // NodeService describes the node a client is connected to.
 service NodeService {

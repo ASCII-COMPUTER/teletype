@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ascii-comuter/teletype/apps/runtime/internal/identity"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/identity"
 )
 
 func newNode(t *testing.T, seed byte) *Store {

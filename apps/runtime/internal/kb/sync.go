@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/ascii-comuter/teletype/apps/runtime/internal/identity"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/identity"
 )
 
 // Source is anything entries can be pulled from: a local Store, or a peer reached over

@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package teletype.relay.v1;
 
-option go_package = "github.com/ascii-comuter/teletype/apps/runtime/gen/teletype/relay/v1;relayv1";
+option go_package = "github.com/ascii-computer/teletype/apps/runtime/gen/teletype/relay/v1;relayv1";
 
 // The relay is a dumb, end-to-end-blind forwarder. Nodes keep an outbound WebSocket to
 // it at:

@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file teletype/relay/v1/relay.proto.
  */
 export const file_teletype_relay_v1_relay: GenFile = /*@__PURE__*/
-  fileDesc("Ch10ZWxldHlwZS9yZWxheS92MS9yZWxheS5wcm90bxIRdGVsZXR5cGUucmVsYXkudjEiJgoFRnJhbWUSDAoEcGVlchgBIAEoCRIPCgdwYXlsb2FkGAIgASgMIjkKClJlbGF5RXJyb3ISDAoEY29kZRgBIAEoCRIPCgdtZXNzYWdlGAIgASgJEgwKBHBlZXIYAyABKAlCTlpMZ2l0aHViLmNvbS9hc2NpaS1jb211dGVyL3RlbGV0eXBlL2FwcHMvcnVudGltZS9nZW4vdGVsZXR5cGUvcmVsYXkvdjE7cmVsYXl2MWIGcHJvdG8z");
+  fileDesc("Ch10ZWxldHlwZS9yZWxheS92MS9yZWxheS5wcm90bxIRdGVsZXR5cGUucmVsYXkudjEiJgoFRnJhbWUSDAoEcGVlchgBIAEoCRIPCgdwYXlsb2FkGAIgASgMIjkKClJlbGF5RXJyb3ISDAoEY29kZRgBIAEoCRIPCgdtZXNzYWdlGAIgASgJEgwKBHBlZXIYAyABKAlCT1pNZ2l0aHViLmNvbS9hc2NpaS1jb21wdXRlci90ZWxldHlwZS9hcHBzL3J1bnRpbWUvZ2VuL3RlbGV0eXBlL3JlbGF5L3YxO3JlbGF5djFiBnByb3RvMw");
 
 /**
  * The relay is a dumb, end-to-end-blind forwarder. Nodes keep an outbound WebSocket to

@@ -1,4 +1,4 @@
-module github.com/ascii-comuter/teletype/apps/runtime
+module github.com/ascii-computer/teletype/apps/runtime
 
 go 1.27.4
 
