@@ -57,6 +57,8 @@ type meshNode struct {
 	peers  *peer.Manager
 	agents *agent.Manager
 	api    teletypev1connect.AgentServiceClient
+	// url is the node's local API (with the MCP bridge at MCPPath).
+	url string
 }
 
 func startMeshNode(t *testing.T, seed byte, name string, caps []string, refuse bool) *meshNode {
@@ -136,6 +138,7 @@ func startMeshNodeWith(t *testing.T, o meshOpts) *meshNode {
 
 	mux := http.NewServeMux()
 	mux.Handle(teletypev1connect.NewAgentServiceHandler(&AgentService{Agents: agents, Self: ident.ID(), SelfName: name, Peers: peers}))
+	mux.Handle(MCPPath, NewMCP(agents))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(func() {
 		srv.Close()
@@ -145,7 +148,7 @@ func startMeshNodeWith(t *testing.T, o meshOpts) *meshNode {
 		sessions.Close()
 		store.Close()
 	})
-	return &meshNode{id: ident.ID(), kb: store, peers: peers, agents: agents, api: teletypev1connect.NewAgentServiceClient(srv.Client(), srv.URL)}
+	return &meshNode{id: ident.ID(), kb: store, peers: peers, agents: agents, api: teletypev1connect.NewAgentServiceClient(srv.Client(), srv.URL), url: srv.URL}
 }
 
 func waitUntil(t *testing.T, what string, cond func() bool) {

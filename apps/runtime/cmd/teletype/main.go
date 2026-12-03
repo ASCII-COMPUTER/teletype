@@ -39,6 +39,7 @@ Usage:
   teletype sessions                                                list recent agent sessions
   teletype specialist ls|show|put|rm|memory                        manage specialists (permanent agents)
   teletype runbook ls|show|distill|rm                              runbooks distilled from sessions
+  teletype mcp [@SPECIALIST]                                       serve this node's tools to an MCP client over stdio
   teletype status                                                  show node + knowledge base status
   teletype invite [--ttl 15m]                                      create a one-time invite code
   teletype join CODE                                               join another node's network
@@ -75,6 +76,8 @@ func main() {
 		err = runSpecialist(ctx, args)
 	case "runbook", "runbooks":
 		err = runRunbook(ctx, args)
+	case "mcp":
+		err = runMCP(ctx, args)
 	case "sessions":
 		err = runSessions(ctx)
 	case "daemon":

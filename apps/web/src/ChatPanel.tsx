@@ -5,7 +5,7 @@ import { agentClient } from "./api.ts";
 import { SpecialistPanel } from "./SpecialistPanel.tsx";
 
 function errorText(err: unknown): string {
-  return err instanceof ConnectError ? err.rawMessage : String(err);
+  return err instanceof ConnectError ? err.rawMessage : err instanceof Error ? err.message : String(err);
 }
 
 function statusLabel(s: SessionStatus | undefined): string {
@@ -398,7 +398,8 @@ function Conversation({
             <>
               {session.specialist ? `@${session.specialist}` : "general agent"}
               {session.delegation ? ` (delegated by session ${session.delegation.parentSession})` : ""}
-              {session.originNode && session.nodeName ? ` on ${session.nodeName}` : ""} · {session.model} ·{" "}
+              {session.originNode && session.nodeName ? ` on ${session.nodeName}` : ""} ·{" "}
+              {clientName(session.model) !== undefined ? `driven by MCP client ${clientName(session.model) || "(unnamed)"}` : session.model} ·{" "}
               <code>{session.workdir}</code> ·{" "}
               {statusLabel(session.status)}
             </>
@@ -440,7 +441,11 @@ function Conversation({
       </div>
       {error && <p className="error">{error}</p>}
       <Composer
-        placeholder="Reply, or @specialist to start a new session with one…"
+        placeholder={
+          session && clientName(session.model) !== undefined
+            ? "An MCP client drives this session; approve its calls above, or @specialist to start a new session…"
+            : "Reply, or @specialist to start a new session with one…"
+        }
         busy={busy}
         onStop={async () => {
           try {
@@ -455,6 +460,11 @@ function Conversation({
             if (MENTION.test(text)) {
               await onStart(text);
               return;
+            }
+            if (session && clientName(session.model) !== undefined) {
+              throw new Error(
+                "This session is driven by an MCP client, so it doesn't take messages. Start a new session with @specialist instead.",
+              );
             }
             await agentClient.sendMessage({ sessionId, text });
             setError(undefined);
@@ -628,4 +638,10 @@ function Composer({
       )}
     </form>
   );
+}
+
+/** clientName returns the MCP client driving a session ("mcp:<client>" models), or undefined. */
+function clientName(model: string): string | undefined {
+  if (model === "mcp") return "";
+  return model.startsWith("mcp:") ? model.slice(4) : undefined;
 }

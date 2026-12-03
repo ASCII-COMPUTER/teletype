@@ -122,6 +122,17 @@ teletype runbook distill SESSION        # distill one now (or update it)
 Set `"runbook_model"` to distill with a cheaper model, or `"disable_auto_runbooks": true`
 to only distill on request.
 
+Other agents can use the network too. Each node serves an **MCP bridge** that gives any MCP
+client the shared knowledge base, memory and delegation to your specialists:
+
+```sh
+claude mcp add --transport http teletype http://127.0.0.1:7340/mcp   # Claude Code
+claude mcp add teletype -- teletype mcp @netadmin                     # stdio, as a specialist
+```
+
+A client's calls run in a session of their own (model `mcp:<client>`). The node's policy
+applies to them, and calls that need approval wait for it in the web UI's Chat tab.
+
 Link two nodes so they share one knowledge base:
 
 ```sh

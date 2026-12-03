@@ -197,6 +197,31 @@ clearly allowed path.
 External harnesses get TELETYPE's features (KB, peers, delegation) through an **MCP server
 the runtime exposes**. Their permission prompts are routed into TELETYPE's policy engine.
 
+#### The MCP bridge
+
+`internal/mcp` is a small MCP server (tools only). It uses the Streamable HTTP transport and
+answers each request with one JSON response, never a stream. The node serves it at `/mcp` on
+its local API; `teletype mcp [@specialist]` is a stdio proxy to it for clients that only
+speak stdio.
+
+- **Tools:** `kb_search`, `kb_record`, `memory_save` and `delegate`, narrowed like a
+  session's (by the specialist and the policy). Clients bring their own files and shell.
+- **Instructions:** returned at `initialize`. They cover how to use the knowledge base,
+  the specialist's instructions, the team, the runbook index and memory.
+- **Sessions:** a client's calls run in a session of their own, created at its first call:
+  - its model is `mcp:<client>`;
+  - it takes no messages;
+  - every call goes through the node's policy, asks for approval in TELETYPE's surfaces, and
+    is audited (with `client`);
+  - delegations from it carry its full permissions, not just the bridged tools.
+- **Transport:**
+  - Sessions are keyed by `Mcp-Session-Id`. An unknown ID gets 404, so the client (or the
+    proxy) re-initializes after a daemon restart.
+  - `notifications/cancelled` cancels a running call.
+  - Requests from browser pages of other origins are refused, as are non-loopback `Host`
+    headers.
+  - Idle sessions expire after a day.
+
 Local models are a node capability: a GPU box running Ollama can serve inference over the
 network to specialists on other nodes.
 
@@ -412,7 +437,10 @@ exists only in the cloud code.
    - ✅ Part 1: remote sessions (start, drive and approve sessions on other nodes; `@routing` across nodes).
    - ✅ Part 2: delegation (delegated tasks and direct tool calls, here or on other nodes, with the requester's permissions).
    - ✅ Part 3: runbook distillation, and the first end-to-end demo.
-4. **External harnesses:** harness-host with Claude Code + Codex, MCP bridge.
+4. **External harnesses:**
+   - ✅ Part 1: the MCP bridge (TELETYPE's knowledge base, memory and delegation for any MCP client).
+   - Part 2: harness-host with Claude Code (Agent SDK), permission prompts routed into the policy engine.
+   - Part 3: Codex (`codex app-server`).
 5. **Surfaces:** desktop (Tauri), mobile (Expo) with push approvals.
 6. **Cloud:** control plane, entitlements, billing, encrypted backups.
 

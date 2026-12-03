@@ -285,6 +285,13 @@ type turnSetup struct {
 	policy policy.Rules
 	// preapproved: the user approved this turn's direct tool call before it started.
 	preapproved bool
+	// spec is the session's specialist (nil for the general agent); team lists the
+	// specialists it can delegate to.
+	spec *specialist.Spec
+	team string
+	// permitted is every tool the session may use. It's tools, unless a caller narrows
+	// what it offers (the bridge offers some); delegation passes it on.
+	permitted *tools.Set
 }
 
 func (s *session) prepare(ctx context.Context) (*turnSetup, error) {
@@ -342,6 +349,7 @@ func (s *session) prepare(ctx context.Context) (*turnSetup, error) {
 		s.memory, s.runbooks, s.memoryLoaded = mem, books, true
 		s.mu.Unlock()
 	}
+	rt.spec, rt.team, rt.permitted = spec, team, rt.tools
 	rt.system = m.systemPrompt(s.info, spec, mem, team, books)
 	return rt, nil
 }

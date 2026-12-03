@@ -170,6 +170,9 @@ func (m *Manager) DistillRunbook(ctx context.Context, id string) (*runbook.Entry
 	spec := m.cfg.RunbookModel
 	if spec == "" {
 		spec = info.Model
+		if IsClientModel(spec) {
+			spec = m.cfg.DefaultModel // an MCP client's model isn't ours to call
+		}
 	}
 	provider, model, err := m.cfg.Providers.Resolve(spec)
 	if err != nil {

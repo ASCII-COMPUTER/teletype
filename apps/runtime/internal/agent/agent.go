@@ -148,8 +148,10 @@ type session struct {
 	// relays are delegated sessions' calls waiting for approval, by the call ID
 	// they have in this session.
 	relays map[string]relay
-	grants map[string]bool // tools approved for the rest of the session
-	subs   map[chan Update]struct{}
+	// external are bridged (MCP) calls running outside a turn, by call ID.
+	external map[string]context.CancelFunc
+	grants   map[string]bool // tools approved for the rest of the session
+	subs     map[chan Update]struct{}
 	// memory is the memory block of the system prompt, read once per loaded session
 	// so the prompt stays byte-stable (and cached) while new notes are saved.
 	memory       string
@@ -226,6 +228,8 @@ type CreateOptions struct {
 	Origin string
 	// Delegation is set when another session delegates this one.
 	Delegation *Delegation
+	// client: the session is for an MCP client (see OpenClient).
+	client bool
 }
 
 // Create starts a new, empty session.
@@ -246,8 +250,15 @@ func (m *Manager) Create(ctx context.Context, o CreateOptions) (Info, error) {
 	if model == "" {
 		model = m.cfg.DefaultModel
 	}
-	if _, _, err := m.cfg.Providers.Resolve(model); err != nil {
-		return Info{}, err
+	switch {
+	case IsClientModel(model):
+		if !o.client {
+			return Info{}, fmt.Errorf("%w: %q is reserved for MCP client sessions", llm.ErrUnknownProvider, ClientModel)
+		}
+	default:
+		if _, _, err := m.cfg.Providers.Resolve(model); err != nil {
+			return Info{}, err
+		}
 	}
 	workdir := o.WorkDir
 	if workdir == "" {
@@ -320,7 +331,7 @@ func (m *Manager) load(id string) (*session, error) {
 	}
 	s := &session{
 		m: m, info: info, seq: seq, messages: msgs,
-		pending: map[string]chan approval{}, relays: map[string]relay{}, grants: map[string]bool{}, subs: map[chan Update]struct{}{},
+		pending: map[string]chan approval{}, relays: map[string]relay{}, external: map[string]context.CancelFunc{}, grants: map[string]bool{}, subs: map[chan Update]struct{}{},
 	}
 	m.live[id] = s
 	return s, nil
@@ -335,6 +346,9 @@ func (m *Manager) Send(ctx context.Context, id, text string) error {
 	s, err := m.load(id)
 	if err != nil {
 		return err
+	}
+	if IsClientModel(s.info.Model) {
+		return ErrClientSession
 	}
 	turnCtx, cancel, err := s.claim()
 	if err != nil {
@@ -447,6 +461,9 @@ func (m *Manager) Cancel(id string) error {
 	}
 	s.mu.Lock()
 	cancel := s.cancel
+	for _, c := range s.external {
+		c()
+	}
 	s.mu.Unlock()
 	if cancel != nil {
 		cancel()
@@ -801,6 +818,9 @@ func (m *Manager) audit(in Info, tu llm.Block, d policy.Decision) {
 	}
 	if d := in.Delegation; d != nil {
 		rec["delegated_by"] = d.ParentSession
+	}
+	if IsClientModel(in.Model) {
+		rec["client"] = strings.TrimPrefix(strings.TrimPrefix(in.Model, ClientModel), ":")
 	}
 	payload, err := json.Marshal(rec)
 	if err != nil {

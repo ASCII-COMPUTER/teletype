@@ -178,7 +178,7 @@ func (s *session) delegate(ctx context.Context, rt *turnSetup, tu llm.Block, app
 				Ask:  append(slices.Clone(m.cfg.Policy.Ask), rt.policy.Ask...),
 				Deny: append(slices.Clone(m.cfg.Policy.Deny), rt.policy.Deny...),
 			},
-			Tools: rt.tools.Names(),
+			Tools: rt.permitted.Names(),
 		},
 	}
 	c, err := m.startChild(ctx, o)

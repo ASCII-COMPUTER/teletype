@@ -20,6 +20,9 @@ func NewHandler(node *NodeService, knowledge *KnowledgeService, network *Network
 	}
 	if agents != nil {
 		mux.Handle(teletypev1connect.NewAgentServiceHandler(agents))
+		if agents.Agents != nil {
+			mux.Handle(MCPPath, NewMCP(agents.Agents))
+		}
 	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
