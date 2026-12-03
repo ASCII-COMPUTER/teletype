@@ -26,7 +26,14 @@ CREATE TABLE IF NOT EXISTS sessions (
 	status     TEXT NOT NULL,
 	created_at INTEGER NOT NULL,
 	updated_at INTEGER NOT NULL,
-	specialist TEXT    NOT NULL DEFAULT ''
+	specialist TEXT    NOT NULL DEFAULT '',
+	origin     TEXT    NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS remote_sessions (
+	id         TEXT PRIMARY KEY,
+	node       TEXT    NOT NULL,
+	data       BLOB    NOT NULL,
+	updated_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS messages (
 	session_id TEXT    NOT NULL,
@@ -61,10 +68,12 @@ type Info struct {
 	Model string
 	// Specialist is the ID of the specialist the session runs as ("" for the general agent).
 	Specialist string
-	WorkDir    string
-	Status     Status
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	// Origin is the ID of the node that started the session, if it wasn't this one.
+	Origin    string
+	WorkDir   string
+	Status    Status
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 // Store persists sessions in SQLite.
@@ -95,21 +104,28 @@ func OpenStore(path string) (*Store, error) {
 
 // migrate brings databases created by older versions up to the current schema.
 func migrate(db *sql.DB) error {
-	var n int
-	err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('sessions') WHERE name = 'specialist'`).Scan(&n)
-	if err != nil || n > 0 {
-		return err
+	for _, col := range []string{"specialist", "origin"} {
+		var n int
+		if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('sessions') WHERE name = ?`, col).Scan(&n); err != nil {
+			return err
+		}
+		if n == 0 {
+			if _, err := db.Exec(`ALTER TABLE sessions ADD COLUMN ` + col + ` TEXT NOT NULL DEFAULT ''`); err != nil {
+				return err
+			}
+		}
 	}
-	_, err = db.Exec(`ALTER TABLE sessions ADD COLUMN specialist TEXT NOT NULL DEFAULT ''`)
-	return err
+	return nil
 }
+
+const infoColumns = `id, title, model, workdir, status, created_at, updated_at, specialist, origin`
 
 func (s *Store) Close() error { return s.db.Close() }
 
 func (s *Store) create(ctx context.Context, in Info) error {
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO sessions (id, title, model, workdir, status, created_at, updated_at, specialist) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		in.ID, in.Title, in.Model, in.WorkDir, string(in.Status), in.CreatedAt.UnixMilli(), in.UpdatedAt.UnixMilli(), in.Specialist)
+		`INSERT INTO sessions (`+infoColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		in.ID, in.Title, in.Model, in.WorkDir, string(in.Status), in.CreatedAt.UnixMilli(), in.UpdatedAt.UnixMilli(), in.Specialist, in.Origin)
 	return err
 }
 
@@ -128,7 +144,7 @@ func scanInfo(row interface{ Scan(...any) error }) (Info, error) {
 	var in Info
 	var status string
 	var created, updated int64
-	if err := row.Scan(&in.ID, &in.Title, &in.Model, &in.WorkDir, &status, &created, &updated, &in.Specialist); err != nil {
+	if err := row.Scan(&in.ID, &in.Title, &in.Model, &in.WorkDir, &status, &created, &updated, &in.Specialist, &in.Origin); err != nil {
 		return in, err
 	}
 	in.Status = Status(status)
@@ -138,16 +154,22 @@ func scanInfo(row interface{ Scan(...any) error }) (Info, error) {
 
 func (s *Store) get(ctx context.Context, id string) (Info, error) {
 	in, err := scanInfo(s.db.QueryRowContext(ctx,
-		`SELECT id, title, model, workdir, status, created_at, updated_at, specialist FROM sessions WHERE id = ?`, id))
+		`SELECT `+infoColumns+` FROM sessions WHERE id = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return in, ErrNotFound
 	}
 	return in, err
 }
 
-func (s *Store) list(ctx context.Context, limit int) ([]Info, error) {
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, title, model, workdir, status, created_at, updated_at, specialist FROM sessions ORDER BY updated_at DESC LIMIT ?`, limit)
+// list returns recent sessions; with origin set, only sessions that node started.
+func (s *Store) list(ctx context.Context, origin string, limit int) ([]Info, error) {
+	q := `SELECT ` + infoColumns + ` FROM sessions ORDER BY updated_at DESC LIMIT ?`
+	args := []any{limit}
+	if origin != "" {
+		q = `SELECT ` + infoColumns + ` FROM sessions WHERE origin = ? ORDER BY updated_at DESC LIMIT ?`
+		args = []any{origin, limit}
+	}
+	rows, err := s.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -245,4 +267,55 @@ func (s *Store) lastSeq(ctx context.Context, id string) (int64, error) {
 	var seq sql.NullInt64
 	err := s.db.QueryRowContext(ctx, `SELECT MAX(seq) FROM events WHERE session_id = ?`, id).Scan(&seq)
 	return seq.Int64, err
+}
+
+// RemoteRef points at a session this node started on another node. Data is the
+// session as that node last described it (opaque to this package).
+type RemoteRef struct {
+	ID        string
+	Node      string
+	Data      []byte
+	UpdatedAt time.Time
+}
+
+// PutRemote records or refreshes a reference to a session on another node.
+func (s *Store) PutRemote(ctx context.Context, r RemoteRef) error {
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO remote_sessions (id, node, data, updated_at) VALUES (?, ?, ?, ?)
+		 ON CONFLICT (id) DO UPDATE SET node = excluded.node, data = excluded.data, updated_at = excluded.updated_at`,
+		r.ID, r.Node, r.Data, r.UpdatedAt.UnixMilli())
+	return err
+}
+
+// Remote returns the reference for a session id, if it's a remote session.
+func (s *Store) Remote(ctx context.Context, id string) (RemoteRef, bool, error) {
+	var r RemoteRef
+	var updated int64
+	err := s.db.QueryRowContext(ctx, `SELECT id, node, data, updated_at FROM remote_sessions WHERE id = ?`, id).
+		Scan(&r.ID, &r.Node, &r.Data, &updated)
+	if errors.Is(err, sql.ErrNoRows) {
+		return r, false, nil
+	}
+	r.UpdatedAt = time.UnixMilli(updated)
+	return r, err == nil, err
+}
+
+// Remotes lists references to remote sessions, most recently active first.
+func (s *Store) Remotes(ctx context.Context, limit int) ([]RemoteRef, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, node, data, updated_at FROM remote_sessions ORDER BY updated_at DESC LIMIT ?`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []RemoteRef
+	for rows.Next() {
+		var r RemoteRef
+		var updated int64
+		if err := rows.Scan(&r.ID, &r.Node, &r.Data, &updated); err != nil {
+			return nil, err
+		}
+		r.UpdatedAt = time.UnixMilli(updated)
+		out = append(out, r)
+	}
+	return out, rows.Err()
 }

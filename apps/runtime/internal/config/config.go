@@ -61,6 +61,11 @@ type Config struct {
 	// RouterModel, if set, picks a specialist for new sessions that don't @mention one
 	// (a small, fast model is enough).
 	RouterModel string `json:"router_model,omitempty"`
+	// DisableRemoteSessions refuses agent sessions started by other nodes.
+	DisableRemoteSessions bool `json:"disable_remote_sessions,omitempty"`
+	// RemotePolicy tightens the policy for sessions other nodes start here (it can't
+	// loosen it), e.g. {"deny": ["shell"]}.
+	RemotePolicy Policy `json:"remote_policy,omitempty"`
 }
 
 // Provider configures a model provider.

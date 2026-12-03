@@ -20,6 +20,8 @@ type PlacementError struct {
 	Reason     string
 	// RunsOn names the nodes that could run it.
 	RunsOn []string
+	// Candidates are the other nodes that could run it, for forwarding the session.
+	Candidates []specialist.Node
 }
 
 func (e *PlacementError) Error() string {
@@ -145,8 +147,14 @@ func (m *Manager) placeHere(ctx context.Context, id string) (specialist.Def, err
 		return d, fmt.Errorf("%w: @%s", ErrUnknownSpecialist, id)
 	}
 	if ok, reason := d.RunsOn(m.cfg.Self); !ok {
-		v := m.view(d, m.members(ctx))
-		return d, &PlacementError{Specialist: id, Reason: reason, RunsOn: v.RunsOn}
+		nodes := m.members(ctx)
+		pe := &PlacementError{Specialist: id, Reason: reason, RunsOn: m.view(d, nodes).RunsOn}
+		for _, n := range nodes {
+			if ok, _ := d.RunsOn(n); ok && n.ID != m.cfg.Self.ID {
+				pe.Candidates = append(pe.Candidates, n)
+			}
+		}
+		return d, pe
 	}
 	return d, nil
 }
@@ -156,6 +164,9 @@ type StartOptions struct {
 	Text    string
 	Model   string
 	WorkDir string
+	// Origin is the node starting the session, if it isn't this one. Such sessions are
+	// only routed to specialists that run here.
+	Origin string
 }
 
 // Start creates a session for a first message and sends it. "@id ..." runs it as that
@@ -167,9 +178,9 @@ func (m *Manager) Start(ctx context.Context, o StartOptions) (Info, error) {
 		if rest == "" {
 			return Info{}, ErrEmpty
 		}
-		id = m.route(ctx, rest)
+		id = m.route(ctx, rest, o.Origin != "")
 	}
-	in, err := m.Create(ctx, CreateOptions{Model: o.Model, WorkDir: o.WorkDir, Specialist: id})
+	in, err := m.Create(ctx, CreateOptions{Model: o.Model, WorkDir: o.WorkDir, Specialist: id, Origin: o.Origin})
 	if err != nil {
 		return Info{}, err
 	}
@@ -192,7 +203,7 @@ const routerPrompt = `You route a person's request to one of their specialists (
 
 // route asks the router model which specialist should handle text. It returns "" for
 // the general agent, including when routing isn't configured or fails.
-func (m *Manager) route(ctx context.Context, text string) string {
+func (m *Manager) route(ctx context.Context, text string, hereOnly bool) string {
 	if m.cfg.RouterModel == "" || m.cfg.KB == nil {
 		return ""
 	}
@@ -202,8 +213,9 @@ func (m *Manager) route(ctx context.Context, text string) string {
 	}
 	var b strings.Builder
 	var ids []string
+	nodes := m.members(ctx)
 	for _, d := range defs {
-		if ok, _ := d.RunsOn(m.cfg.Self); !ok {
+		if v := m.view(d, nodes); !v.RunsHere && (hereOnly || len(v.RunsOn) == 0) {
 			continue
 		}
 		ids = append(ids, d.ID)
@@ -268,6 +280,15 @@ func (s *session) prepare(ctx context.Context) (*turnSetup, error) {
 			rt.tools = m.cfg.Tools.Filter(append(slices.Clone(spec.Tools), "memory_save"))
 		}
 		rt.policy = spec.Policy
+	}
+	if s.info.Origin != "" {
+		// Both lists only narrow the node's policy, so they combine by concatenation.
+		rp := m.cfg.RemotePolicy
+		rt.policy = policy.Rules{
+			Allow: append(slices.Clone(rt.policy.Allow), rp.Allow...),
+			Ask:   append(slices.Clone(rt.policy.Ask), rp.Ask...),
+			Deny:  append(slices.Clone(rt.policy.Deny), rp.Deny...),
+		}
 	}
 	s.mu.Lock()
 	loaded, mem := s.memoryLoaded, s.memory

@@ -108,6 +108,9 @@ type Manager struct {
 	// LAN discovery, guarded by mu.
 	lan     *lan.Discovery
 	lanSeen map[identity.NodeID]lanSighting
+
+	// services are extra handlers for members, added with Handle.
+	services []service
 }
 
 // New creates a Manager. Call Listen, then Run.
@@ -147,6 +150,9 @@ func (m *Manager) Listen() error {
 	path, h := teletypev1connect.NewPeerServiceHandler(handler{m})
 	mux := http.NewServeMux()
 	mux.Handle(path, h)
+	for _, s := range m.services {
+		mux.Handle(s.path, s.h)
+	}
 	m.srv = &http.Server{
 		Handler:           withPeerID(mux),
 		TLSConfig:         ServerConfig(m.cert),

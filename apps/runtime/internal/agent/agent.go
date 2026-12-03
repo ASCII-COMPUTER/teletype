@@ -91,7 +91,10 @@ type Config struct {
 	Members func(ctx context.Context) ([]specialist.Node, error)
 	// RouterModel, if set, picks a specialist for new sessions that don't @mention one.
 	RouterModel string
-	Log         *slog.Logger
+	// RemotePolicy tightens the policy for sessions other nodes start here. Like a
+	// specialist's policy, it can't loosen the node's own.
+	RemotePolicy policy.Rules
+	Log          *slog.Logger
 }
 
 // Manager owns this node's sessions.
@@ -185,6 +188,8 @@ type CreateOptions struct {
 	WorkDir string
 	// Specialist runs the session as that specialist.
 	Specialist string
+	// Origin is the node starting the session, if it isn't this one.
+	Origin string
 }
 
 // Create starts a new, empty session.
@@ -210,7 +215,7 @@ func (m *Manager) Create(ctx context.Context, o CreateOptions) (Info, error) {
 		workdir = m.cfg.WorkDir
 	}
 	now := time.Now()
-	in := Info{ID: newID(), Title: o.Title, Model: model, WorkDir: workdir, Specialist: o.Specialist, Status: StatusIdle, CreatedAt: now, UpdatedAt: now}
+	in := Info{ID: newID(), Title: o.Title, Model: model, WorkDir: workdir, Specialist: o.Specialist, Origin: o.Origin, Status: StatusIdle, CreatedAt: now, UpdatedAt: now}
 	if err := m.cfg.Store.create(ctx, in); err != nil {
 		return Info{}, err
 	}
@@ -219,11 +224,30 @@ func (m *Manager) Create(ctx context.Context, o CreateOptions) (Info, error) {
 
 // List returns recent sessions, most recently active first.
 func (m *Manager) List(ctx context.Context, limit int) ([]Info, error) {
+	return m.ListFrom(ctx, "", limit)
+}
+
+// ListFrom is List limited to sessions the origin node started ("" for all).
+func (m *Manager) ListFrom(ctx context.Context, origin string, limit int) ([]Info, error) {
 	if limit <= 0 || limit > 500 {
 		limit = 50
 	}
-	return m.cfg.Store.list(ctx, limit)
+	return m.cfg.Store.list(ctx, origin, limit)
 }
+
+// Info returns a session's current description.
+func (m *Manager) Info(id string) (Info, error) {
+	s, err := m.load(id)
+	if err != nil {
+		return Info{}, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.info, nil
+}
+
+// Sessions is the session store, which also keeps references to remote sessions.
+func (m *Manager) Sessions() *Store { return m.cfg.Store }
 
 // Get returns a session and its stored events.
 func (m *Manager) Get(ctx context.Context, id string) (Info, []Event, error) {
@@ -641,7 +665,7 @@ func (s *session) callTool(ctx context.Context, env *tools.Env, rt *turnSetup, t
 		s.emit(Event{Kind: EventApproval, CallID: tu.ID, Tool: tu.Name, Decision: decision})
 	}
 
-	m.audit(s.info.ID, tu, decision)
+	m.audit(s.info, tu, decision)
 	if decision == policy.Deny {
 		return fail("the user denied this call; ask them how to proceed or try something else")
 	}
@@ -665,7 +689,7 @@ func validJSON(b json.RawMessage) json.RawMessage {
 }
 
 // audit records a tool call in the knowledge base, where every node can see it.
-func (m *Manager) audit(sessionID string, tu llm.Block, d policy.Decision) {
+func (m *Manager) audit(in Info, tu llm.Block, d policy.Decision) {
 	if m.cfg.KB == nil {
 		return
 	}
@@ -673,12 +697,19 @@ func (m *Manager) audit(sessionID string, tu llm.Block, d policy.Decision) {
 	if len(input) > 512 {
 		input = input[:512] + "…"
 	}
-	payload, err := json.Marshal(map[string]any{
-		"session":  sessionID,
+	rec := map[string]any{
+		"session":  in.ID,
 		"tool":     tu.Name,
 		"input":    input,
 		"decision": d,
-	})
+	}
+	if in.Specialist != "" {
+		rec["specialist"] = in.Specialist
+	}
+	if in.Origin != "" {
+		rec["requested_by"] = in.Origin
+	}
+	payload, err := json.Marshal(rec)
 	if err != nil {
 		return
 	}

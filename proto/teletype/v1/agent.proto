@@ -69,6 +69,11 @@ message Session {
   google.protobuf.Timestamp updated_at = 7;
   // The specialist the session runs as; empty for the general agent.
   string specialist = 8;
+  // The node running the session.
+  string node_id = 9;
+  string node_name = 10;
+  // The node that started it, when that was another node.
+  string origin_node = 11;
 }
 
 enum EventKind {

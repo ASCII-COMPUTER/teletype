@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -323,6 +324,9 @@ func (u *chatUI) header(s *teletypev1.Session) {
 	if s.GetSpecialist() != "" {
 		who = "@" + s.GetSpecialist()
 	}
+	if s.GetOriginNode() != "" && s.GetNodeName() != "" {
+		who += " on " + s.GetNodeName() // started by one node, running on another
+	}
 	fmt.Println(u.paint(dim, fmt.Sprintf("session %s · %s · %s · %s", s.GetId(), who, s.GetModel(), s.GetWorkdir())))
 }
 
@@ -332,7 +336,7 @@ func (u *chatUI) start(ctx context.Context, text, model string) (*teletypev1.Ses
 	res, err := u.client.StartSession(ctx, connect.NewRequest(&teletypev1.StartSessionRequest{Text: text, Model: model}))
 	if err != nil {
 		var ce *connect.Error
-		if errors.As(err, &ce) && ce.Code() == connect.CodeUnavailable {
+		if errors.As(err, &ce) && ce.Code() == connect.CodeUnavailable && !connect.IsWireError(ce) {
 			return nil, fmt.Errorf("can't reach the daemon at %s: %w", apiAddr(), err)
 		}
 		return nil, err
@@ -436,14 +440,14 @@ func runSessions(ctx context.Context) error {
 		return nil
 	}
 	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "ID\tSTATUS\tAGENT\tMODEL\tTITLE")
+	fmt.Fprintln(tw, "ID\tSTATUS\tAGENT\tNODE\tMODEL\tTITLE")
 	for _, s := range res.Msg.GetSessions() {
 		status := strings.ToLower(strings.TrimPrefix(s.GetStatus().String(), "SESSION_STATUS_"))
 		who := "-"
 		if s.GetSpecialist() != "" {
 			who = "@" + s.GetSpecialist()
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", s.GetId(), status, who, s.GetModel(), s.GetTitle())
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", s.GetId(), status, who, cmp.Or(s.GetNodeName(), "-"), s.GetModel(), s.GetTitle())
 	}
 	return tw.Flush()
 }

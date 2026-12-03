@@ -96,6 +96,12 @@ OS, architecture and tools on the PATH, and you can add more with `"capabilities
 in `config.json`. Set `"router_model"` (a small, fast model) to have new chats without an
 `@mention` routed to the best specialist automatically.
 
+In a network of nodes, `@netadmin ...` on a laptop that can't run netadmin starts the
+session on a node that can. You follow and approve it from the laptop as usual, and
+`teletype sessions` shows where each one runs. The node running a session applies its own
+policy. Add `"remote_policy": {"deny": ["shell"]}` to tighten it for sessions other
+nodes start, or `"disable_remote_sessions": true` to refuse them.
+
 Link two nodes so they share one knowledge base:
 
 ```sh

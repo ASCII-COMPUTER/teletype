@@ -205,6 +205,7 @@ export function ChatPanel() {
                   <span className="session-meta">
                     <span className={s.status === SessionStatus.IDLE ? "dot dot-idle" : "dot"} />
                     {statusLabel(s.status)} · {s.specialist ? `@${s.specialist}` : s.model}
+                    {s.originNode && s.nodeName ? ` · on ${s.nodeName}` : ""}
                   </span>
                 </button>
               </li>
@@ -358,7 +359,9 @@ function Conversation({
         <div className="muted chat-sub">
           {session ? (
             <>
-              {session.specialist ? `@${session.specialist}` : "general agent"} · {session.model} · <code>{session.workdir}</code> ·{" "}
+              {session.specialist ? `@${session.specialist}` : "general agent"}
+              {session.originNode && session.nodeName ? ` on ${session.nodeName}` : ""} · {session.model} ·{" "}
+              <code>{session.workdir}</code> ·{" "}
               {statusLabel(session.status)}
             </>
           ) : (

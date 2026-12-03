@@ -219,7 +219,12 @@ type Session struct {
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	// The specialist the session runs as; empty for the general agent.
-	Specialist    string `protobuf:"bytes,8,opt,name=specialist,proto3" json:"specialist,omitempty"`
+	Specialist string `protobuf:"bytes,8,opt,name=specialist,proto3" json:"specialist,omitempty"`
+	// The node running the session.
+	NodeId   string `protobuf:"bytes,9,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	NodeName string `protobuf:"bytes,10,opt,name=node_name,json=nodeName,proto3" json:"node_name,omitempty"`
+	// The node that started it, when that was another node.
+	OriginNode    string `protobuf:"bytes,11,opt,name=origin_node,json=originNode,proto3" json:"origin_node,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -306,6 +311,27 @@ func (x *Session) GetUpdatedAt() *timestamppb.Timestamp {
 func (x *Session) GetSpecialist() string {
 	if x != nil {
 		return x.Specialist
+	}
+	return ""
+}
+
+func (x *Session) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *Session) GetNodeName() string {
+	if x != nil {
+		return x.NodeName
+	}
+	return ""
+}
+
+func (x *Session) GetOriginNode() string {
+	if x != nil {
+		return x.OriginNode
 	}
 	return ""
 }
@@ -2006,7 +2032,7 @@ var File_teletype_v1_agent_proto protoreflect.FileDescriptor
 
 const file_teletype_v1_agent_proto_rawDesc = "" +
 	"\n" +
-	"\x17teletype/v1/agent.proto\x12\vteletype.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa9\x02\n" +
+	"\x17teletype/v1/agent.proto\x12\vteletype.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x80\x03\n" +
 	"\aSession\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x14\n" +
@@ -2019,7 +2045,12 @@ const file_teletype_v1_agent_proto_rawDesc = "" +
 	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1e\n" +
 	"\n" +
 	"specialist\x18\b \x01(\tR\n" +
-	"specialist\"\xa9\x01\n" +
+	"specialist\x12\x17\n" +
+	"\anode_id\x18\t \x01(\tR\x06nodeId\x12\x1b\n" +
+	"\tnode_name\x18\n" +
+	" \x01(\tR\bnodeName\x12\x1f\n" +
+	"\vorigin_node\x18\v \x01(\tR\n" +
+	"originNode\"\xa9\x01\n" +
 	"\x05Usage\x12!\n" +
 	"\finput_tokens\x18\x01 \x01(\x03R\vinputTokens\x12#\n" +
 	"\routput_tokens\x18\x02 \x01(\x03R\foutputTokens\x12*\n" +

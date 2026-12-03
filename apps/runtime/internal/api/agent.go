@@ -11,21 +11,41 @@ import (
 	teletypev1 "github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1"
 	"github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1/teletypev1connect"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/agent"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/identity"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/llm"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/peer"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/policy"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/specialist"
 )
 
-// AgentService exposes agent sessions to local surfaces.
+// AgentService exposes agent sessions. The same type serves two audiences:
+//
+//   - Local surfaces (ForPeers false): every session on this node, plus sessions this
+//     node started on other nodes, which it reaches through Peers. A session for a
+//     specialist that can't run here is started on a member node that can.
+//   - Other nodes (ForPeers true, mounted on the peer listener): a caller sees and
+//     drives only the sessions it started, and can't change specialists.
 type AgentService struct {
 	Agents *agent.Manager
+	// Self and SelfName describe this node, for the node fields of sessions.
+	Self     identity.NodeID
+	SelfName string
+	// Peers reaches other nodes. Optional; without it sessions stay local.
+	Peers *peer.Manager
+
+	ForPeers bool
+	// RefuseRemote makes a ForPeers service reject new sessions.
+	RefuseRemote bool
 }
 
 var _ teletypev1connect.AgentServiceHandler = (*AgentService)(nil)
 
 func agentError(err error) error {
 	var placement *agent.PlacementError
+	var ce *connect.Error
 	switch {
+	case errors.As(err, &ce):
+		return err // already an RPC error (e.g. from another node)
 	case errors.Is(err, agent.ErrNotFound), errors.Is(err, agent.ErrNoApproval), errors.Is(err, specialist.ErrNotFound):
 		return connect.NewError(connect.CodeNotFound, err)
 	case errors.Is(err, agent.ErrBusy), errors.As(err, &placement):
@@ -36,7 +56,7 @@ func agentError(err error) error {
 	return connect.NewError(connect.CodeInternal, err)
 }
 
-func sessionToProto(in agent.Info) *teletypev1.Session {
+func (s *AgentService) sessionToProto(in agent.Info) *teletypev1.Session {
 	st := teletypev1.SessionStatus_SESSION_STATUS_IDLE
 	switch in.Status {
 	case agent.StatusRunning:
@@ -53,6 +73,9 @@ func sessionToProto(in agent.Info) *teletypev1.Session {
 		CreatedAt:  timestamppb.New(in.CreatedAt),
 		UpdatedAt:  timestamppb.New(in.UpdatedAt),
 		Specialist: in.Specialist,
+		NodeId:     s.Self.String(),
+		NodeName:   s.SelfName,
+		OriginNode: in.Origin,
 	}
 }
 
@@ -99,6 +122,37 @@ func eventToProto(ev *agent.Event) *teletypev1.SessionEvent {
 	return out
 }
 
+// origin is the calling node for a ForPeers service ("" for local callers).
+func (s *AgentService) origin(ctx context.Context) (string, error) {
+	if !s.ForPeers {
+		return "", nil
+	}
+	id, ok := peer.PeerFromContext(ctx)
+	if !ok {
+		return "", connect.NewError(connect.CodeUnauthenticated, errors.New("no peer identity"))
+	}
+	return id.String(), nil
+}
+
+// local returns a local session the caller may use. Other nodes only see sessions
+// they started; anything else looks like it doesn't exist.
+func (s *AgentService) local(ctx context.Context, id string) (agent.Info, error) {
+	origin, err := s.origin(ctx)
+	if err != nil {
+		return agent.Info{}, err
+	}
+	in, err := s.Agents.Info(id)
+	if err != nil {
+		return in, agentError(err)
+	}
+	if s.ForPeers && in.Origin != origin {
+		return in, connect.NewError(connect.CodeNotFound, agent.ErrNotFound)
+	}
+	return in, nil
+}
+
+var errRefused = connect.NewError(connect.CodePermissionDenied, errors.New("this node doesn't accept sessions from other nodes (disable_remote_sessions)"))
+
 func (s *AgentService) ListModels(context.Context, *connect.Request[teletypev1.ListModelsRequest]) (*connect.Response[teletypev1.ListModelsResponse], error) {
 	return connect.NewResponse(&teletypev1.ListModelsResponse{
 		Providers:    s.Agents.Providers(),
@@ -107,28 +161,217 @@ func (s *AgentService) ListModels(context.Context, *connect.Request[teletypev1.L
 }
 
 func (s *AgentService) CreateSession(ctx context.Context, req *connect.Request[teletypev1.CreateSessionRequest]) (*connect.Response[teletypev1.CreateSessionResponse], error) {
+	origin, err := s.origin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if s.ForPeers && s.RefuseRemote {
+		return nil, errRefused
+	}
 	in, err := s.Agents.Create(ctx, agent.CreateOptions{
 		Model:      req.Msg.GetModel(),
 		Title:      req.Msg.GetTitle(),
 		WorkDir:    req.Msg.GetWorkdir(),
 		Specialist: req.Msg.GetSpecialist(),
+		Origin:     origin,
 	})
+	var pe *agent.PlacementError
+	if errors.As(err, &pe) {
+		sess, err := s.forward(ctx, pe, func(c teletypev1connect.AgentServiceClient) (*teletypev1.Session, error) {
+			res, err := c.CreateSession(ctx, connect.NewRequest(req.Msg))
+			if err != nil {
+				return nil, err
+			}
+			return res.Msg.GetSession(), nil
+		})
+		if err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(&teletypev1.CreateSessionResponse{Session: sess}), nil
+	}
 	if err != nil {
 		return nil, agentError(err)
 	}
-	return connect.NewResponse(&teletypev1.CreateSessionResponse{Session: sessionToProto(in)}), nil
+	return connect.NewResponse(&teletypev1.CreateSessionResponse{Session: s.sessionToProto(in)}), nil
 }
 
 func (s *AgentService) StartSession(ctx context.Context, req *connect.Request[teletypev1.StartSessionRequest]) (*connect.Response[teletypev1.StartSessionResponse], error) {
+	origin, err := s.origin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if s.ForPeers && s.RefuseRemote {
+		return nil, errRefused
+	}
 	in, err := s.Agents.Start(ctx, agent.StartOptions{
 		Text:    req.Msg.GetText(),
 		Model:   req.Msg.GetModel(),
 		WorkDir: req.Msg.GetWorkdir(),
+		Origin:  origin,
 	})
+	var pe *agent.PlacementError
+	if errors.As(err, &pe) {
+		// Forward with an explicit mention, so the other node doesn't route again.
+		msg := &teletypev1.StartSessionRequest{Text: req.Msg.GetText(), Model: req.Msg.GetModel(), Workdir: req.Msg.GetWorkdir()}
+		if _, _, mentioned := specialist.ParseMention(msg.Text); !mentioned {
+			msg.Text = "@" + pe.Specialist + " " + msg.Text
+		}
+		sess, err := s.forward(ctx, pe, func(c teletypev1connect.AgentServiceClient) (*teletypev1.Session, error) {
+			res, err := c.StartSession(ctx, connect.NewRequest(msg))
+			if err != nil {
+				return nil, err
+			}
+			return res.Msg.GetSession(), nil
+		})
+		if err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(&teletypev1.StartSessionResponse{Session: sess}), nil
+	}
+	if err != nil && in.ID == "" {
+		return nil, agentError(err)
+	}
+	// A session that was created but whose first message failed is still returned.
+	return connect.NewResponse(&teletypev1.StartSessionResponse{Session: s.sessionToProto(in)}), nil
+}
+
+func (s *AgentService) ListSessions(ctx context.Context, req *connect.Request[teletypev1.ListSessionsRequest]) (*connect.Response[teletypev1.ListSessionsResponse], error) {
+	origin, err := s.origin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	limit := int(req.Msg.GetLimit())
+	if limit <= 0 || limit > 500 {
+		limit = 50
+	}
+	list, err := s.Agents.ListFrom(ctx, origin, limit)
 	if err != nil {
 		return nil, agentError(err)
 	}
-	return connect.NewResponse(&teletypev1.StartSessionResponse{Session: sessionToProto(in)}), nil
+	res := &teletypev1.ListSessionsResponse{}
+	for _, in := range list {
+		res.Sessions = append(res.Sessions, s.sessionToProto(in))
+	}
+	if !s.ForPeers {
+		res.Sessions = mergeSessions(res.Sessions, s.remoteSessions(ctx, limit), limit)
+	}
+	return connect.NewResponse(res), nil
+}
+
+func (s *AgentService) GetSession(ctx context.Context, req *connect.Request[teletypev1.GetSessionRequest]) (*connect.Response[teletypev1.GetSessionResponse], error) {
+	if c, ref, ok, err := s.remote(ctx, req.Msg.GetId()); ok || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		res, err := c.GetSession(ctx, connect.NewRequest(req.Msg))
+		if err != nil {
+			return nil, err
+		}
+		s.saveRef(ref.Node, res.Msg.GetSession())
+		return res, nil
+	}
+	if _, err := s.local(ctx, req.Msg.GetId()); err != nil {
+		return nil, err
+	}
+	in, evs, err := s.Agents.Get(ctx, req.Msg.GetId())
+	if err != nil {
+		return nil, agentError(err)
+	}
+	res := &teletypev1.GetSessionResponse{Session: s.sessionToProto(in)}
+	for i := range evs {
+		res.Events = append(res.Events, eventToProto(&evs[i]))
+	}
+	return connect.NewResponse(res), nil
+}
+
+func (s *AgentService) SendMessage(ctx context.Context, req *connect.Request[teletypev1.SendMessageRequest]) (*connect.Response[teletypev1.SendMessageResponse], error) {
+	if c, _, ok, err := s.remote(ctx, req.Msg.GetSessionId()); ok || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		return c.SendMessage(ctx, connect.NewRequest(req.Msg))
+	}
+	if _, err := s.local(ctx, req.Msg.GetSessionId()); err != nil {
+		return nil, err
+	}
+	if err := s.Agents.Send(ctx, req.Msg.GetSessionId(), req.Msg.GetText()); err != nil {
+		return nil, agentError(err)
+	}
+	return connect.NewResponse(&teletypev1.SendMessageResponse{}), nil
+}
+
+func (s *AgentService) Respond(ctx context.Context, req *connect.Request[teletypev1.RespondRequest]) (*connect.Response[teletypev1.RespondResponse], error) {
+	if c, _, ok, err := s.remote(ctx, req.Msg.GetSessionId()); ok || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		return c.Respond(ctx, connect.NewRequest(req.Msg))
+	}
+	if _, err := s.local(ctx, req.Msg.GetSessionId()); err != nil {
+		return nil, err
+	}
+	if err := s.Agents.Respond(req.Msg.GetSessionId(), req.Msg.GetCallId(), req.Msg.GetApprove(), req.Msg.GetAlways()); err != nil {
+		return nil, agentError(err)
+	}
+	return connect.NewResponse(&teletypev1.RespondResponse{}), nil
+}
+
+func (s *AgentService) Cancel(ctx context.Context, req *connect.Request[teletypev1.CancelRequest]) (*connect.Response[teletypev1.CancelResponse], error) {
+	if c, _, ok, err := s.remote(ctx, req.Msg.GetSessionId()); ok || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		return c.Cancel(ctx, connect.NewRequest(req.Msg))
+	}
+	if _, err := s.local(ctx, req.Msg.GetSessionId()); err != nil {
+		return nil, err
+	}
+	if err := s.Agents.Cancel(req.Msg.GetSessionId()); err != nil {
+		return nil, agentError(err)
+	}
+	return connect.NewResponse(&teletypev1.CancelResponse{}), nil
+}
+
+func (s *AgentService) Watch(ctx context.Context, req *connect.Request[teletypev1.WatchRequest], stream *connect.ServerStream[teletypev1.WatchResponse]) error {
+	if c, ref, ok, err := s.remote(ctx, req.Msg.GetSessionId()); ok || err != nil {
+		if err != nil {
+			return err
+		}
+		return s.relayWatch(ctx, c, ref, req.Msg, stream)
+	}
+	if _, err := s.local(ctx, req.Msg.GetSessionId()); err != nil {
+		return err
+	}
+	info, updates, err := s.Agents.Watch(ctx, req.Msg.GetSessionId(), req.Msg.GetAfterSeq())
+	if err != nil {
+		return agentError(err)
+	}
+	if err := stream.Send(&teletypev1.WatchResponse{Session: s.sessionToProto(info)}); err != nil {
+		return err
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case u, ok := <-updates:
+			if !ok {
+				if ctx.Err() != nil {
+					return nil
+				}
+				return connect.NewError(connect.CodeUnavailable, errors.New("watcher fell behind; reconnect with the last seq"))
+			}
+			res := &teletypev1.WatchResponse{}
+			if u.Event != nil {
+				res.Event = eventToProto(u.Event)
+			}
+			if u.Info != nil {
+				res.Session = s.sessionToProto(*u.Info)
+			}
+			if err := stream.Send(res); err != nil {
+				return err
+			}
+		}
+	}
 }
 
 func specialistToProto(v agent.SpecialistView) *teletypev1.Specialist {
@@ -166,7 +409,12 @@ func (s *AgentService) ListSpecialists(ctx context.Context, _ *connect.Request[t
 	return connect.NewResponse(res), nil
 }
 
+var errPeerWrite = connect.NewError(connect.CodePermissionDenied, errors.New("specialists can only be changed on a node's own API"))
+
 func (s *AgentService) PutSpecialist(ctx context.Context, req *connect.Request[teletypev1.PutSpecialistRequest]) (*connect.Response[teletypev1.PutSpecialistResponse], error) {
+	if s.ForPeers {
+		return nil, errPeerWrite
+	}
 	p := req.Msg.GetSpecialist()
 	if p == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("specialist is required"))
@@ -193,6 +441,9 @@ func (s *AgentService) PutSpecialist(ctx context.Context, req *connect.Request[t
 }
 
 func (s *AgentService) DeleteSpecialist(ctx context.Context, req *connect.Request[teletypev1.DeleteSpecialistRequest]) (*connect.Response[teletypev1.DeleteSpecialistResponse], error) {
+	if s.ForPeers {
+		return nil, errPeerWrite
+	}
 	if err := s.Agents.DeleteSpecialist(ctx, req.Msg.GetId()); err != nil {
 		return nil, agentError(err)
 	}
@@ -213,82 +464,4 @@ func (s *AgentService) ListMemories(ctx context.Context, req *connect.Request[te
 		res.Memories = append(res.Memories, &teletypev1.Memory{Text: m.Text, Author: m.Author.String(), Time: timestamppb.New(m.Time)})
 	}
 	return connect.NewResponse(res), nil
-}
-
-func (s *AgentService) ListSessions(ctx context.Context, req *connect.Request[teletypev1.ListSessionsRequest]) (*connect.Response[teletypev1.ListSessionsResponse], error) {
-	list, err := s.Agents.List(ctx, int(req.Msg.GetLimit()))
-	if err != nil {
-		return nil, agentError(err)
-	}
-	res := &teletypev1.ListSessionsResponse{}
-	for _, in := range list {
-		res.Sessions = append(res.Sessions, sessionToProto(in))
-	}
-	return connect.NewResponse(res), nil
-}
-
-func (s *AgentService) GetSession(ctx context.Context, req *connect.Request[teletypev1.GetSessionRequest]) (*connect.Response[teletypev1.GetSessionResponse], error) {
-	in, evs, err := s.Agents.Get(ctx, req.Msg.GetId())
-	if err != nil {
-		return nil, agentError(err)
-	}
-	res := &teletypev1.GetSessionResponse{Session: sessionToProto(in)}
-	for i := range evs {
-		res.Events = append(res.Events, eventToProto(&evs[i]))
-	}
-	return connect.NewResponse(res), nil
-}
-
-func (s *AgentService) SendMessage(ctx context.Context, req *connect.Request[teletypev1.SendMessageRequest]) (*connect.Response[teletypev1.SendMessageResponse], error) {
-	if err := s.Agents.Send(ctx, req.Msg.GetSessionId(), req.Msg.GetText()); err != nil {
-		return nil, agentError(err)
-	}
-	return connect.NewResponse(&teletypev1.SendMessageResponse{}), nil
-}
-
-func (s *AgentService) Respond(_ context.Context, req *connect.Request[teletypev1.RespondRequest]) (*connect.Response[teletypev1.RespondResponse], error) {
-	if err := s.Agents.Respond(req.Msg.GetSessionId(), req.Msg.GetCallId(), req.Msg.GetApprove(), req.Msg.GetAlways()); err != nil {
-		return nil, agentError(err)
-	}
-	return connect.NewResponse(&teletypev1.RespondResponse{}), nil
-}
-
-func (s *AgentService) Cancel(_ context.Context, req *connect.Request[teletypev1.CancelRequest]) (*connect.Response[teletypev1.CancelResponse], error) {
-	if err := s.Agents.Cancel(req.Msg.GetSessionId()); err != nil {
-		return nil, agentError(err)
-	}
-	return connect.NewResponse(&teletypev1.CancelResponse{}), nil
-}
-
-func (s *AgentService) Watch(ctx context.Context, req *connect.Request[teletypev1.WatchRequest], stream *connect.ServerStream[teletypev1.WatchResponse]) error {
-	info, updates, err := s.Agents.Watch(ctx, req.Msg.GetSessionId(), req.Msg.GetAfterSeq())
-	if err != nil {
-		return agentError(err)
-	}
-	if err := stream.Send(&teletypev1.WatchResponse{Session: sessionToProto(info)}); err != nil {
-		return err
-	}
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case u, ok := <-updates:
-			if !ok {
-				if ctx.Err() != nil {
-					return nil
-				}
-				return connect.NewError(connect.CodeUnavailable, errors.New("watcher fell behind; reconnect with the last seq"))
-			}
-			res := &teletypev1.WatchResponse{}
-			if u.Event != nil {
-				res.Event = eventToProto(u.Event)
-			}
-			if u.Info != nil {
-				res.Session = sessionToProto(*u.Info)
-			}
-			if err := stream.Send(res); err != nil {
-				return err
-			}
-		}
-	}
 }

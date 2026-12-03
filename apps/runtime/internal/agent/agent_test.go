@@ -455,3 +455,54 @@ func assertWellFormed(t *testing.T, msgs []llm.Message) {
 		}
 	}
 }
+
+func TestRemotePolicyAndOrigin(t *testing.T) {
+	ctx := context.Background()
+	h := newHarnessCfg(t, policy.Rules{Allow: []string{"shell"}}, func(c *Config) {
+		c.RemotePolicy = policy.Rules{Deny: []string{"shell"}}
+	},
+		toolCall("c1", "shell", `{"command":"echo local"}`), text("ok"),
+		toolCall("c2", "shell", `{"command":"echo remote"}`), text("ok"),
+	)
+	local, _ := h.m.Create(ctx, CreateOptions{})
+	h.m.Send(ctx, local.ID, "go")
+	evs := collect(t, h.m, local.ID, isDone)
+	for _, e := range evs {
+		if e.Kind == EventToolCall && e.Decision != policy.Allow {
+			t.Fatalf("local session's call: %+v", e)
+		}
+	}
+
+	remote, err := h.m.Create(ctx, CreateOptions{Origin: "node-b"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.m.Send(ctx, remote.ID, "go")
+	evs = collect(t, h.m, remote.ID, isDone)
+	var denied bool
+	for _, e := range evs {
+		if e.Kind == EventToolCall {
+			denied = e.Decision == policy.Deny
+		}
+	}
+	if !denied {
+		t.Fatalf("remote_policy didn't apply: %v", kinds(evs))
+	}
+
+	// Sessions are listed by origin, and the audit names who asked.
+	all, _ := h.m.List(ctx, 10)
+	fromB, _ := h.m.ListFrom(ctx, "node-b", 10)
+	if len(all) != 2 || len(fromB) != 1 || fromB[0].ID != remote.ID || fromB[0].Origin != "node-b" {
+		t.Fatalf("all = %d, from node-b = %+v", len(all), fromB)
+	}
+	audits, _ := h.kb.List(ctx, kb.Filter{Kind: AuditKind, Limit: 10})
+	var byB int
+	for _, a := range audits {
+		if strings.Contains(string(a.Payload), `"requested_by":"node-b"`) {
+			byB++
+		}
+	}
+	if len(audits) != 2 || byB != 1 {
+		t.Fatalf("audits = %d, requested by node-b = %d", len(audits), byB)
+	}
+}

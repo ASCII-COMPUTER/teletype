@@ -269,10 +269,26 @@ the format `teletype specialist put` takes:
   - anything listed under `capabilities` in `config.json`.
 
   A specialist runs on nodes that have everything in `requires`, and on the pinned
-  `node` if one is set. The API lists the nodes that can run each one. A node refuses
-  sessions for specialists it can't run.
-  *Planned (milestone 3):* send the session to a node that can run it, preferring the node
-  closest to the work.
+  `node` if one is set. The API lists the nodes that can run each one. A session for a
+  specialist this node can't run goes to a node that can (see remote sessions below).
+- **Remote sessions:** any node can start and drive a session on another member, over the
+  peer link.
+  - Each node also serves its agent API to members over the peer link. Over that link a
+    caller sees and drives only the sessions it started (the target stores the
+    session's `origin`), and can't edit specialists.
+  - `@id` for a specialist that can't run here makes the local API forward the start to
+    a node that can, trying online nodes first. If a node answers with an error (for
+    example a refusal), that error is returned; if none is reachable, the error lists
+    the nodes it tried.
+  - The requesting node keeps a reference to each remote session and proxies `Watch`,
+    `SendMessage`, `Respond`, `Cancel` and `GetSession` to its node. `ListSessions` merges
+    them with local sessions, refreshed from nodes that are online. Surfaces show which
+    node a session runs on.
+  - **The target node's policy applies**, plus `remote_policy` (which can only tighten it)
+    for sessions other nodes started. `disable_remote_sessions` refuses them entirely.
+    Audit entries record the requesting node as `requested_by`.
+  - A session lives on its node: when that node is offline, the requester shows the last
+    known state.
 - **Routing:**
   - `@netadmin restart the VPN` starts a session as that specialist, from the CLI or web.
   - A bare `@netadmin` opens one without sending a message.
@@ -332,7 +348,10 @@ exists only in the cloud code.
 2. **Agents:**
    - ✅ Part A: native harness + providers, tools, policy/approvals, sessions API, CLI and web chat.
    - ✅ Part B: specialists in the KB, placement, `@routing` and a router model, memory.
-3. **Delegation:** capability advertisement, remote tool calls, delegated tasks, runbook distillation.
+3. **Delegation:**
+   - ✅ Part 1: remote sessions (start, drive and approve sessions on other nodes; `@routing` across nodes).
+   - Part 2: specialist-to-specialist delegation (remote tool calls, delegated tasks).
+   - Part 3: runbook distillation, then the first end-to-end demo.
 4. **External harnesses:** harness-host with Claude Code + Codex, MCP bridge.
 5. **Surfaces:** desktop (Tauri), mobile (Expo) with push approvals.
 6. **Cloud:** control plane, entitlements, billing, encrypted backups.

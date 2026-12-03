@@ -11,6 +11,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1/teletypev1connect"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/agent"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/api"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/config"
@@ -69,10 +70,6 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	if err := peers.Listen(); err != nil {
-		return err
-	}
-
 	providers, err := providerRegistry(cfg)
 	if err != nil {
 		return err
@@ -114,6 +111,7 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		Self:         specialist.Node{ID: ident.ID(), Name: cfg.Name, Capabilities: capabilities},
 		Members:      memberNodes(peers, ident.ID(), cfg.Name, capabilities),
 		RouterModel:  cfg.RouterModel,
+		RemotePolicy: policy.Rules{Allow: cfg.RemotePolicy.Allow, Ask: cfg.RemotePolicy.Ask, Deny: cfg.RemotePolicy.Deny},
 		Log:          log.With("component", "agent"),
 	})
 	if err != nil {
@@ -121,11 +119,20 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	}
 	defer agents.Close()
 
+	// Other nodes reach this node's agent API over the peer link (members only).
+	peers.Handle(teletypev1connect.NewAgentServiceHandler(&api.AgentService{
+		Agents: agents, Self: ident.ID(), SelfName: cfg.Name,
+		ForPeers: true, RefuseRemote: cfg.DisableRemoteSessions,
+	}))
+	if err := peers.Listen(); err != nil {
+		return err
+	}
+
 	handler := api.NewHandler(
 		&api.NodeService{ID: ident.ID(), Name: cfg.Name, StartedAt: time.Now()},
 		&api.KnowledgeService{Store: store, OnAppend: peers.NotifyPeers},
 		&api.NetworkService{Peers: peers, State: state},
-		&api.AgentService{Agents: agents},
+		&api.AgentService{Agents: agents, Self: ident.ID(), SelfName: cfg.Name, Peers: peers},
 		webui.Handler(),
 	)
 	ln, err := net.Listen("tcp", cfg.Listen)
