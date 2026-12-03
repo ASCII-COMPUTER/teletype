@@ -11,5 +11,7 @@ plugins:
     opt: paths=source_relative
   - local: ["node", "packages/proto/node_modules/@bufbuild/protoc-gen-es/bin/protoc-gen-es"]
     out: packages/proto/src/gen
-    opt: target=ts
+    opt:
+      - target=ts
+      - import_extension=ts
     include_imports: true

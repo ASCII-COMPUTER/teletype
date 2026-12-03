@@ -15,6 +15,8 @@ import (
 	"github.com/ascii-computer/teletype/apps/runtime/internal/config"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/identity"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/kb"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/network"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/peer"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/version"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/webui"
 )
@@ -39,10 +41,31 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		return fmt.Errorf("knowledge base: %w", err)
 	}
 	defer store.Close()
+	state, err := network.LoadState(cfg.DataDir)
+	if err != nil {
+		return fmt.Errorf("network state: %w", err)
+	}
+
+	peers, err := peer.New(peer.Config{
+		Identity:   ident,
+		Store:      store,
+		State:      state,
+		Name:       cfg.Name,
+		ListenAddr: cfg.PeerListen,
+		Advertise:  cfg.Advertise,
+		Log:        log.With("component", "peer"),
+	})
+	if err != nil {
+		return err
+	}
+	if err := peers.Listen(); err != nil {
+		return err
+	}
 
 	handler := api.NewHandler(
 		&api.NodeService{ID: ident.ID(), Name: cfg.Name, StartedAt: time.Now()},
-		&api.KnowledgeService{Store: store},
+		&api.KnowledgeService{Store: store, OnAppend: peers.NotifyPeers},
+		&api.NetworkService{Peers: peers, State: state},
 		webui.Handler(),
 	)
 	ln, err := net.Listen("tcp", cfg.Listen)
@@ -59,21 +82,30 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		"name", cfg.Name,
 		"version", version.String(),
 		"api", "http://"+ln.Addr().String(),
+		"peer", peers.Addr().String(),
+		"network", state.ID(),
 		"data", cfg.DataDir,
 	)
 
-	errc := make(chan error, 1)
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	errc := make(chan error, 2)
 	go func() { errc <- srv.Serve(ln) }()
+	go func() { errc <- peers.Run(ctx) }()
+
 	select {
-	case err := <-errc:
-		return err
+	case err = <-errc:
+		cancel()
 	case <-ctx.Done():
 	}
 	log.Info("shutting down")
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	if err := srv.Shutdown(shutdownCtx); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		return err
+	shutdownCtx, stop := context.WithTimeout(context.Background(), 10*time.Second)
+	defer stop()
+	if serr := srv.Shutdown(shutdownCtx); serr != nil && !errors.Is(serr, http.ErrServerClosed) && err == nil {
+		err = serr
 	}
-	return nil
+	if errors.Is(err, http.ErrServerClosed) {
+		err = nil
+	}
+	return err
 }

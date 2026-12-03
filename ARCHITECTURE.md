@@ -61,8 +61,10 @@ teletype
 ├── identity/   Ed25519 node key: network address + KB signing key
 ├── config/     data dir, node name, listen addresses
 ├── kb/         signed per-node logs, replication cursor, SQLite views, search
-├── api/        Connect RPC for surfaces + peers
-├── peer/       routes, Noise sessions, pairing, sync                    (planned)
+├── kbwire/     KB <-> protobuf conversion, remote KB adapter
+├── network/    membership (derived from the KB), invites, network state
+├── peer/       pinned-key TLS, PeerService, pairing, sync manager
+├── api/        Connect RPC for local surfaces (node, knowledge, network)
 ├── agent/      harness interface, native loop, provider adapters        (planned)
 ├── tools/      shell, fs, git, docker, ssh, systemd, MCP client         (planned)
 └── policy/     allow / ask / deny per tool call, approvals              (planned)
@@ -113,14 +115,36 @@ Clients and peers use the fastest route that works:
 3. **TELETYPE Relay:** the node keeps an outbound WebSocket (443) to the hosted relay.
    Works behind any NAT or firewall. This is the paid tier, metered per node.
 
-**End-to-end encryption on every route:** peers run a Noise handshake with their node
-keys inside the connection. The relay (and Cloudflare's TLS termination) only ever sees
-ciphertext.
+**End-to-end encryption on every route:** node-to-node traffic is mutually
+authenticated **TLS 1.3**. Each node presents a self-signed certificate for its Ed25519
+node key; peers don't use certificate authorities, they pin the expected node ID. The
+handshake proves possession of the key, so a connection is end-to-end authenticated
+to that node whatever carried it. Over the relay, TLS runs *inside* the relayed stream,
+so the relay (and Cloudflare's TLS termination) only ever sees ciphertext. Connect RPC
+runs on top, identically on every route. (This replaces the Noise handshake in the
+original plan: same guarantees, standard library only.)
 
-**Pairing:** one-time code / QR from an existing node. For the hosted web app the
-pairing secret goes in the URL fragment, so the hosted site never receives it. A
-network's membership is the signed list of paired node keys in the KB; unknown keys are
-refused before any protocol traffic.
+The peer listener (default `0.0.0.0:7341`) is separate from the local API (loopback
+only). It serves `PeerService` and only to members of this node's network, except
+`RedeemInvite`, which needs a valid invite secret.
+
+**Membership** lives in the KB, so it replicates like everything else:
+
+| Entry | Written by | Meaning |
+|---|---|---|
+| `network.created` | the founder, once | Network ID = `sha256(domain ‖ founder key ‖ nonce)[:16]`, so nobody else can claim to have founded it |
+| `network.member.added` | any existing member | admits a node; only counts if its author is a member |
+| `node.profile` | each node, about itself | name, peer addresses, OS, version (latest wins) |
+
+**Pairing:** `teletype invite` makes a single-use code (`tt-invite-…`) containing the
+network ID, the inviter's node ID and addresses, and a 256-bit secret. The joiner dials
+the inviter, pinning its node ID, and redeems the secret; the inviter writes the
+`network.member.added` entry. For the hosted web app *(planned)* the pairing secret goes
+in the URL fragment, so the hosted site never receives it.
+
+**Sync:** every node syncs with every member every 30 seconds, on startup, and when a
+peer sends `Notify` (sent after every local write). Sync runs both ways: after pulling,
+a node notifies the peer if the peer is missing entries it has.
 
 **Surfaces** never join the network. They pair with any node and that node forwards
 their requests to the rest of the network.
@@ -199,8 +223,10 @@ exists only in the cloud code.
 
 ## 8. Milestones
 
-0. **Foundations:** monorepo, toolchain, identity, KB log, node API, web UI shell, relay skeleton.
-1. **Two nodes, one KB:** pairing, Noise sessions, LAN + relay routes, KB replication.
+0. ✅ **Foundations:** monorepo, toolchain, identity, KB log, node API, web UI shell, relay skeleton.
+1. **Two nodes, one KB:**
+   - ✅ Part A: membership, pairing, pinned-key TLS, direct routes, background sync.
+   - Part B: relay route (TLS over relayed streams), LAN discovery (mDNS).
 2. **Agents:** native harness + providers, tools, policy/approvals, specialists in the KB.
 3. **Delegation:** capability advertisement, remote tool calls, delegated tasks, runbook distillation.
 4. **External harnesses:** harness-host with Claude Code + Codex, MCP bridge.

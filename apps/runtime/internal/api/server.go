@@ -10,10 +10,14 @@ import (
 
 // NewHandler builds the HTTP handler: Connect services, a health check, and the web UI
 // for everything else.
-func NewHandler(node *NodeService, knowledge *KnowledgeService, webUI http.Handler) http.Handler {
+// network may be nil (e.g. in tests that only exercise the knowledge base).
+func NewHandler(node *NodeService, knowledge *KnowledgeService, network *NetworkService, webUI http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle(teletypev1connect.NewNodeServiceHandler(node))
 	mux.Handle(teletypev1connect.NewKnowledgeServiceHandler(knowledge))
+	if network != nil {
+		mux.Handle(teletypev1connect.NewNetworkServiceHandler(network))
+	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = w.Write([]byte("ok\n"))

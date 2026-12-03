@@ -23,6 +23,19 @@ type SyncResult struct {
 	Ingested int
 	// Forks lists authors that signed conflicting entries. Sync stops pulling those logs.
 	Forks []identity.NodeID
+	// Remote is the remote's version vector as of the start of the sync.
+	Remote map[identity.NodeID]uint64
+}
+
+// Behind reports whether remote is missing entries that local has, i.e. whether the
+// remote should be told to pull from us.
+func Behind(remote, local map[identity.NodeID]uint64) bool {
+	for author, seq := range local {
+		if remote[author] < seq {
+			return true
+		}
+	}
+	return false
 }
 
 // Sync pulls every entry remote has that local is missing (one-way anti-entropy). Run it
@@ -34,6 +47,7 @@ func Sync(ctx context.Context, local *Store, remote Source) (SyncResult, error) 
 	if err != nil {
 		return res, fmt.Errorf("kb sync: remote version vector: %w", err)
 	}
+	res.Remote = theirs
 	ours, err := local.VersionVector(ctx)
 	if err != nil {
 		return res, err

@@ -14,6 +14,7 @@ import (
 	"github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1/teletypev1connect"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/identity"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/kb"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/kbwire"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/version"
 )
 
@@ -42,6 +43,9 @@ func (s *NodeService) GetNodeInfo(context.Context, *connect.Request[teletypev1.G
 // KnowledgeService exposes the knowledge base.
 type KnowledgeService struct {
 	Store *kb.Store
+	// OnAppend, if set, is called after every successful local append (e.g. to notify
+	// peers).
+	OnAppend func()
 }
 
 var _ teletypev1connect.KnowledgeServiceHandler = (*KnowledgeService)(nil)
@@ -76,7 +80,10 @@ func (s *KnowledgeService) Append(ctx context.Context, req *connect.Request[tele
 	if err != nil {
 		return nil, kbError(err)
 	}
-	return connect.NewResponse(&teletypev1.AppendResponse{Entry: EntryToProto(e)}), nil
+	if s.OnAppend != nil {
+		s.OnAppend()
+	}
+	return connect.NewResponse(&teletypev1.AppendResponse{Entry: kbwire.EntryToProto(e)}), nil
 }
 
 func (s *KnowledgeService) List(ctx context.Context, req *connect.Request[teletypev1.ListRequest]) (*connect.Response[teletypev1.ListResponse], error) {
@@ -92,7 +99,7 @@ func (s *KnowledgeService) List(ctx context.Context, req *connect.Request[telety
 	if err != nil {
 		return nil, kbError(err)
 	}
-	return connect.NewResponse(&teletypev1.ListResponse{Entries: toProto(entries)}), nil
+	return connect.NewResponse(&teletypev1.ListResponse{Entries: kbwire.EntriesToProto(entries)}), nil
 }
 
 func (s *KnowledgeService) GetStatus(ctx context.Context, _ *connect.Request[teletypev1.GetStatusRequest]) (*connect.Response[teletypev1.GetStatusResponse], error) {
@@ -104,11 +111,7 @@ func (s *KnowledgeService) GetStatus(ctx context.Context, _ *connect.Request[tel
 	if err != nil {
 		return nil, kbError(err)
 	}
-	out := make(map[string]uint64, len(vv))
-	for id, seq := range vv {
-		out[id.String()] = seq
-	}
-	return connect.NewResponse(&teletypev1.GetStatusResponse{VersionVector: out, TotalEntries: total}), nil
+	return connect.NewResponse(&teletypev1.GetStatusResponse{VersionVector: kbwire.VersionVectorToProto(vv), TotalEntries: total}), nil
 }
 
 func (s *KnowledgeService) Pull(ctx context.Context, req *connect.Request[teletypev1.PullRequest]) (*connect.Response[teletypev1.PullResponse], error) {
@@ -120,13 +123,5 @@ func (s *KnowledgeService) Pull(ctx context.Context, req *connect.Request[telety
 	if err != nil {
 		return nil, kbError(err)
 	}
-	return connect.NewResponse(&teletypev1.PullResponse{Entries: toProto(entries)}), nil
-}
-
-func toProto(entries []*kb.Entry) []*teletypev1.Entry {
-	out := make([]*teletypev1.Entry, len(entries))
-	for i, e := range entries {
-		out[i] = EntryToProto(e)
-	}
-	return out
+	return connect.NewResponse(&teletypev1.PullResponse{Entries: kbwire.EntriesToProto(entries)}), nil
 }

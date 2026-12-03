@@ -280,6 +280,22 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Entry, error) {
 	return s.query(ctx, q, args...)
 }
 
+// ListKinds returns every entry of the given kinds, oldest first (by HLC). Intended for
+// small, structural kinds such as network membership.
+func (s *Store) ListKinds(ctx context.Context, kinds ...string) ([]*Entry, error) {
+	if len(kinds) == 0 {
+		return nil, nil
+	}
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(kinds)), ",")
+	args := make([]any, len(kinds))
+	for i, k := range kinds {
+		args[i] = k
+	}
+	return s.query(ctx,
+		`SELECT author, seq, prev, hlc, kind, payload, signature FROM entries
+		 WHERE kind IN (`+placeholders+`) ORDER BY hlc ASC, author ASC, seq ASC`, args...)
+}
+
 // Count returns the total number of entries stored.
 func (s *Store) Count(ctx context.Context) (uint64, error) {
 	var n uint64

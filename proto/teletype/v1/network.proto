@@ -1,0 +1,75 @@
+syntax = "proto3";
+
+package teletype.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1;teletypev1";
+
+// NetworkService manages this node's network: membership, pairing and peer status.
+// It is served on the local API for surfaces and the CLI.
+service NetworkService {
+  rpc GetNetwork(GetNetworkRequest) returns (GetNetworkResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // CreateInvite makes a one-time invite code. If this node isn't in a network yet,
+  // it founds one first.
+  rpc CreateInvite(CreateInviteRequest) returns (CreateInviteResponse);
+  // JoinNetwork redeems an invite code from another node.
+  rpc JoinNetwork(JoinNetworkRequest) returns (JoinNetworkResponse);
+  // SyncNow syncs the knowledge base with every reachable member immediately.
+  rpc SyncNow(SyncNowRequest) returns (SyncNowResponse);
+}
+
+message PeerStatus {
+  bool online = 1;
+  // Address of the last successful connection.
+  string addr = 2;
+  google.protobuf.Timestamp last_seen = 3;
+  string last_error = 4;
+}
+
+message Member {
+  string node_id = 1;
+  string name = 2;
+  repeated string addrs = 3;
+  bool is_self = 4;
+  bool is_founder = 5;
+  // Unset for this node.
+  PeerStatus status = 6;
+}
+
+message GetNetworkRequest {}
+
+message GetNetworkResponse {
+  // Empty if this node hasn't founded or joined a network.
+  string network_id = 1;
+  string self = 2;
+  repeated Member members = 3;
+}
+
+message CreateInviteRequest {
+  // How long the invite is valid (default 15 minutes, max 24 hours).
+  uint32 ttl_seconds = 1;
+}
+
+message CreateInviteResponse {
+  string code = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+message JoinNetworkRequest {
+  string code = 1;
+}
+
+message JoinNetworkResponse {
+  string network_id = 1;
+  string inviter = 2;
+}
+
+message SyncNowRequest {}
+
+message SyncNowResponse {
+  uint32 ingested = 1;
+  repeated string errors = 2;
+}

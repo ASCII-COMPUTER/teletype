@@ -8,7 +8,8 @@ app (web, desktop, mobile, CLI) can drive any of them.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the design.
 
-> **Status:** early development (milestone 0: foundations). Not usable yet.
+> **Status:** early development. Nodes can pair and share a knowledge base over direct
+> connections; agents are not built yet.
 
 ## Repository
 
@@ -46,6 +47,19 @@ teletype status
 teletype kb add service.deployed '{"service":"api","host":"server","via":"docker compose"}'
 teletype kb ls
 ```
+
+Link two nodes so they share one knowledge base:
+
+```sh
+# on the first machine
+teletype invite              # prints: teletype join tt-invite-…
+# on the second machine
+teletype join tt-invite-…
+teletype peers               # members and their status
+```
+
+Each node listens for other nodes on port 7341 (`--peer-listen`). Connections are mutually
+authenticated TLS pinned to node keys, and only members of the network are served.
 
 After changing anything in `proto/`, run `mise run gen`. Generated code is committed.
 

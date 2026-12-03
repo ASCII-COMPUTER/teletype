@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ConnectError } from "@connectrpc/connect";
-import type { Entry, GetStatusResponse, NodeInfo } from "@teletype/proto";
-import { decodePayload, encodePayload, hlcToDate, kbClient, nodeClient, shortId } from "./api.ts";
+import type { Entry, GetNetworkResponse, GetStatusResponse, NodeInfo } from "@teletype/proto";
+import { decodePayload, encodePayload, hlcToDate, kbClient, networkClient, nodeClient, shortId } from "./api.ts";
+import { NetworkPanel } from "./NetworkPanel.tsx";
 
 const POLL_MS = 3000;
 
@@ -13,16 +14,19 @@ export function App() {
   const [node, setNode] = useState<NodeInfo>();
   const [status, setStatus] = useState<GetStatusResponse>();
   const [entries, setEntries] = useState<Entry[]>([]);
+  const [network, setNetwork] = useState<GetNetworkResponse>();
   const [error, setError] = useState<string>();
 
   const refresh = useCallback(async () => {
     try {
-      const [info, st, list] = await Promise.all([
+      const [info, st, list, net] = await Promise.all([
         nodeClient.getNodeInfo({}),
         kbClient.getStatus({}),
         kbClient.list({ limit: 50 }),
+        networkClient.getNetwork({}),
       ]);
       setNode(info.node);
+      setNetwork(net);
       setStatus(st);
       setEntries(list.entries);
       setError(undefined);
@@ -71,6 +75,8 @@ export function App() {
           ) : (
             <p className="muted">Connecting…</p>
           )}
+
+          <NetworkPanel network={network} onChange={refresh} />
 
           <h2>Knowledge base</h2>
           {status ? (

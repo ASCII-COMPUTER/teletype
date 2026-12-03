@@ -1,6 +1,6 @@
 import { createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
-import { KnowledgeService, NodeService } from "@teletype/proto";
+import { KnowledgeService, NetworkService, NodeService } from "@teletype/proto";
 
 // The UI is served by the runtime itself (or proxied to it by Vite in dev), so the API is
 // always same-origin.
@@ -8,6 +8,7 @@ const transport = createConnectTransport({ baseUrl: window.location.origin });
 
 export const nodeClient = createClient(NodeService, transport);
 export const kbClient = createClient(KnowledgeService, transport);
+export const networkClient = createClient(NetworkService, transport);
 
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();

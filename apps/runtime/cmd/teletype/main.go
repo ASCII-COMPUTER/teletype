@@ -31,8 +31,13 @@ import (
 const usage = `teletype: an AI agent that runs on all your machines.
 
 Usage:
-  teletype daemon [--data-dir DIR] [--listen ADDR] [--name NAME]   run this node
+  teletype daemon [--data-dir DIR] [--listen ADDR] [--peer-listen ADDR] [--name NAME]
+                                                                   run this node
   teletype status                                                  show node + knowledge base status
+  teletype invite [--ttl 15m]                                      create a one-time invite code
+  teletype join CODE                                               join another node's network
+  teletype peers                                                   list network members and their status
+  teletype sync                                                    sync with every member now
   teletype kb add KIND [JSON]                                      append an entry (JSON from arg or stdin)
   teletype kb ls [--kind KIND] [--limit N]                         list entries, newest first
   teletype id [--data-dir DIR]                                     print this node's ID
@@ -57,6 +62,14 @@ func main() {
 		err = runStatus(ctx)
 	case "kb":
 		err = runKB(ctx, args)
+	case "invite":
+		err = runInvite(ctx, args)
+	case "join":
+		err = runJoin(ctx, args)
+	case "peers":
+		err = runPeers(ctx)
+	case "sync":
+		err = runSync(ctx)
 	case "id":
 		err = runID(args)
 	case "version", "--version", "-v":
@@ -84,7 +97,8 @@ func dataDirFlag(fs *flag.FlagSet) *string {
 func runDaemon(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("daemon", flag.ExitOnError)
 	dataDir := dataDirFlag(fs)
-	listen := fs.String("listen", "", "API listen address (default "+config.DefaultListen+")")
+	listen := fs.String("listen", "", "local API listen address (default "+config.DefaultListen+")")
+	peerListen := fs.String("peer-listen", "", "node-to-node listen address (default "+config.DefaultPeerListen+")")
 	name := fs.String("name", "", "node name (default hostname)")
 	_ = fs.Parse(args)
 
@@ -97,6 +111,9 @@ func runDaemon(ctx context.Context, args []string) error {
 	}
 	if *name != "" {
 		cfg.Name = *name
+	}
+	if *peerListen != "" {
+		cfg.PeerListen = *peerListen
 	}
 	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	return daemon.Run(ctx, cfg, log)
@@ -128,10 +145,15 @@ func apiAddr() string {
 	return "http://" + config.DefaultListen
 }
 
+var httpClient = &http.Client{Timeout: 2 * time.Minute}
+
 func clients() (teletypev1connect.NodeServiceClient, teletypev1connect.KnowledgeServiceClient) {
-	hc := &http.Client{Timeout: 30 * time.Second}
-	return teletypev1connect.NewNodeServiceClient(hc, apiAddr()),
-		teletypev1connect.NewKnowledgeServiceClient(hc, apiAddr())
+	return teletypev1connect.NewNodeServiceClient(httpClient, apiAddr()),
+		teletypev1connect.NewKnowledgeServiceClient(httpClient, apiAddr())
+}
+
+func networkClient() teletypev1connect.NetworkServiceClient {
+	return teletypev1connect.NewNetworkServiceClient(httpClient, apiAddr())
 }
 
 func runStatus(ctx context.Context) error {

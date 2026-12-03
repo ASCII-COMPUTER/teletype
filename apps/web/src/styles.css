@@ -151,3 +151,33 @@ button:disabled { opacity: 0.6; cursor: default; }
   overflow-x: auto;
   font-size: 0.8rem;
 }
+
+.dot-idle { background: var(--muted); }
+
+.members { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }
+.members li { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.member-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+button.secondary {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.invite { margin-top: 12px; display: grid; gap: 8px; }
+.invite pre {
+  margin: 0;
+  padding: 8px 10px;
+  background: var(--code-bg);
+  border-radius: 6px;
+  font-size: 0.75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.invite button { justify-self: start; }
+
+.join { margin-top: 12px; display: grid; gap: 8px; }
+.join label { display: grid; gap: 4px; font-size: 0.875rem; color: var(--muted); }
+.join button { justify-self: start; }

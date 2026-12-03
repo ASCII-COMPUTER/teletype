@@ -1,4 +1,5 @@
-package api
+// Package kbwire converts knowledge-base types to and from their protobuf wire form.
+package kbwire
 
 import (
 	"fmt"
@@ -7,6 +8,37 @@ import (
 	"github.com/ascii-computer/teletype/apps/runtime/internal/identity"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/kb"
 )
+
+// EntriesToProto converts a slice of entries.
+func EntriesToProto(entries []*kb.Entry) []*teletypev1.Entry {
+	out := make([]*teletypev1.Entry, len(entries))
+	for i, e := range entries {
+		out[i] = EntryToProto(e)
+	}
+	return out
+}
+
+// VersionVectorToProto renders node IDs as strings.
+func VersionVectorToProto(vv map[identity.NodeID]uint64) map[string]uint64 {
+	out := make(map[string]uint64, len(vv))
+	for id, seq := range vv {
+		out[id.String()] = seq
+	}
+	return out
+}
+
+// VersionVectorFromProto parses node IDs.
+func VersionVectorFromProto(vv map[string]uint64) (map[identity.NodeID]uint64, error) {
+	out := make(map[identity.NodeID]uint64, len(vv))
+	for s, seq := range vv {
+		id, err := identity.ParseNodeID(s)
+		if err != nil {
+			return nil, err
+		}
+		out[id] = seq
+	}
+	return out, nil
+}
 
 // EntryToProto converts a KB entry to its wire form.
 func EntryToProto(e *kb.Entry) *teletypev1.Entry {

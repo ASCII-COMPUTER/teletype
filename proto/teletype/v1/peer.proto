@@ -1,0 +1,54 @@
+syntax = "proto3";
+
+package teletype.v1;
+
+import "teletype/v1/knowledge.proto";
+
+option go_package = "github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1;teletypev1";
+
+// PeerService is served node-to-node on the peer listener, over mutually authenticated
+// TLS 1.3. Each side presents a self-signed certificate for its Ed25519 node key, and
+// the caller's node ID comes from that certificate. Every RPC except RedeemInvite
+// requires the caller to be a member of this node's network.
+service PeerService {
+  // RedeemInvite trades a one-time invite secret for network membership. The caller
+  // doesn't need to be a member yet.
+  rpc RedeemInvite(RedeemInviteRequest) returns (RedeemInviteResponse);
+  // GetStatus returns this node's knowledge-base version vector.
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Pull returns entries from one author's log after a sequence number, oldest first.
+  rpc Pull(PullRequest) returns (PullResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Notify tells this node the caller has new entries, so it should pull soon.
+  rpc Notify(NotifyRequest) returns (NotifyResponse);
+}
+
+// Invite is what an invite code encodes: "tt-invite-" + base64url(Invite).
+message Invite {
+  string network_id = 1;
+  // Node ID of the inviting node. The joiner only accepts a peer presenting this key.
+  string inviter = 2;
+  // Peer addresses ("host:port") where the inviter may be reachable.
+  repeated string addrs = 3;
+  // One-time secret, 32 random bytes.
+  bytes secret = 4;
+  int64 expires_unix = 5;
+}
+
+message RedeemInviteRequest {
+  bytes secret = 1;
+  // The joining node's name and peer addresses, recorded in its membership entry.
+  string name = 2;
+  repeated string addrs = 3;
+}
+
+message RedeemInviteResponse {
+  string network_id = 1;
+}
+
+message NotifyRequest {}
+
+message NotifyResponse {}

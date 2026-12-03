@@ -16,6 +16,11 @@ import (
 // pairing lands, so it must not be reachable from the network.
 const DefaultListen = "127.0.0.1:7340"
 
+// DefaultPeerListen is the node-to-node listener. It is reachable from the network on
+// purpose: every connection is mutually authenticated TLS, and only members of this
+// node's network (or holders of a valid invite) are served.
+const DefaultPeerListen = "0.0.0.0:7341"
+
 // Config is a node's settings. It's stored as config.json in the data directory;
 // command-line flags override it.
 type Config struct {
@@ -23,8 +28,12 @@ type Config struct {
 	DataDir string `json:"-"`
 	// Name is a human-friendly node name. Defaults to the hostname.
 	Name string `json:"name,omitempty"`
-	// Listen is the API address.
+	// Listen is the local API address (surfaces, CLI).
 	Listen string `json:"listen,omitempty"`
+	// PeerListen is the node-to-node listener address.
+	PeerListen string `json:"peer_listen,omitempty"`
+	// Advertise overrides the peer addresses this node publishes to the network.
+	Advertise []string `json:"advertise,omitempty"`
 }
 
 // KeyPath is where the node's identity is stored.
@@ -81,6 +90,9 @@ func Load(dataDir string) (*Config, error) {
 	}
 	if c.Listen == "" {
 		c.Listen = DefaultListen
+	}
+	if c.PeerListen == "" {
+		c.PeerListen = DefaultPeerListen
 	}
 	return c, nil
 }

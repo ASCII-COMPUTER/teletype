@@ -14,6 +14,7 @@ import (
 	"github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1/teletypev1connect"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/identity"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/kb"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/kbwire"
 )
 
 type testNode struct {
@@ -33,6 +34,7 @@ func startNode(t *testing.T, seed byte) testNode {
 		&NodeService{ID: ident.ID(), Name: "test", StartedAt: time.Now()},
 		&KnowledgeService{Store: store},
 		nil,
+		nil,
 	)
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
@@ -51,7 +53,7 @@ func TestSyncOverHTTP(t *testing.T) {
 		}
 	}
 
-	res, err := kb.Sync(ctx, b.store, RemoteKB{Client: client})
+	res, err := kb.Sync(ctx, b.store, kbwire.Remote{Client: client})
 	if err != nil {
 		t.Fatal(err)
 	}

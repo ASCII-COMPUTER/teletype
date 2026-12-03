@@ -5,6 +5,7 @@
 package identity
 
 import (
+	"crypto"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/x509"
@@ -113,6 +114,10 @@ func (i *Identity) ID() NodeID { return i.id }
 
 // Sign signs msg with the node key.
 func (i *Identity) Sign(msg []byte) []byte { return ed25519.Sign(i.priv, msg) }
+
+// Signer exposes the node key as a crypto.Signer, e.g. for self-signed TLS
+// certificates. The key itself never leaves this package's types.
+func (i *Identity) Signer() crypto.Signer { return i.priv }
 
 // LoadOrCreate reads the identity at path, generating and saving a new one if the file
 // does not exist. created reports whether a new identity was generated.
