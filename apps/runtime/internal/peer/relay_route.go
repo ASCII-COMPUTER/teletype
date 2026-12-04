@@ -56,8 +56,10 @@ func (m *Manager) ensureRelay(url, networkID string) *relay.Client {
 	go c.Run(ctx)
 	go func() {
 		// The same server (and TLS config) as the direct listener: the relay is just
-		// another way for bytes to arrive.
-		err := m.srv.ServeTLS(c.Listener(), "", "")
+		// another way for bytes to arrive. Surfaces' streams aren't TLS.
+		tlsLn, surfaceLn := split(c.Listener())
+		go m.serveRelayedSurfaces(surfaceLn)
+		err := m.srv.ServeTLS(tlsLn, "", "")
 		if err != nil && ctx.Err() == nil && !errors.Is(err, http.ErrServerClosed) && !errors.Is(err, net.ErrClosed) {
 			m.log.Warn("serving relay connections", "err", err)
 		}
@@ -76,6 +78,9 @@ func (m *Manager) currentRelay() *relay.Client {
 	defer m.relayMu.Unlock()
 	return m.relay
 }
+
+// AdvertisedRelays lists the relays this node can be reached through.
+func (m *Manager) AdvertisedRelays() []string { return m.advertisedRelays() }
 
 // advertisedRelays lists the relays other members can reach this node through.
 func (m *Manager) advertisedRelays() []string {

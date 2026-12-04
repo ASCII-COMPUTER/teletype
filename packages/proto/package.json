@@ -6,7 +6,9 @@
   "description": "Generated TypeScript for TELETYPE's protobuf APIs. Regenerate with `mise run gen`.",
   "exports": {
     ".": "./src/index.ts",
-    "./relay": "./src/gen/teletype/relay/v1/relay_pb.ts"
+    "./relay": "./src/gen/teletype/relay/v1/relay_pb.ts",
+    "./node": "./src/gen/teletype/v1/node_pb.ts",
+    "./surface": "./src/gen/teletype/v1/surface_pb.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

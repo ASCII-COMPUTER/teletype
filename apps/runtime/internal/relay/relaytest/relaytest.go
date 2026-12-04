@@ -26,12 +26,20 @@ var connectPath = regexp.MustCompile(`^/v1/networks/([a-z0-9][a-z0-9-]{7,63})/co
 type Server struct {
 	*httptest.Server
 	mu    sync.Mutex
-	conns map[string]map[identity.NodeID]*websocket.Conn
+	conns map[string]map[identity.NodeID]*conn
+}
+
+// conn is a node's connection. It's registered before the WebSocket handshake
+// completes, as the real relay does, so a node that has connected is routable at once;
+// frames to it wait for ready.
+type conn struct {
+	ready chan struct{}
+	ws    *websocket.Conn // nil if the handshake failed
 }
 
 // New starts a relay on a loopback port. Close it when done.
 func New() *Server {
-	s := &Server{conns: map[string]map[identity.NodeID]*websocket.Conn{}}
+	s := &Server{conns: map[string]map[identity.NodeID]*conn{}}
 	s.Server = httptest.NewServer(http.HandlerFunc(s.handle))
 	return s
 }
@@ -42,10 +50,13 @@ func (s *Server) Disconnect() {
 	defer s.mu.Unlock()
 	for _, nodes := range s.conns {
 		for _, c := range nodes {
-			c.CloseNow()
+			<-c.ready
+			if c.ws != nil {
+				c.ws.CloseNow()
+			}
 		}
 	}
-	s.conns = map[string]map[identity.NodeID]*websocket.Conn{}
+	s.conns = map[string]map[identity.NodeID]*conn{}
 }
 
 func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
@@ -71,29 +82,37 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad signature", http.StatusUnauthorized)
 		return
 	}
-	ws, err := websocket.Accept(w, r, nil)
-	if err != nil {
-		return
-	}
-	ws.SetReadLimit(2 << 20)
-
+	me := &conn{ready: make(chan struct{})}
 	s.mu.Lock()
 	if s.conns[network] == nil {
-		s.conns[network] = map[identity.NodeID]*websocket.Conn{}
+		s.conns[network] = map[identity.NodeID]*conn{}
 	}
-	if old := s.conns[network][node]; old != nil {
-		old.Close(4000, "replaced by a newer connection")
-	}
-	s.conns[network][node] = ws
+	old := s.conns[network][node]
+	s.conns[network][node] = me
 	s.mu.Unlock()
 	defer func() {
 		s.mu.Lock()
-		if s.conns[network][node] == ws {
+		if s.conns[network][node] == me {
 			delete(s.conns[network], node)
 		}
 		s.mu.Unlock()
-		ws.CloseNow()
 	}()
+	ws, err := websocket.Accept(w, r, nil)
+	if err == nil {
+		ws.SetReadLimit(2 << 20)
+		me.ws = ws
+	}
+	close(me.ready)
+	if err != nil {
+		return
+	}
+	defer ws.CloseNow()
+	if old != nil {
+		<-old.ready
+		if old.ws != nil {
+			old.ws.Close(4000, "replaced by a newer connection")
+		}
+	}
 
 	ctx := context.Background()
 	for {
@@ -120,13 +139,16 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		out := s.conns[network][dest]
 		s.mu.Unlock()
-		if out == nil {
+		if out != nil {
+			<-out.ready
+		}
+		if out == nil || out.ws == nil {
 			s.sendError(ws, "peer_offline", f.GetPeer())
 			continue
 		}
 		f.Peer = node.String()
 		b, _ := proto.Marshal(&f)
-		_ = out.Write(ctx, websocket.MessageBinary, b)
+		_ = out.ws.Write(ctx, websocket.MessageBinary, b)
 	}
 }
 

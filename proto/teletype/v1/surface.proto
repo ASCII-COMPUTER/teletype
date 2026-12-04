@@ -1,0 +1,90 @@
+syntax = "proto3";
+
+package teletype.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1;teletypev1";
+
+// SurfaceService pairs surfaces (phones, desktop apps, browsers) with this node. A
+// paired surface reaches the node's API over an end-to-end encrypted surface link,
+// directly on the peer port or through the relay. Pairings are recorded in the
+// knowledge base, so every node in the network accepts a paired surface.
+service SurfaceService {
+  // CreatePairing makes a one-time pairing code (also shown as a QR code) for a new
+  // device. It expires after 10 minutes.
+  rpc CreatePairing(CreatePairingRequest) returns (CreatePairingResponse);
+  rpc ListSurfaces(ListSurfacesRequest) returns (ListSurfacesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // RevokeSurface unpairs a device on every node. It can't pair again with the same key.
+  rpc RevokeSurface(RevokeSurfaceRequest) returns (RevokeSurfaceResponse);
+  // Pair redeems a pairing code's secret. It's only served over a surface link, and
+  // it's the only call an unpaired surface may make.
+  rpc Pair(PairRequest) returns (PairResponse);
+}
+
+// SurfacePairing is what a pairing code holds: how to reach the node and prove the
+// code is fresh. The code is "tt-pair-" and this message, base64url-encoded.
+message SurfacePairing {
+  // The node's ID (its Ed25519 key, hex). The surface link authenticates it.
+  string node_id = 1;
+  string node_name = 2;
+  // Empty if the node isn't in a network yet.
+  string network_id = 3;
+  // The node's peer addresses (host:port); surfaces connect to
+  // ws://<addr>/v1/surface.
+  repeated string addrs = 4;
+  // Relays the node is reachable through.
+  repeated string relays = 5;
+  bytes secret = 6;
+  int64 expires_unix = 7;
+}
+
+message CreatePairingRequest {}
+
+message CreatePairingResponse {
+  string code = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+message Surface {
+  // Its Ed25519 public key, hex.
+  string id = 1;
+  string name = 2;
+  // e.g. "ios", "android", "web", "desktop".
+  string platform = 3;
+  // The node it paired with.
+  string paired_by = 4;
+  google.protobuf.Timestamp paired_at = 5;
+  // Whether the caller is this surface.
+  bool current = 6;
+}
+
+message ListSurfacesRequest {}
+
+message ListSurfacesResponse {
+  repeated Surface surfaces = 1;
+}
+
+message RevokeSurfaceRequest {
+  string id = 1;
+}
+
+message RevokeSurfaceResponse {}
+
+message PairRequest {
+  bytes secret = 1;
+  // The surface's Ed25519 public key, hex. Its X25519 form must be the key the
+  // surface proved on the link.
+  string surface_id = 2;
+  string name = 3;
+  string platform = 4;
+}
+
+message PairResponse {
+  string node_id = 1;
+  string node_name = 2;
+  string network_id = 3;
+  Surface surface = 4;
+}

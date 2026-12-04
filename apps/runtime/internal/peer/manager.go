@@ -61,6 +61,8 @@ type Config struct {
 	// trigger syncs in between.
 	SyncInterval time.Duration
 	Log          *slog.Logger
+	// Surfaces serves surface links on the peer port, if set.
+	Surfaces SurfaceServer
 }
 
 // Status is the last known state of the connection to a peer.
@@ -99,6 +101,7 @@ type Manager struct {
 	cancel context.CancelFunc
 
 	relayMu   sync.Mutex
+	foundMu   sync.Mutex // serializes founding a network
 	relay     *relay.Client
 	relayStop context.CancelFunc
 
@@ -111,6 +114,9 @@ type Manager struct {
 
 	// services are extra handlers for members, added with Handle.
 	services []service
+
+	plainLn    net.Listener
+	surfaceSrv *http.Server
 }
 
 // New creates a Manager. Call Listen, then Run.
@@ -146,7 +152,8 @@ func (m *Manager) Listen() error {
 	if err != nil {
 		return fmt.Errorf("peer listener: %w", err)
 	}
-	m.ln = ln
+	// Peers speak TLS; surfaces open WebSockets on the same port.
+	m.ln, m.plainLn = split(ln)
 	path, h := teletypev1connect.NewPeerServiceHandler(handler{m})
 	mux := http.NewServeMux()
 	mux.Handle(path, h)
@@ -180,6 +187,7 @@ func (m *Manager) Run(ctx context.Context) error {
 	}()
 	errc := make(chan error, 1)
 	go func() { errc <- m.srv.ServeTLS(m.ln, "", "") }()
+	m.surfaceSrv = m.serveSurfaceConns(m.plainLn)
 
 	m.startRelay()
 	m.startLAN(m.ctx)
@@ -196,6 +204,7 @@ func (m *Manager) Run(ctx context.Context) error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	_ = m.srv.Shutdown(shutdownCtx)
+	_ = m.surfaceSrv.Shutdown(shutdownCtx)
 	m.mu.Lock()
 	for _, p := range m.peers {
 		p.tr.CloseIdleConnections()
@@ -320,25 +329,33 @@ func (m *Manager) PublishProfile(ctx context.Context) error {
 	return err
 }
 
+// EnsureNetwork returns this node's network, founding one (and connecting to the
+// relay) if it isn't in one yet.
+func (m *Manager) EnsureNetwork(ctx context.Context) (string, error) {
+	m.foundMu.Lock()
+	defer m.foundMu.Unlock()
+	if id := m.cfg.State.ID(); id != "" {
+		return id, nil
+	}
+	id, err := network.Found(ctx, m.cfg.Store)
+	if err != nil {
+		return "", err
+	}
+	if err := m.cfg.State.Set(id, m.cfg.State.Relay()); err != nil {
+		return "", err
+	}
+	m.log.Info("founded a new network", "network", id)
+	m.startRelay()
+	m.announceLAN()
+	return id, m.PublishProfile(ctx)
+}
+
 // CreateInvite returns a one-time invite code. If this node isn't in a network, it
 // founds one first.
 func (m *Manager) CreateInvite(ctx context.Context, ttl time.Duration) (string, time.Time, error) {
-	networkID := m.cfg.State.ID()
-	if networkID == "" {
-		id, err := network.Found(ctx, m.cfg.Store)
-		if err != nil {
-			return "", time.Time{}, err
-		}
-		if err := m.cfg.State.Set(id, m.cfg.State.Relay()); err != nil {
-			return "", time.Time{}, err
-		}
-		networkID = id
-		m.log.Info("founded a new network", "network", id)
-		m.startRelay()
-		m.announceLAN()
-		if err := m.PublishProfile(ctx); err != nil {
-			return "", time.Time{}, err
-		}
+	networkID, err := m.EnsureNetwork(ctx)
+	if err != nil {
+		return "", time.Time{}, err
 	}
 	secret, expires, err := m.invites.New(ttl)
 	if err != nil {

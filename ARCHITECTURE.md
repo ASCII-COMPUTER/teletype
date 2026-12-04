@@ -40,7 +40,8 @@ teletype/
 │   └── mobile/         Expo app                                                     (planned)
 ├── proto/              Protobuf definitions, the source of truth for every API
 ├── packages/
-│   └── proto/          Generated TS (@teletype/proto)
+│   ├── proto/          Generated TS (@teletype/proto)
+│   └── surface/        TS: the surface link's client side (pairing, Noise, Connect transport)
 ├── mise.toml           Pinned toolchain + cross-language tasks
 ├── go.work             Go workspace
 └── pnpm-workspace.yaml TS workspace
@@ -64,7 +65,8 @@ teletype
 ├── kbwire/     KB <-> protobuf conversion, remote KB adapter
 ├── network/    membership (derived from the KB), invites, network state
 ├── peer/       pinned-key TLS, PeerService, pairing, sync manager
-├── api/        Connect RPC for local surfaces (node, knowledge, network, agents), /mcp
+├── api/        Connect RPC for local surfaces (node, knowledge, network, agents, surfaces), /mcp
+├── surface/    the surface link: Noise channel, HTTP framing, pairing, the device registry
 ├── agent/      sessions, native loop, specialists, delegation, runbooks, the MCP bridge
 ├── llm/        provider-neutral messages, provider adapters
 ├── tools/      fs, shell, kb, memory, delegate
@@ -178,10 +180,46 @@ peer sends `Notify` (sent after every local write). Sync runs both ways: after p
 a node notifies the peer if the peer is missing entries it has.
 
 **Surfaces** never join the network. They pair with any node and that node forwards
-their requests to the rest of the network.
+their requests to the rest of the network (see 5.1).
 
 Direct peer-to-peer through NAT hole-punching (needs UDP) is a later optimization, on a
 couple of small Hetzner servers if relay volume ever justifies it.
+
+### 5.1 Surfaces
+
+Phones, desktop apps and browsers can't pin a node's self-signed certificate (browsers
+and React Native can't), and they aren't members, so they talk to a node over the
+**surface link**: an end-to-end encrypted channel inside whatever carries it.
+
+- **Channel:** Noise IK (`Noise_IK_25519_ChaChaPoly_SHA256`, prologue
+  `teletype-surface-v1`). The surface knows the node's key from the pairing code, so both
+  ends are authenticated in one round trip. Static keys are the Ed25519 identities
+  converted to X25519 (as libsodium does). A surface's identity is its own Ed25519 key,
+  generated on the device and kept in its keystore.
+- **Routes:** a WebSocket to `/v1/surface` on the node's **peer port** (the port tells a
+  peer's TLS from anything else by the first byte), or a stream through the **relay**
+  that starts with `TTS1` (the surface connects to the relay under its own key, like a
+  node). Either way, the relay and the network in between see only ciphertext. A page
+  served over https uses the relay, since it can't open `ws://` to an address.
+- **Requests:** the node's ordinary Connect API, framed over the link: per request a
+  stream of `open` (method, path, headers), body and `end`; the node answers with
+  `head`, body flushed as the handler flushes (so server streams like `Watch` work) and
+  `done`. Either side can reset a stream; the node pings idle links.
+- **Pairing:** `teletype pair` or the web UI's *Devices* panel shows a single-use code
+  (`tt-pair-…`, also as a QR code, 10 minutes) with the node's ID, name, network,
+  addresses, relays and a 256-bit secret. Making one founds a network if the node isn't
+  in one yet, so it joins its relay. The surface dials the node, pinning its key, and
+  calls `SurfaceService.Pair` with the secret; the node checks that the ID being paired
+  is the key the link was opened with and writes `surface.paired` to the KB.
+- **Access:** `surface.paired` and `surface.revoked` are KB entries, so a device paired
+  with one node can use any member (once the entry has synced), and unpairing reaches
+  every node. Only entries written by members count, and revocation is permanent for that
+  key. An unpaired surface can only call `Pair`; anything else is `permission_denied`.
+- **Client:** `@teletype/surface` (`packages/surface`) is the surface side for the
+  mobile app, the desktop app and the hosted web app: keys, the Noise initiator, both
+  routes, the framing, and a Connect transport (`createClient(NodeService,
+  conn.transport)`). It uses only `@noble` crypto and the WebSocket API, so it runs in
+  browsers, React Native and Node.
 
 ## 6. Agents
 
@@ -521,7 +559,10 @@ exists only in the cloud code.
    - ✅ Part 1: the MCP bridge (TELETYPE's knowledge base, memory and delegation for any MCP client).
    - ✅ Part 2: harness-host with Claude Code (Agent SDK), every tool call routed into the policy engine.
    - ✅ Part 3: Codex (`codex app-server`), and subscriptions through each CLI's own sign-in, with sign-in status.
-5. **Surfaces:** desktop (Tauri), mobile (Expo) with push approvals.
+5. **Surfaces:**
+   - ✅ Part 1: the surface link (Noise over WebSocket or the relay), pairing, devices in the KB, `@teletype/surface`.
+   - Part 2: mobile (Expo): pair by QR, sessions, push approvals.
+   - Part 3: desktop (Tauri) around the web UI.
 6. **Cloud:** control plane, entitlements, billing, encrypted backups.
 
 ✅ **First end-to-end demo:** a node that just joined the network can correctly answer "how is

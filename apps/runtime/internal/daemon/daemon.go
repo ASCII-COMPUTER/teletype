@@ -3,6 +3,7 @@ package daemon
 
 import (
 	"context"
+	"crypto/ed25519"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -23,6 +24,7 @@ import (
 	"github.com/ascii-computer/teletype/apps/runtime/internal/peer"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/policy"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/specialist"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/surface"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/tools"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/version"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/webui"
@@ -63,6 +65,15 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		harnesses.Auth = cfg.HarnessAuth
 	}
 	capabilities := specialist.DetectCapabilities(append(slices.Clone(cfg.Capabilities), harnesses.Capabilities()...))
+
+	// Surfaces (phones, desktop apps, browsers) reach the node's API over surface links
+	// on the peer port, directly or through the relay. The handler is set below, once
+	// the services exist.
+	surfaceKey, err := surface.StaticKey(ident.Signer().(ed25519.PrivateKey))
+	if err != nil {
+		return err
+	}
+	surfaceLinks := &surface.Server{Static: surfaceKey, Log: log.With("component", "surface")}
 	peers, err := peer.New(peer.Config{
 		Identity:     ident,
 		Store:        store,
@@ -74,6 +85,7 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		DisableLAN:   cfg.DisableLAN,
 		Capabilities: capabilities,
 		Log:          log.With("component", "peer"),
+		Surfaces:     surfaceLinks,
 	})
 	if err != nil {
 		return err
@@ -152,13 +164,27 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		return err
 	}
 
-	handler := api.NewHandler(
-		&api.NodeService{ID: ident.ID(), Name: cfg.Name, StartedAt: time.Now()},
-		&api.KnowledgeService{Store: store, OnAppend: peers.NotifyPeers},
-		&api.NetworkService{Peers: peers, State: state},
-		&api.AgentService{Agents: agents, Self: ident.ID(), SelfName: cfg.Name, Peers: peers},
-		webui.Handler(),
-	)
+	nodeSvc := &api.NodeService{ID: ident.ID(), Name: cfg.Name, StartedAt: time.Now()}
+	knowledgeSvc := &api.KnowledgeService{Store: store, OnAppend: peers.NotifyPeers}
+	networkSvc := &api.NetworkService{Peers: peers, State: state}
+	agentSvc := &api.AgentService{Agents: agents, Self: ident.ID(), SelfName: cfg.Name, Peers: peers}
+	surfaceSvc := &api.SurfaceService{
+		Registry: &surface.Registry{Store: store, Trusted: func(ctx context.Context, author identity.NodeID) bool {
+			if author == ident.ID() {
+				return true
+			}
+			mem, err := peers.Membership(ctx)
+			return err == nil && mem.Has(author)
+		}},
+		Self:          ident.ID(),
+		SelfName:      cfg.Name,
+		NetworkID:     state.ID,
+		Addrs:         peers.AdvertisedAddrs,
+		Relays:        peers.AdvertisedRelays,
+		EnsureNetwork: peers.EnsureNetwork,
+	}
+	surfaceLinks.Handler = api.NewSurfaceHandler(nodeSvc, knowledgeSvc, networkSvc, agentSvc, surfaceSvc)
+	handler := api.NewHandler(nodeSvc, knowledgeSvc, networkSvc, agentSvc, surfaceSvc, webui.Handler())
 	srv := &http.Server{
 		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,

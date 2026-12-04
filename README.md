@@ -21,6 +21,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design.
 | `apps/harness-host` | Runs sessions on Claude Code (Agent SDK) and Codex (`codex app-server`) for the runtime |
 | `proto/` | Protobuf API definitions (source of truth) |
 | `packages/proto` | Generated TypeScript (`@teletype/proto`) |
+| `packages/surface` | Client side of the surface link (`@teletype/surface`), for the mobile, desktop and web apps |
 
 ## Development
 
@@ -192,6 +193,18 @@ teletype daemon --relay http://127.0.0.1:8787          # or "relay_url" in confi
 TLS runs end to end inside relayed streams, so the relay only sees ciphertext. To check
 the Go client against a running relay: `TELETYPE_RELAY_URL=http://127.0.0.1:8787 go test
 -run Interop ./apps/runtime/internal/relay/`. Set `TELETYPE_LOG=debug` for verbose daemon logs.
+
+Pair a phone or other device with a node (it can then use the whole network):
+
+```sh
+teletype pair                # prints a QR code and a tt-pair-… code, single use
+teletype devices             # paired devices
+teletype devices rm ID       # unpair one, everywhere
+```
+
+The web UI's Node tab does the same under *Devices*. Devices reach the node on its peer
+port, or through its relay, over an end-to-end encrypted link (Noise); see
+[ARCHITECTURE.md](ARCHITECTURE.md#51-surfaces).
 
 After changing anything in `proto/`, run `mise run gen`. Generated code is committed.
 

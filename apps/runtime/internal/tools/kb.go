@@ -17,10 +17,10 @@ import (
 var kindPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$`)
 
 // reservedKinds are written only by the runtime itself.
-var reservedKinds = []string{"network.", "node.", "agent.", "specialist.", runbook.Kind}
+var reservedKinds = []string{"network.", "node.", "agent.", "specialist.", "surface.", runbook.Kind}
 
 // runtimeKinds are the runtime's own bookkeeping, left out of searches unless asked for.
-var runtimeKinds = []string{"network.", "node.", "agent.", "specialist."}
+var runtimeKinds = []string{"network.", "node.", "agent.", "specialist.", "surface."}
 
 func reserved(kind string) bool {
 	for _, r := range reservedKinds {

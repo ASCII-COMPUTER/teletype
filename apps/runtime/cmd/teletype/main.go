@@ -46,6 +46,8 @@ Usage:
   teletype join CODE                                               join another node's network
   teletype peers                                                   list network members and their status
   teletype sync                                                    sync with every member now
+  teletype pair                                                    pair a phone or other device (prints a QR code)
+  teletype devices [rm ID]                                         list paired devices, or unpair one
   teletype kb add KIND [JSON]                                      append an entry (JSON from arg or stdin)
   teletype kb ls [--kind KIND] [--limit N]                         list entries, newest first
   teletype id [--data-dir DIR]                                     print this node's ID
@@ -89,6 +91,10 @@ func main() {
 		err = runStatus(ctx)
 	case "kb":
 		err = runKB(ctx, args)
+	case "pair":
+		err = runPair(ctx, args)
+	case "devices":
+		err = runDevices(ctx, args)
 	case "invite":
 		err = runInvite(ctx, args)
 	case "join":

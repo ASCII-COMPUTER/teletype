@@ -177,6 +177,8 @@ button.secondary {
   overflow-wrap: anywhere;
 }
 .invite button { justify-self: start; }
+.qr { width: 220px; max-width: 100%; height: auto; border-radius: 6px; }
+.seq button.link { margin-left: 8px; }
 
 .join { margin-top: 12px; display: grid; gap: 8px; }
 .join label { display: grid; gap: 4px; font-size: 0.875rem; color: var(--muted); }
