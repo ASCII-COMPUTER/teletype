@@ -656,8 +656,12 @@ type GetPlanResponse struct {
 	// The last time this node told the control plane about the network's membership.
 	RegisteredAt  *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=registered_at,json=registeredAt,proto3" json:"registered_at,omitempty"`
 	RegisterError string                 `protobuf:"bytes,13,opt,name=register_error,json=registerError,proto3" json:"register_error,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Whether the relay sells seats, and whether the network has a subscription (to
+	// manage with GetBillingPortal).
+	BillingAvailable bool `protobuf:"varint,14,opt,name=billing_available,json=billingAvailable,proto3" json:"billing_available,omitempty"`
+	Subscribed       bool `protobuf:"varint,15,opt,name=subscribed,proto3" json:"subscribed,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *GetPlanResponse) Reset() {
@@ -779,6 +783,20 @@ func (x *GetPlanResponse) GetRegisterError() string {
 		return x.RegisterError
 	}
 	return ""
+}
+
+func (x *GetPlanResponse) GetBillingAvailable() bool {
+	if x != nil {
+		return x.BillingAvailable
+	}
+	return false
+}
+
+func (x *GetPlanResponse) GetSubscribed() bool {
+	if x != nil {
+		return x.Subscribed
+	}
+	return false
 }
 
 type RelaySeat struct {
@@ -939,6 +957,194 @@ func (*ReleaseRelaySeatResponse) Descriptor() ([]byte, []int) {
 	return file_teletype_v1_network_proto_rawDescGZIP(), []int{14}
 }
 
+type BuyRelaySeatsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Paid seats, on top of the free ones (1 or more).
+	PaidSeats     uint32 `protobuf:"varint,1,opt,name=paid_seats,json=paidSeats,proto3" json:"paid_seats,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BuyRelaySeatsRequest) Reset() {
+	*x = BuyRelaySeatsRequest{}
+	mi := &file_teletype_v1_network_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BuyRelaySeatsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BuyRelaySeatsRequest) ProtoMessage() {}
+
+func (x *BuyRelaySeatsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_network_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BuyRelaySeatsRequest.ProtoReflect.Descriptor instead.
+func (*BuyRelaySeatsRequest) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_network_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *BuyRelaySeatsRequest) GetPaidSeats() uint32 {
+	if x != nil {
+		return x.PaidSeats
+	}
+	return 0
+}
+
+type BuyRelaySeatsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Set when a checkout is needed: open it in a browser to pay.
+	CheckoutUrl string `protobuf:"bytes,1,opt,name=checkout_url,json=checkoutUrl,proto3" json:"checkout_url,omitempty"`
+	// True when an existing subscription was changed instead.
+	Changed       bool `protobuf:"varint,2,opt,name=changed,proto3" json:"changed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BuyRelaySeatsResponse) Reset() {
+	*x = BuyRelaySeatsResponse{}
+	mi := &file_teletype_v1_network_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BuyRelaySeatsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BuyRelaySeatsResponse) ProtoMessage() {}
+
+func (x *BuyRelaySeatsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_network_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BuyRelaySeatsResponse.ProtoReflect.Descriptor instead.
+func (*BuyRelaySeatsResponse) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_network_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *BuyRelaySeatsResponse) GetCheckoutUrl() string {
+	if x != nil {
+		return x.CheckoutUrl
+	}
+	return ""
+}
+
+func (x *BuyRelaySeatsResponse) GetChanged() bool {
+	if x != nil {
+		return x.Changed
+	}
+	return false
+}
+
+type GetBillingPortalRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Where the portal links back to (optional).
+	ReturnUrl     string `protobuf:"bytes,1,opt,name=return_url,json=returnUrl,proto3" json:"return_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetBillingPortalRequest) Reset() {
+	*x = GetBillingPortalRequest{}
+	mi := &file_teletype_v1_network_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetBillingPortalRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetBillingPortalRequest) ProtoMessage() {}
+
+func (x *GetBillingPortalRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_network_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetBillingPortalRequest.ProtoReflect.Descriptor instead.
+func (*GetBillingPortalRequest) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_network_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *GetBillingPortalRequest) GetReturnUrl() string {
+	if x != nil {
+		return x.ReturnUrl
+	}
+	return ""
+}
+
+type GetBillingPortalResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetBillingPortalResponse) Reset() {
+	*x = GetBillingPortalResponse{}
+	mi := &file_teletype_v1_network_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetBillingPortalResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetBillingPortalResponse) ProtoMessage() {}
+
+func (x *GetBillingPortalResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_network_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetBillingPortalResponse.ProtoReflect.Descriptor instead.
+func (*GetBillingPortalResponse) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_network_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *GetBillingPortalResponse) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
 var File_teletype_v1_network_proto protoreflect.FileDescriptor
 
 const file_teletype_v1_network_proto_rawDesc = "" +
@@ -988,7 +1194,7 @@ const file_teletype_v1_network_proto_rawDesc = "" +
 	"\x0fSyncNowResponse\x12\x1a\n" +
 	"\bingested\x18\x01 \x01(\rR\bingested\x12\x16\n" +
 	"\x06errors\x18\x02 \x03(\tR\x06errors\"\x10\n" +
-	"\x0eGetPlanRequest\"\xfb\x03\n" +
+	"\x0eGetPlanRequest\"\xc8\x04\n" +
 	"\x0fGetPlanResponse\x12\x16\n" +
 	"\x06hosted\x18\x01 \x01(\bR\x06hosted\x12\x1b\n" +
 	"\trelay_url\x18\x02 \x01(\tR\brelayUrl\x12\x12\n" +
@@ -1004,7 +1210,11 @@ const file_teletype_v1_network_proto_rawDesc = "" +
 	"\n" +
 	"relay_role\x18\v \x01(\tR\trelayRole\x12?\n" +
 	"\rregistered_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\fregisteredAt\x12%\n" +
-	"\x0eregister_error\x18\r \x01(\tR\rregisterError\"\xbb\x01\n" +
+	"\x0eregister_error\x18\r \x01(\tR\rregisterError\x12+\n" +
+	"\x11billing_available\x18\x0e \x01(\bR\x10billingAvailable\x12\x1e\n" +
+	"\n" +
+	"subscribed\x18\x0f \x01(\bR\n" +
+	"subscribed\"\xbb\x01\n" +
 	"\tRelaySeat\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x120\n" +
@@ -1013,7 +1223,18 @@ const file_teletype_v1_network_proto_rawDesc = "" +
 	"\x06active\x18\x05 \x01(\bR\x06active\"2\n" +
 	"\x17ReleaseRelaySeatRequest\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\"\x1a\n" +
-	"\x18ReleaseRelaySeatResponse2\xfd\x03\n" +
+	"\x18ReleaseRelaySeatResponse\"5\n" +
+	"\x14BuyRelaySeatsRequest\x12\x1d\n" +
+	"\n" +
+	"paid_seats\x18\x01 \x01(\rR\tpaidSeats\"T\n" +
+	"\x15BuyRelaySeatsResponse\x12!\n" +
+	"\fcheckout_url\x18\x01 \x01(\tR\vcheckoutUrl\x12\x18\n" +
+	"\achanged\x18\x02 \x01(\bR\achanged\"8\n" +
+	"\x17GetBillingPortalRequest\x12\x1d\n" +
+	"\n" +
+	"return_url\x18\x01 \x01(\tR\treturnUrl\",\n" +
+	"\x18GetBillingPortalResponse\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url2\xb6\x05\n" +
 	"\x0eNetworkService\x12R\n" +
 	"\n" +
 	"GetNetwork\x12\x1e.teletype.v1.GetNetworkRequest\x1a\x1f.teletype.v1.GetNetworkResponse\"\x03\x90\x02\x01\x12S\n" +
@@ -1021,7 +1242,9 @@ const file_teletype_v1_network_proto_rawDesc = "" +
 	"\vJoinNetwork\x12\x1f.teletype.v1.JoinNetworkRequest\x1a .teletype.v1.JoinNetworkResponse\x12D\n" +
 	"\aSyncNow\x12\x1b.teletype.v1.SyncNowRequest\x1a\x1c.teletype.v1.SyncNowResponse\x12I\n" +
 	"\aGetPlan\x12\x1b.teletype.v1.GetPlanRequest\x1a\x1c.teletype.v1.GetPlanResponse\"\x03\x90\x02\x01\x12_\n" +
-	"\x10ReleaseRelaySeat\x12$.teletype.v1.ReleaseRelaySeatRequest\x1a%.teletype.v1.ReleaseRelaySeatResponseBLZJgithub.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1;teletypev1b\x06proto3"
+	"\x10ReleaseRelaySeat\x12$.teletype.v1.ReleaseRelaySeatRequest\x1a%.teletype.v1.ReleaseRelaySeatResponse\x12V\n" +
+	"\rBuyRelaySeats\x12!.teletype.v1.BuyRelaySeatsRequest\x1a\".teletype.v1.BuyRelaySeatsResponse\x12_\n" +
+	"\x10GetBillingPortal\x12$.teletype.v1.GetBillingPortalRequest\x1a%.teletype.v1.GetBillingPortalResponseBLZJgithub.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1;teletypev1b\x06proto3"
 
 var (
 	file_teletype_v1_network_proto_rawDescOnce sync.Once
@@ -1035,7 +1258,7 @@ func file_teletype_v1_network_proto_rawDescGZIP() []byte {
 	return file_teletype_v1_network_proto_rawDescData
 }
 
-var file_teletype_v1_network_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_teletype_v1_network_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_teletype_v1_network_proto_goTypes = []any{
 	(*PeerStatus)(nil),               // 0: teletype.v1.PeerStatus
 	(*Member)(nil),                   // 1: teletype.v1.Member
@@ -1052,31 +1275,39 @@ var file_teletype_v1_network_proto_goTypes = []any{
 	(*RelaySeat)(nil),                // 12: teletype.v1.RelaySeat
 	(*ReleaseRelaySeatRequest)(nil),  // 13: teletype.v1.ReleaseRelaySeatRequest
 	(*ReleaseRelaySeatResponse)(nil), // 14: teletype.v1.ReleaseRelaySeatResponse
-	(*timestamppb.Timestamp)(nil),    // 15: google.protobuf.Timestamp
+	(*BuyRelaySeatsRequest)(nil),     // 15: teletype.v1.BuyRelaySeatsRequest
+	(*BuyRelaySeatsResponse)(nil),    // 16: teletype.v1.BuyRelaySeatsResponse
+	(*GetBillingPortalRequest)(nil),  // 17: teletype.v1.GetBillingPortalRequest
+	(*GetBillingPortalResponse)(nil), // 18: teletype.v1.GetBillingPortalResponse
+	(*timestamppb.Timestamp)(nil),    // 19: google.protobuf.Timestamp
 }
 var file_teletype_v1_network_proto_depIdxs = []int32{
-	15, // 0: teletype.v1.PeerStatus.last_seen:type_name -> google.protobuf.Timestamp
+	19, // 0: teletype.v1.PeerStatus.last_seen:type_name -> google.protobuf.Timestamp
 	0,  // 1: teletype.v1.Member.status:type_name -> teletype.v1.PeerStatus
 	1,  // 2: teletype.v1.GetNetworkResponse.members:type_name -> teletype.v1.Member
-	15, // 3: teletype.v1.CreateInviteResponse.expires_at:type_name -> google.protobuf.Timestamp
+	19, // 3: teletype.v1.CreateInviteResponse.expires_at:type_name -> google.protobuf.Timestamp
 	12, // 4: teletype.v1.GetPlanResponse.seats:type_name -> teletype.v1.RelaySeat
-	15, // 5: teletype.v1.GetPlanResponse.registered_at:type_name -> google.protobuf.Timestamp
-	15, // 6: teletype.v1.RelaySeat.since:type_name -> google.protobuf.Timestamp
-	15, // 7: teletype.v1.RelaySeat.last_seen:type_name -> google.protobuf.Timestamp
+	19, // 5: teletype.v1.GetPlanResponse.registered_at:type_name -> google.protobuf.Timestamp
+	19, // 6: teletype.v1.RelaySeat.since:type_name -> google.protobuf.Timestamp
+	19, // 7: teletype.v1.RelaySeat.last_seen:type_name -> google.protobuf.Timestamp
 	2,  // 8: teletype.v1.NetworkService.GetNetwork:input_type -> teletype.v1.GetNetworkRequest
 	4,  // 9: teletype.v1.NetworkService.CreateInvite:input_type -> teletype.v1.CreateInviteRequest
 	6,  // 10: teletype.v1.NetworkService.JoinNetwork:input_type -> teletype.v1.JoinNetworkRequest
 	8,  // 11: teletype.v1.NetworkService.SyncNow:input_type -> teletype.v1.SyncNowRequest
 	10, // 12: teletype.v1.NetworkService.GetPlan:input_type -> teletype.v1.GetPlanRequest
 	13, // 13: teletype.v1.NetworkService.ReleaseRelaySeat:input_type -> teletype.v1.ReleaseRelaySeatRequest
-	3,  // 14: teletype.v1.NetworkService.GetNetwork:output_type -> teletype.v1.GetNetworkResponse
-	5,  // 15: teletype.v1.NetworkService.CreateInvite:output_type -> teletype.v1.CreateInviteResponse
-	7,  // 16: teletype.v1.NetworkService.JoinNetwork:output_type -> teletype.v1.JoinNetworkResponse
-	9,  // 17: teletype.v1.NetworkService.SyncNow:output_type -> teletype.v1.SyncNowResponse
-	11, // 18: teletype.v1.NetworkService.GetPlan:output_type -> teletype.v1.GetPlanResponse
-	14, // 19: teletype.v1.NetworkService.ReleaseRelaySeat:output_type -> teletype.v1.ReleaseRelaySeatResponse
-	14, // [14:20] is the sub-list for method output_type
-	8,  // [8:14] is the sub-list for method input_type
+	15, // 14: teletype.v1.NetworkService.BuyRelaySeats:input_type -> teletype.v1.BuyRelaySeatsRequest
+	17, // 15: teletype.v1.NetworkService.GetBillingPortal:input_type -> teletype.v1.GetBillingPortalRequest
+	3,  // 16: teletype.v1.NetworkService.GetNetwork:output_type -> teletype.v1.GetNetworkResponse
+	5,  // 17: teletype.v1.NetworkService.CreateInvite:output_type -> teletype.v1.CreateInviteResponse
+	7,  // 18: teletype.v1.NetworkService.JoinNetwork:output_type -> teletype.v1.JoinNetworkResponse
+	9,  // 19: teletype.v1.NetworkService.SyncNow:output_type -> teletype.v1.SyncNowResponse
+	11, // 20: teletype.v1.NetworkService.GetPlan:output_type -> teletype.v1.GetPlanResponse
+	14, // 21: teletype.v1.NetworkService.ReleaseRelaySeat:output_type -> teletype.v1.ReleaseRelaySeatResponse
+	16, // 22: teletype.v1.NetworkService.BuyRelaySeats:output_type -> teletype.v1.BuyRelaySeatsResponse
+	18, // 23: teletype.v1.NetworkService.GetBillingPortal:output_type -> teletype.v1.GetBillingPortalResponse
+	16, // [16:24] is the sub-list for method output_type
+	8,  // [8:16] is the sub-list for method input_type
 	8,  // [8:8] is the sub-list for extension type_name
 	8,  // [8:8] is the sub-list for extension extendee
 	0,  // [0:8] is the sub-list for field type_name
@@ -1093,7 +1324,7 @@ func file_teletype_v1_network_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_teletype_v1_network_proto_rawDesc), len(file_teletype_v1_network_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   15,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

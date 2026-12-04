@@ -625,9 +625,35 @@ If the control plane can't answer, the relay lets the node in: an outage of D1 s
 cut paying networks off. `teletype plan` and the web UI's Network panel show the plan,
 the seats and who holds them (`NetworkService.GetPlan`).
 
-**Billing** *(Part 2)*: Polar, as merchant of record. Its webhooks update the
-**entitlements** table (paid seats, plan, status); the product only ever reads
-entitlements. Self-hosters never meet billing; it exists only in the cloud code.
+**Billing.** Polar, as merchant of record (it handles sales tax, invoices and refunds).
+A network is a Polar customer with the external ID `net_<network id>`. There is one
+product: a monthly, seat-based price, where each seat is one paid relay node on top of
+the free ones. Its price lives in Polar, not in code. Self-hosters never meet billing; it
+exists only in the cloud code, and it's off unless `POLAR_TOKEN`, `POLAR_PRODUCT_ID` and
+`POLAR_WEBHOOK_SECRET` are set.
+
+- **Buying** (`teletype plan buy N`, `NetworkService.BuyRelaySeats`, or the Network
+  panel): any member may ask. Without a subscription, the cloud creates a checkout for N
+  seats (`POST /checkouts/`, with the network ID in its metadata) and returns its URL for
+  a browser. With one, it changes the subscription's seat count (`PATCH
+  /subscriptions/{id}`), which Polar prorates.
+- **Webhooks** (`POST /v1/cloud/polar/webhook` on the relay's origin; no node signature)
+  are verified with the endpoint's secret: Standard Webhooks signatures (HMAC-SHA256 over
+  `id.timestamp.body`, at most 5 minutes old), keyed by the secret's base64 part, or by
+  its raw bytes for secrets made before Polar switched. Every `subscription.*` event
+  updates the network's **entitlement** (plan, status, paid seats, subscription ID). The
+  rest of the cloud only ever reads entitlements. Events can arrive late, more than once,
+  or out of order, so an event older than the recorded one for the same subscription is
+  dropped. An ended subscription can't override another one that's still good.
+  `active`, `trialing` and `past_due` keep paid seats. Anything else (`canceled` once
+  the paid period ends, `unpaid`, `incomplete`) leaves only the free seats. A
+  cancellation at the period's end stays `active` until then.
+- **Managing** (`teletype plan billing`, `GetBillingPortal`): a customer-portal session
+  for the network (`POST /customer-sessions/`) for invoices, the payment method and
+  cancelling.
+
+Fewer seats than are in use never disconnects anyone. Existing seats stay until they
+lapse or are released; only new nodes are refused.
 
 ## 8. Milestones
 
@@ -652,7 +678,7 @@ entitlements. Self-hosters never meet billing; it exists only in the cloud code.
    - ✅ Part 3: desktop (Tauri) around the web UI: pairs like the phone, key in the system keychain, tray, approval notifications.
 6. **Cloud:**
    - ✅ Part 1: the control plane (`apps/cloud`): the network as the account, membership proved by signed KB entries, relay seats (2 free), the relay asking before it accepts a node, `teletype plan`.
-   - Part 2: billing with Polar (checkout, webhooks into entitlements, the customer portal).
+   - ✅ Part 2: billing with Polar: paid relay seats (checkout, or a change to the subscription), webhooks into entitlements, the customer portal, `teletype plan buy|billing`.
    - Part 3: encrypted backups to R2.
 
 ✅ **First end-to-end demo:** a node that just joined the network can correctly answer "how is

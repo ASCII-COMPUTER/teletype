@@ -26,6 +26,13 @@ service NetworkService {
   }
   // ReleaseRelaySeat frees a member's relay seat, e.g. for a machine that's gone.
   rpc ReleaseRelaySeat(ReleaseRelaySeatRequest) returns (ReleaseRelaySeatResponse);
+  // BuyRelaySeats sets how many paid relay seats the network has. Without a
+  // subscription it returns a checkout URL to open in a browser; with one, the
+  // subscription is changed (prorated) and the plan updates shortly after.
+  rpc BuyRelaySeats(BuyRelaySeatsRequest) returns (BuyRelaySeatsResponse);
+  // GetBillingPortal returns a link to the network's billing portal: invoices, payment
+  // method, cancelling.
+  rpc GetBillingPortal(GetBillingPortalRequest) returns (GetBillingPortalResponse);
 }
 
 message PeerStatus {
@@ -113,6 +120,10 @@ message GetPlanResponse {
   // The last time this node told the control plane about the network's membership.
   google.protobuf.Timestamp registered_at = 12;
   string register_error = 13;
+  // Whether the relay sells seats, and whether the network has a subscription (to
+  // manage with GetBillingPortal).
+  bool billing_available = 14;
+  bool subscribed = 15;
 }
 
 message RelaySeat {
@@ -130,3 +141,24 @@ message ReleaseRelaySeatRequest {
 }
 
 message ReleaseRelaySeatResponse {}
+
+message BuyRelaySeatsRequest {
+  // Paid seats, on top of the free ones (1 or more).
+  uint32 paid_seats = 1;
+}
+
+message BuyRelaySeatsResponse {
+  // Set when a checkout is needed: open it in a browser to pay.
+  string checkout_url = 1;
+  // True when an existing subscription was changed instead.
+  bool changed = 2;
+}
+
+message GetBillingPortalRequest {
+  // Where the portal links back to (optional).
+  string return_url = 1;
+}
+
+message GetBillingPortalResponse {
+  string url = 1;
+}

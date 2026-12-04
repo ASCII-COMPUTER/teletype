@@ -194,6 +194,8 @@ mise run dev:relay                                     # local relay on http://1
 teletype daemon --relay http://127.0.0.1:8787          # or "relay_url" in config.json
 teletype plan                                          # relay seats in use, and who holds them
 teletype plan release NODE                             # free a seat (name or node ID)
+teletype plan buy 3                                    # 3 paid seats: a checkout link, or a change to the subscription
+teletype plan billing                                  # invoices, payment method, cancelling
 ```
 
 `dev:relay` runs the relay with its control plane (`apps/cloud`, on a local D1), as
@@ -201,6 +203,19 @@ hosted: two nodes per network may use it for free, paired phones and browsers do
 count, and a third node is refused until a seat is freed or paid for. To run a relay of
 your own with no limits, remove the `CLOUD` service binding from
 `apps/relay/wrangler.jsonc` (or use `pnpm run dev:alone` there).
+
+Paid seats are sold through [Polar](https://polar.sh) and are off until it's configured.
+To set it up (use Polar's sandbox first):
+
+1. In Polar, create a product with a monthly, **seat-based** price (one seat = one relay
+   node beyond the free two) and an organization access token with the
+   `checkouts:write`, `customer_sessions:write` and `subscriptions:write` scopes.
+2. Add a webhook endpoint at `https://<relay>/v1/cloud/polar/webhook` for the
+   `subscription.*` events.
+3. In `apps/cloud`: `wrangler secret put POLAR_TOKEN` and `wrangler secret put
+   POLAR_WEBHOOK_SECRET`, and set `POLAR_PRODUCT_ID` in `wrangler.jsonc` (with
+   `POLAR_API=https://sandbox-api.polar.sh/v1` for the sandbox; `POLAR_SUCCESS_URL` is
+   optional). Locally, put them in `apps/cloud/.dev.vars`.
 
 TLS runs end to end inside relayed streams, so the relay only sees ciphertext. To check
 the Go client against a running relay: `TELETYPE_RELAY_URL=http://127.0.0.1:8787 go test

@@ -149,6 +149,7 @@ func (s *NetworkService) GetPlan(ctx context.Context, _ *connect.Request[teletyp
 	res.RelayNodesAllowed = uint32(max(plan.RelayNodes.Allowed, 0))
 	res.RelayNodesUsed = uint32(max(plan.RelayNodes.Used, 0))
 	res.SeatIdleDays = uint32(max(plan.SeatIdleDays, 0))
+	res.BillingAvailable, res.Subscribed = plan.Billing.Available, plan.Billing.Subscribed
 	names := map[string]string{}
 	if mem, err := s.Peers.Membership(ctx); err == nil {
 		for id, m := range mem.Members {
@@ -184,4 +185,61 @@ func (s *NetworkService) ReleaseRelaySeat(ctx context.Context, req *connect.Requ
 		return nil, connect.NewError(connect.CodeUnavailable, err)
 	}
 	return connect.NewResponse(&teletypev1.ReleaseRelaySeatResponse{}), nil
+}
+
+// maxPaidSeats matches the control plane's limit.
+const maxPaidSeats = 1000
+
+// BuyRelaySeats sets the network's paid relay seats: a checkout, or a changed subscription.
+func (s *NetworkService) BuyRelaySeats(ctx context.Context, req *connect.Request[teletypev1.BuyRelaySeatsRequest]) (*connect.Response[teletypev1.BuyRelaySeatsResponse], error) {
+	client, reg := s.Peers.Cloud()
+	if client == nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("this node doesn't use a relay; direct and LAN routes are free"))
+	}
+	n := req.Msg.GetPaidSeats()
+	if n < 1 || n > maxPaidSeats {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("paid seats must be from 1 to %d", maxPaidSeats))
+	}
+	up, err := client.BuySeats(ctx, int(n))
+	if err != nil {
+		return nil, billingError(err, reg)
+	}
+	return connect.NewResponse(&teletypev1.BuyRelaySeatsResponse{CheckoutUrl: up.URL, Changed: up.Changed}), nil
+}
+
+// GetBillingPortal returns a link to the network's billing portal.
+func (s *NetworkService) GetBillingPortal(ctx context.Context, req *connect.Request[teletypev1.GetBillingPortalRequest]) (*connect.Response[teletypev1.GetBillingPortalResponse], error) {
+	client, reg := s.Peers.Cloud()
+	if client == nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("this node doesn't use a relay"))
+	}
+	u, err := client.BillingPortal(ctx, req.Msg.GetReturnUrl())
+	if err != nil {
+		return nil, billingError(err, reg)
+	}
+	return connect.NewResponse(&teletypev1.GetBillingPortalResponse{Url: u}), nil
+}
+
+// billingError turns the control plane's billing errors into API errors.
+func billingError(err error, reg *cloud.Registrar) error {
+	var ce *cloud.Error
+	if !errors.As(err, &ce) {
+		return connect.NewError(connect.CodeUnavailable, fmt.Errorf("asking the relay's control plane: %w", err))
+	}
+	switch {
+	case ce.Status == http.StatusNotFound && ce.Code == "":
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("this relay has no plan: a relay of your own is unlimited"))
+	case ce.Code == "no_billing":
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("this relay doesn't sell seats"))
+	case ce.Code == "no_subscription":
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("this network has never paid for seats; buy some with `teletype plan buy N`"))
+	case ce.Code == "unknown_network" || ce.Code == "not_a_member":
+		if reg != nil {
+			reg.Force()
+		}
+		return connect.NewError(connect.CodeUnavailable, errors.New("the relay's control plane doesn't know this network's membership yet; this node is telling it now, so try again shortly"))
+	case ce.Status == http.StatusBadRequest:
+		return connect.NewError(connect.CodeInvalidArgument, ce)
+	}
+	return connect.NewError(connect.CodeUnavailable, ce)
 }

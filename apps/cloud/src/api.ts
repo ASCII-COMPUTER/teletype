@@ -3,6 +3,15 @@
 
 import { parseNodeId, sha256, toHex, verifySignature, type WireEntry } from "./entry.ts";
 import { derive, extract, type Membership, relayIdToDeviceKey } from "./membership.ts";
+import {
+  applySubscription,
+  MAX_SEATS,
+  PAYING_STATUSES as PAYING,
+  type Polar,
+  PolarError,
+  type PolarSubscription,
+  verifyWebhook,
+} from "./polar.ts";
 import type { SeatRow, Store } from "./store.ts";
 
 export const PATH_PREFIX = "/v1/cloud/";
@@ -14,11 +23,20 @@ export const SEAT_TOUCH_SECONDS = 60 * 60;
 
 const NETWORK_ID_RE = /^[a-z0-9][a-z0-9-]{7,63}$/;
 
+function billingError(e: unknown): ApiError {
+  if (e instanceof ApiError) return e;
+  console.error("cloud: billing", e);
+  const status = e instanceof PolarError && e.status >= 400 && e.status < 500 ? 400 : 502;
+  return new ApiError(status, "billing_failed", "the billing provider refused the request; try again later");
+}
+
 export interface Config {
   freeRelayNodes: number;
   seatIdleDays: number;
   /** Unix seconds. */
   now?: () => number;
+  /** Billing; without it, networks have only the free seats. */
+  polar?: Polar;
 }
 
 export type Admission =
@@ -83,6 +101,9 @@ export class Cloud {
     if (at < 0) throw new ApiError(404, "not_found", "not found");
     const path = url.pathname.slice(at);
     const parts = path.slice(PATH_PREFIX.length).split("/").map(decodeURIComponent);
+    if (request.method === "POST" && parts.length === 2 && parts[0] === "polar" && parts[1] === "webhook") {
+      return this.polarWebhook(request);
+    }
     if (parts[0] !== "networks" || !parts[1]) throw new ApiError(404, "not_found", "not found");
     const networkId = parts[1];
     if (!NETWORK_ID_RE.test(networkId)) throw new ApiError(400, "bad_request", "invalid network id");
@@ -93,6 +114,12 @@ export class Cloud {
 
     if (request.method === "POST" && rest.length === 1 && rest[0] === "membership") {
       return json(200, await this.register(networkId, node, body));
+    }
+    if (request.method === "POST" && rest.length === 2 && rest[0] === "billing" && rest[1] === "upgrade") {
+      return json(200, await this.upgrade(networkId, node, body));
+    }
+    if (request.method === "POST" && rest.length === 2 && rest[0] === "billing" && rest[1] === "portal") {
+      return json(200, await this.portal(networkId, node, body));
     }
     if (request.method === "GET" && rest.length === 0) {
       return json(200, await this.plan(networkId, node));
@@ -180,7 +207,7 @@ export class Cloud {
 
   private async allowance(networkId: string): Promise<{ plan: string; status: string; free: number; paid: number }> {
     const e = await this.store.entitlement(networkId);
-    const paying = e && ["active", "trialing", "past_due"].includes(e.status);
+    const paying = e && PAYING.includes(e.status);
     return {
       plan: e?.plan ?? "free",
       status: e?.status ?? "active",
@@ -197,6 +224,7 @@ export class Cloud {
     await this.requireMember(networkId, node);
     const now = this.now();
     const a = await this.allowance(networkId);
+    const e = await this.store.entitlement(networkId);
     const seats = (await this.store.seats(networkId))
       .map((s) => ({ node: s.node, since: s.since, lastSeen: s.lastSeen, active: this.activeSeat(s, now) }))
       .sort((x, y) => x.since - y.since);
@@ -207,7 +235,88 @@ export class Cloud {
       relayNodes: { free: a.free, paid: a.paid, allowed: a.free + a.paid, used: seats.filter((s) => s.active).length },
       seats,
       seatIdleDays: this.cfg.seatIdleDays,
+      // Whether seats can be bought here, and whether the network has a subscription
+      // (to manage in the billing portal).
+      billing: { available: !!this.cfg.polar, subscribed: e?.source === "polar" },
     };
+  }
+
+  private billing(): Polar {
+    if (!this.cfg.polar) throw new ApiError(501, "no_billing", "this relay doesn't sell seats");
+    return this.cfg.polar;
+  }
+
+  /** The network's Polar subscription, if it has a good one. */
+  private async subscription(networkId: string): Promise<string | null> {
+    const e = await this.store.entitlement(networkId);
+    return e?.source === "polar" && e.ref && PAYING.includes(e.status) ? e.ref : null;
+  }
+
+  /**
+   * Paid seats: with no subscription, a checkout for `seats` (returns its URL); with
+   * one, its seat count is changed to `seats` (Polar prorates; a webhook follows).
+   */
+  async upgrade(networkId: string, node: string, body: Uint8Array): Promise<{ url?: string; changed?: boolean }> {
+    await this.requireMember(networkId, node);
+    const polar = this.billing();
+    let seats: unknown;
+    try {
+      seats = (JSON.parse(new TextDecoder().decode(body)) as { seats?: unknown }).seats;
+    } catch {
+      seats = undefined;
+    }
+    if (typeof seats !== "number" || !Number.isInteger(seats) || seats < 1 || seats > MAX_SEATS) {
+      throw new ApiError(400, "bad_request", `seats must be a whole number from 1 to ${MAX_SEATS}`);
+    }
+    try {
+      const sub = await this.subscription(networkId);
+      if (sub) {
+        await polar.setSeats(sub, seats);
+        return { changed: true };
+      }
+      return { url: await polar.checkout(networkId, seats) };
+    } catch (e) {
+      throw billingError(e);
+    }
+  }
+
+  /** A link to the network's billing portal (invoices, payment method, cancelling). */
+  async portal(networkId: string, node: string, body: Uint8Array): Promise<{ url: string }> {
+    await this.requireMember(networkId, node);
+    const polar = this.billing();
+    const e = await this.store.entitlement(networkId);
+    if (e?.source !== "polar") throw new ApiError(404, "no_subscription", "this network has never paid for seats");
+    let returnUrl: string | undefined;
+    try {
+      const r = (JSON.parse(new TextDecoder().decode(body)) as { returnUrl?: unknown }).returnUrl;
+      if (typeof r === "string" && /^https?:\/\//.test(r)) returnUrl = r;
+    } catch {
+      // no body
+    }
+    try {
+      return { url: await polar.portal(networkId, returnUrl) };
+    } catch (err) {
+      throw billingError(err);
+    }
+  }
+
+  /** Polar's webhook: subscription changes become entitlements. */
+  private async polarWebhook(request: Request): Promise<Response> {
+    const polar = this.billing();
+    const body = new TextDecoder().decode(await this.readBody(request));
+    const v = await verifyWebhook(polar.webhookSecret, request.headers, body, this.now());
+    if (!v.ok) throw new ApiError(403, "forbidden", v.reason);
+    let event: { type?: unknown; data?: unknown };
+    try {
+      event = JSON.parse(body) as typeof event;
+    } catch {
+      throw new ApiError(400, "bad_request", "invalid JSON");
+    }
+    if (typeof event.type === "string" && event.type.startsWith("subscription.") && event.data && typeof event.data === "object") {
+      const result = await applySubscription(this.store, event.data as PolarSubscription, polar.planName, polar.productId, this.now());
+      return json(200, { result });
+    }
+    return json(200, { result: "ignored" });
   }
 
   async releaseSeat(networkId: string, node: string, target: string): Promise<void> {

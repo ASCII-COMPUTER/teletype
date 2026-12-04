@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { ConnectError } from "@connectrpc/connect";
 import type { GetPlanResponse } from "@teletype/proto";
 import { networkClient } from "./api.ts";
+import { isDesktop, openExternal } from "./surface/host.ts";
 
 const REFRESH_MS = 60_000;
 
@@ -11,6 +12,9 @@ export function RelayPlan({ relayUrl }: { relayUrl: string }) {
   const [error, setError] = useState<string>();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string>();
+  const [seats, setSeats] = useState("");
+  const [notice, setNotice] = useState<string>();
+  const [link, setLink] = useState<{ href: string; label: string }>();
 
   async function load() {
     try {
@@ -40,6 +44,45 @@ export function RelayPlan({ relayUrl }: { relayUrl: string }) {
     }
   }
 
+  async function buy(e: FormEvent) {
+    e.preventDefault();
+    const n = Number(seats);
+    if (!Number.isInteger(n) || n < 1) return;
+    setBusy("buy");
+    setNotice(undefined);
+    setLink(undefined);
+    try {
+      const res = await networkClient.buyRelaySeats({ paidSeats: n });
+      if (res.checkoutUrl) {
+        setLink({ href: res.checkoutUrl, label: "Open the checkout" });
+        await openExternal(res.checkoutUrl);
+        setNotice("The plan updates once the payment goes through.");
+      } else {
+        setNotice(`The subscription now has ${n} paid seat${n === 1 ? "" : "s"}.`);
+        setTimeout(() => void load(), 3000);
+      }
+    } catch (err) {
+      setNotice(err instanceof ConnectError ? err.rawMessage : String(err));
+    } finally {
+      setBusy(undefined);
+    }
+  }
+
+  async function billing() {
+    setBusy("billing");
+    setNotice(undefined);
+    setLink(undefined);
+    try {
+      const res = await networkClient.getBillingPortal({});
+      setLink({ href: res.url, label: "Open billing" });
+      await openExternal(res.url);
+    } catch (err) {
+      setNotice(err instanceof ConnectError ? err.rawMessage : String(err));
+    } finally {
+      setBusy(undefined);
+    }
+  }
+
   if (error) return <p className="muted small" title={error}>Relay plan unavailable</p>;
   if (!plan?.hosted) return null;
   const full = plan.relayNodesUsed >= plan.relayNodesAllowed;
@@ -54,7 +97,11 @@ export function RelayPlan({ relayUrl }: { relayUrl: string }) {
         </button>
       </p>
       {plan.relayRole === "guest" && <p className="muted small">This node is connected as a guest until the relay's control plane learns of it.</p>}
-      {full && !open && <p className="muted small">Every seat is taken; another node can't use the relay until one is released.</p>}
+      {full && !open && (
+        <p className="muted small">
+          Every seat is taken; another node can't use the relay until one is released{plan.billingAvailable ? " or paid for" : ""}.
+        </p>
+      )}
       {open && (
         <ul className="members">
           {plan.seats.map((s) => (
@@ -73,6 +120,50 @@ export function RelayPlan({ relayUrl }: { relayUrl: string }) {
           ))}
           {plan.seats.length === 0 && <li className="muted small">No node has used the relay yet.</li>}
         </ul>
+      )}
+      {open && plan.billingAvailable && (
+        <form className="relay-billing" onSubmit={(e) => void buy(e)}>
+          <label className="muted small">
+            Paid seats{" "}
+            <input
+              type="number"
+              min={1}
+              max={1000}
+              value={seats}
+              onChange={(e) => setSeats(e.target.value)}
+              placeholder={String(plan.relayNodesPaid || 1)}
+            />
+          </label>
+          <button type="submit" disabled={busy === "buy" || !seats}>
+            {plan.relayNodesPaid > 0 ? "Change" : "Buy"}
+          </button>
+          {plan.subscribed && (
+            <button type="button" className="link" disabled={busy === "billing"} onClick={() => void billing()}>
+              billing
+            </button>
+          )}
+        </form>
+      )}
+      {(notice || link) && (
+        <p className="muted small">
+          {notice}{" "}
+          {link && (
+            <a
+              href={link.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => {
+                // The desktop app's webview doesn't open new windows: hand the link to the browser.
+                if (isDesktop()) {
+                  e.preventDefault();
+                  void openExternal(link.href);
+                }
+              }}
+            >
+              {link.label}
+            </a>
+          )}
+        </p>
       )}
     </div>
   );

@@ -259,6 +259,43 @@ type Plan struct {
 	Seats []Seat `json:"seats"`
 	// SeatIdleDays is how long a seat may go unused before it lapses.
 	SeatIdleDays int `json:"seatIdleDays"`
+	Billing      struct {
+		// Available: the cloud sells seats. Subscribed: the network has a subscription
+		// (current or ended), so it has a billing portal.
+		Available  bool `json:"available"`
+		Subscribed bool `json:"subscribed"`
+	} `json:"billing"`
+}
+
+// Upgrade is the answer to BuySeats: a checkout to pay, or a changed subscription.
+type Upgrade struct {
+	URL     string `json:"url"`
+	Changed bool   `json:"changed"`
+}
+
+// BuySeats sets the network's paid relay seats. Without a subscription, the cloud
+// returns a checkout URL; with one, it changes the subscription.
+func (c *Client) BuySeats(ctx context.Context, seats int) (*Upgrade, error) {
+	var out Upgrade
+	if err := c.do(ctx, http.MethodPost, c.networkPath("/billing/upgrade"), map[string]int{"seats": seats}, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// BillingPortal returns a link to the network's billing portal.
+func (c *Client) BillingPortal(ctx context.Context, returnURL string) (string, error) {
+	in := map[string]string{}
+	if returnURL != "" {
+		in["returnUrl"] = returnURL
+	}
+	var out struct {
+		URL string `json:"url"`
+	}
+	if err := c.do(ctx, http.MethodPost, c.networkPath("/billing/portal"), in, &out); err != nil {
+		return "", err
+	}
+	return out.URL, nil
 }
 
 // Plan returns the network's plan.

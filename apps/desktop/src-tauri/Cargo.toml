@@ -18,6 +18,7 @@ tauri-build = { version = "2.8", features = [] }
 [dependencies]
 tauri = { version = "2.13", features = ["tray-icon"] }
 tauri-plugin-notification = "2.8"
+tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2.5"
 keyring = "4.2"
 ureq = { version = "3.5", default-features = false }

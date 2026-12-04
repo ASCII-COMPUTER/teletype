@@ -18,5 +18,9 @@
     "FREE_RELAY_NODES": "2",
     // A seat unused for this long lapses, freeing it for another node.
     "SEAT_IDLE_DAYS": "30"
+    // Billing (Polar). Selling seats needs the secrets POLAR_TOKEN and
+    // POLAR_WEBHOOK_SECRET (`wrangler secret put`), plus POLAR_PRODUCT_ID here. Optional:
+    // POLAR_API ("https://sandbox-api.polar.sh/v1" to test) and POLAR_SUCCESS_URL.
+    // "POLAR_PRODUCT_ID": "",
   }
 }

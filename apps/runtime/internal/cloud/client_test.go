@@ -140,6 +140,62 @@ func TestClient(t *testing.T) {
 	}
 }
 
+func TestBilling(t *testing.T) {
+	id := ident(t, 1)
+	fc := &fakeCloud{t: t}
+	subscribed := false
+	fc.handle = func(w http.ResponseWriter, r *http.Request, body []byte) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/billing/upgrade"):
+			var in struct{ Seats int }
+			if err := json.Unmarshal(body, &in); err != nil || in.Seats != 3 {
+				t.Errorf("upgrade body %s", body)
+			}
+			if subscribed {
+				writeJSON(w, 200, map[string]any{"changed": true})
+			} else {
+				writeJSON(w, 200, map[string]any{"url": "https://pay.example/c/1"})
+			}
+		case strings.HasSuffix(r.URL.Path, "/billing/portal"):
+			if !subscribed {
+				writeJSON(w, 404, map[string]string{"code": "no_subscription", "message": "never paid"})
+				return
+			}
+			if string(body) != `{"returnUrl":"https://back.example"}` {
+				t.Errorf("portal body %s", body)
+			}
+			writeJSON(w, 200, map[string]any{"url": "https://pay.example/portal"})
+		case r.Method == "GET":
+			writeJSON(w, 200, map[string]any{"networkId": "n1", "billing": map[string]bool{"available": true, "subscribed": subscribed}})
+		}
+	}
+	srv := httptest.NewServer(fc)
+	defer srv.Close()
+	c := &Client{Base: srv.URL, NetworkID: "n1", Identity: id}
+	ctx := context.Background()
+
+	up, err := c.BuySeats(ctx, 3)
+	if err != nil || up.URL != "https://pay.example/c/1" || up.Changed {
+		t.Fatalf("BuySeats = %+v, %v", up, err)
+	}
+	_, err = c.BillingPortal(ctx, "https://back.example")
+	var ce *Error
+	if !errors.As(err, &ce) || ce.Code != "no_subscription" {
+		t.Fatalf("BillingPortal before paying = %v", err)
+	}
+	subscribed = true
+	if up, err = c.BuySeats(ctx, 3); err != nil || up.URL != "" || !up.Changed {
+		t.Fatalf("BuySeats again = %+v, %v", up, err)
+	}
+	if u, err := c.BillingPortal(ctx, "https://back.example"); err != nil || u != "https://pay.example/portal" {
+		t.Fatalf("BillingPortal = %q, %v", u, err)
+	}
+	plan, err := c.Plan(ctx)
+	if err != nil || !plan.Billing.Available || !plan.Billing.Subscribed {
+		t.Fatalf("Plan = %+v, %v", plan, err)
+	}
+}
+
 func TestRegistrar(t *testing.T) {
 	id := ident(t, 1)
 	var fail atomic.Bool
@@ -202,9 +258,17 @@ func TestRegistrar(t *testing.T) {
 	fail.Store(true)
 	r.Force()
 	waitFor(4)
-	time.Sleep(20 * time.Millisecond)
-	if _, _, err, _ := r.Status(); err == nil || err.Error() != "boom" {
-		t.Fatalf("Status err = %v", err)
+	// The cloud has answered; the registrar records the error once it reads the reply.
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		_, _, err, _ := r.Status()
+		if err != nil && err.Error() == "boom" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("Status err = %v", err)
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }
 

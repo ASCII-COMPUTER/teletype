@@ -49,6 +49,12 @@ const (
 	// NetworkServiceReleaseRelaySeatProcedure is the fully-qualified name of the NetworkService's
 	// ReleaseRelaySeat RPC.
 	NetworkServiceReleaseRelaySeatProcedure = "/teletype.v1.NetworkService/ReleaseRelaySeat"
+	// NetworkServiceBuyRelaySeatsProcedure is the fully-qualified name of the NetworkService's
+	// BuyRelaySeats RPC.
+	NetworkServiceBuyRelaySeatsProcedure = "/teletype.v1.NetworkService/BuyRelaySeats"
+	// NetworkServiceGetBillingPortalProcedure is the fully-qualified name of the NetworkService's
+	// GetBillingPortal RPC.
+	NetworkServiceGetBillingPortalProcedure = "/teletype.v1.NetworkService/GetBillingPortal"
 )
 
 // NetworkServiceClient is a client for the teletype.v1.NetworkService service.
@@ -66,6 +72,13 @@ type NetworkServiceClient interface {
 	GetPlan(context.Context, *connect.Request[v1.GetPlanRequest]) (*connect.Response[v1.GetPlanResponse], error)
 	// ReleaseRelaySeat frees a member's relay seat, e.g. for a machine that's gone.
 	ReleaseRelaySeat(context.Context, *connect.Request[v1.ReleaseRelaySeatRequest]) (*connect.Response[v1.ReleaseRelaySeatResponse], error)
+	// BuyRelaySeats sets how many paid relay seats the network has. Without a
+	// subscription it returns a checkout URL to open in a browser; with one, the
+	// subscription is changed (prorated) and the plan updates shortly after.
+	BuyRelaySeats(context.Context, *connect.Request[v1.BuyRelaySeatsRequest]) (*connect.Response[v1.BuyRelaySeatsResponse], error)
+	// GetBillingPortal returns a link to the network's billing portal: invoices, payment
+	// method, cancelling.
+	GetBillingPortal(context.Context, *connect.Request[v1.GetBillingPortalRequest]) (*connect.Response[v1.GetBillingPortalResponse], error)
 }
 
 // NewNetworkServiceClient constructs a client for the teletype.v1.NetworkService service. By
@@ -117,6 +130,18 @@ func NewNetworkServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(networkServiceMethods.ByName("ReleaseRelaySeat")),
 			connect.WithClientOptions(opts...),
 		),
+		buyRelaySeats: connect.NewClient[v1.BuyRelaySeatsRequest, v1.BuyRelaySeatsResponse](
+			httpClient,
+			baseURL+NetworkServiceBuyRelaySeatsProcedure,
+			connect.WithSchema(networkServiceMethods.ByName("BuyRelaySeats")),
+			connect.WithClientOptions(opts...),
+		),
+		getBillingPortal: connect.NewClient[v1.GetBillingPortalRequest, v1.GetBillingPortalResponse](
+			httpClient,
+			baseURL+NetworkServiceGetBillingPortalProcedure,
+			connect.WithSchema(networkServiceMethods.ByName("GetBillingPortal")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -128,6 +153,8 @@ type networkServiceClient struct {
 	syncNow          *connect.Client[v1.SyncNowRequest, v1.SyncNowResponse]
 	getPlan          *connect.Client[v1.GetPlanRequest, v1.GetPlanResponse]
 	releaseRelaySeat *connect.Client[v1.ReleaseRelaySeatRequest, v1.ReleaseRelaySeatResponse]
+	buyRelaySeats    *connect.Client[v1.BuyRelaySeatsRequest, v1.BuyRelaySeatsResponse]
+	getBillingPortal *connect.Client[v1.GetBillingPortalRequest, v1.GetBillingPortalResponse]
 }
 
 // GetNetwork calls teletype.v1.NetworkService.GetNetwork.
@@ -160,6 +187,16 @@ func (c *networkServiceClient) ReleaseRelaySeat(ctx context.Context, req *connec
 	return c.releaseRelaySeat.CallUnary(ctx, req)
 }
 
+// BuyRelaySeats calls teletype.v1.NetworkService.BuyRelaySeats.
+func (c *networkServiceClient) BuyRelaySeats(ctx context.Context, req *connect.Request[v1.BuyRelaySeatsRequest]) (*connect.Response[v1.BuyRelaySeatsResponse], error) {
+	return c.buyRelaySeats.CallUnary(ctx, req)
+}
+
+// GetBillingPortal calls teletype.v1.NetworkService.GetBillingPortal.
+func (c *networkServiceClient) GetBillingPortal(ctx context.Context, req *connect.Request[v1.GetBillingPortalRequest]) (*connect.Response[v1.GetBillingPortalResponse], error) {
+	return c.getBillingPortal.CallUnary(ctx, req)
+}
+
 // NetworkServiceHandler is an implementation of the teletype.v1.NetworkService service.
 type NetworkServiceHandler interface {
 	GetNetwork(context.Context, *connect.Request[v1.GetNetworkRequest]) (*connect.Response[v1.GetNetworkResponse], error)
@@ -175,6 +212,13 @@ type NetworkServiceHandler interface {
 	GetPlan(context.Context, *connect.Request[v1.GetPlanRequest]) (*connect.Response[v1.GetPlanResponse], error)
 	// ReleaseRelaySeat frees a member's relay seat, e.g. for a machine that's gone.
 	ReleaseRelaySeat(context.Context, *connect.Request[v1.ReleaseRelaySeatRequest]) (*connect.Response[v1.ReleaseRelaySeatResponse], error)
+	// BuyRelaySeats sets how many paid relay seats the network has. Without a
+	// subscription it returns a checkout URL to open in a browser; with one, the
+	// subscription is changed (prorated) and the plan updates shortly after.
+	BuyRelaySeats(context.Context, *connect.Request[v1.BuyRelaySeatsRequest]) (*connect.Response[v1.BuyRelaySeatsResponse], error)
+	// GetBillingPortal returns a link to the network's billing portal: invoices, payment
+	// method, cancelling.
+	GetBillingPortal(context.Context, *connect.Request[v1.GetBillingPortalRequest]) (*connect.Response[v1.GetBillingPortalResponse], error)
 }
 
 // NewNetworkServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -222,6 +266,18 @@ func NewNetworkServiceHandler(svc NetworkServiceHandler, opts ...connect.Handler
 		connect.WithSchema(networkServiceMethods.ByName("ReleaseRelaySeat")),
 		connect.WithHandlerOptions(opts...),
 	)
+	networkServiceBuyRelaySeatsHandler := connect.NewUnaryHandler(
+		NetworkServiceBuyRelaySeatsProcedure,
+		svc.BuyRelaySeats,
+		connect.WithSchema(networkServiceMethods.ByName("BuyRelaySeats")),
+		connect.WithHandlerOptions(opts...),
+	)
+	networkServiceGetBillingPortalHandler := connect.NewUnaryHandler(
+		NetworkServiceGetBillingPortalProcedure,
+		svc.GetBillingPortal,
+		connect.WithSchema(networkServiceMethods.ByName("GetBillingPortal")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/teletype.v1.NetworkService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case NetworkServiceGetNetworkProcedure:
@@ -236,6 +292,10 @@ func NewNetworkServiceHandler(svc NetworkServiceHandler, opts ...connect.Handler
 			networkServiceGetPlanHandler.ServeHTTP(w, r)
 		case NetworkServiceReleaseRelaySeatProcedure:
 			networkServiceReleaseRelaySeatHandler.ServeHTTP(w, r)
+		case NetworkServiceBuyRelaySeatsProcedure:
+			networkServiceBuyRelaySeatsHandler.ServeHTTP(w, r)
+		case NetworkServiceGetBillingPortalProcedure:
+			networkServiceGetBillingPortalHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -267,4 +327,12 @@ func (UnimplementedNetworkServiceHandler) GetPlan(context.Context, *connect.Requ
 
 func (UnimplementedNetworkServiceHandler) ReleaseRelaySeat(context.Context, *connect.Request[v1.ReleaseRelaySeatRequest]) (*connect.Response[v1.ReleaseRelaySeatResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("teletype.v1.NetworkService.ReleaseRelaySeat is not implemented"))
+}
+
+func (UnimplementedNetworkServiceHandler) BuyRelaySeats(context.Context, *connect.Request[v1.BuyRelaySeatsRequest]) (*connect.Response[v1.BuyRelaySeatsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("teletype.v1.NetworkService.BuyRelaySeats is not implemented"))
+}
+
+func (UnimplementedNetworkServiceHandler) GetBillingPortal(context.Context, *connect.Request[v1.GetBillingPortalRequest]) (*connect.Response[v1.GetBillingPortalResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("teletype.v1.NetworkService.GetBillingPortal is not implemented"))
 }

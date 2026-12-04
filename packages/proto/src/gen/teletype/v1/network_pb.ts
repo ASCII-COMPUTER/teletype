@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file teletype/v1/network.proto.
  */
 export const file_teletype_v1_network: GenFile = /*@__PURE__*/
-  fileDesc("Chl0ZWxldHlwZS92MS9uZXR3b3JrLnByb3RvEgt0ZWxldHlwZS52MSJtCgpQZWVyU3RhdHVzEg4KBm9ubGluZRgBIAEoCBIMCgRhZGRyGAIgASgJEi0KCWxhc3Rfc2VlbhgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKbGFzdF9lcnJvchgEIAEoCSKqAQoGTWVtYmVyEg8KB25vZGVfaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVhZGRycxgDIAMoCRIPCgdpc19zZWxmGAQgASgIEhIKCmlzX2ZvdW5kZXIYBSABKAgSJwoGc3RhdHVzGAYgASgLMhcudGVsZXR5cGUudjEuUGVlclN0YXR1cxIOCgZyZWxheXMYByADKAkSFAoMY2FwYWJpbGl0aWVzGAggAygJIhMKEUdldE5ldHdvcmtSZXF1ZXN0Ip0BChJHZXROZXR3b3JrUmVzcG9uc2USEgoKbmV0d29ya19pZBgBIAEoCRIMCgRzZWxmGAIgASgJEiQKB21lbWJlcnMYAyADKAsyEy50ZWxldHlwZS52MS5NZW1iZXISEQoJcmVsYXlfdXJsGAQgASgJEhcKD3JlbGF5X2Nvbm5lY3RlZBgFIAEoCBITCgtyZWxheV9lcnJvchgGIAEoCSIqChNDcmVhdGVJbnZpdGVSZXF1ZXN0EhMKC3R0bF9zZWNvbmRzGAEgASgNIlQKFENyZWF0ZUludml0ZVJlc3BvbnNlEgwKBGNvZGUYASABKAkSLgoKZXhwaXJlc19hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiIgoSSm9pbk5ldHdvcmtSZXF1ZXN0EgwKBGNvZGUYASABKAkiOgoTSm9pbk5ldHdvcmtSZXNwb25zZRISCgpuZXR3b3JrX2lkGAEgASgJEg8KB2ludml0ZXIYAiABKAkiEAoOU3luY05vd1JlcXVlc3QiMwoPU3luY05vd1Jlc3BvbnNlEhAKCGluZ2VzdGVkGAEgASgNEg4KBmVycm9ycxgCIAMoCSIQCg5HZXRQbGFuUmVxdWVzdCLbAgoPR2V0UGxhblJlc3BvbnNlEg4KBmhvc3RlZBgBIAEoCBIRCglyZWxheV91cmwYAiABKAkSDAoEcGxhbhgDIAEoCRIOCgZzdGF0dXMYBCABKAkSGAoQcmVsYXlfbm9kZXNfZnJlZRgFIAEoDRIYChByZWxheV9ub2Rlc19wYWlkGAYgASgNEhsKE3JlbGF5X25vZGVzX2FsbG93ZWQYByABKA0SGAoQcmVsYXlfbm9kZXNfdXNlZBgIIAEoDRIlCgVzZWF0cxgJIAMoCzIWLnRlbGV0eXBlLnYxLlJlbGF5U2VhdBIWCg5zZWF0X2lkbGVfZGF5cxgKIAEoDRISCgpyZWxheV9yb2xlGAsgASgJEjEKDXJlZ2lzdGVyZWRfYXQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhYKDnJlZ2lzdGVyX2Vycm9yGA0gASgJIpQBCglSZWxheVNlYXQSDwoHbm9kZV9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEikKBXNpbmNlGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBItCglsYXN0X3NlZW4YBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBmFjdGl2ZRgFIAEoCCIqChdSZWxlYXNlUmVsYXlTZWF0UmVxdWVzdBIPCgdub2RlX2lkGAEgASgJIhoKGFJlbGVhc2VSZWxheVNlYXRSZXNwb25zZTL9AwoOTmV0d29ya1NlcnZpY2USUgoKR2V0TmV0d29yaxIeLnRlbGV0eXBlLnYxLkdldE5ldHdvcmtSZXF1ZXN0Gh8udGVsZXR5cGUudjEuR2V0TmV0d29ya1Jlc3BvbnNlIgOQAgESUwoMQ3JlYXRlSW52aXRlEiAudGVsZXR5cGUudjEuQ3JlYXRlSW52aXRlUmVxdWVzdBohLnRlbGV0eXBlLnYxLkNyZWF0ZUludml0ZVJlc3BvbnNlElAKC0pvaW5OZXR3b3JrEh8udGVsZXR5cGUudjEuSm9pbk5ldHdvcmtSZXF1ZXN0GiAudGVsZXR5cGUudjEuSm9pbk5ldHdvcmtSZXNwb25zZRJECgdTeW5jTm93EhsudGVsZXR5cGUudjEuU3luY05vd1JlcXVlc3QaHC50ZWxldHlwZS52MS5TeW5jTm93UmVzcG9uc2USSQoHR2V0UGxhbhIbLnRlbGV0eXBlLnYxLkdldFBsYW5SZXF1ZXN0GhwudGVsZXR5cGUudjEuR2V0UGxhblJlc3BvbnNlIgOQAgESXwoQUmVsZWFzZVJlbGF5U2VhdBIkLnRlbGV0eXBlLnYxLlJlbGVhc2VSZWxheVNlYXRSZXF1ZXN0GiUudGVsZXR5cGUudjEuUmVsZWFzZVJlbGF5U2VhdFJlc3BvbnNlQkxaSmdpdGh1Yi5jb20vYXNjaWktY29tcHV0ZXIvdGVsZXR5cGUvYXBwcy9ydW50aW1lL2dlbi90ZWxldHlwZS92MTt0ZWxldHlwZXYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
+  fileDesc("Chl0ZWxldHlwZS92MS9uZXR3b3JrLnByb3RvEgt0ZWxldHlwZS52MSJtCgpQZWVyU3RhdHVzEg4KBm9ubGluZRgBIAEoCBIMCgRhZGRyGAIgASgJEi0KCWxhc3Rfc2VlbhgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKbGFzdF9lcnJvchgEIAEoCSKqAQoGTWVtYmVyEg8KB25vZGVfaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVhZGRycxgDIAMoCRIPCgdpc19zZWxmGAQgASgIEhIKCmlzX2ZvdW5kZXIYBSABKAgSJwoGc3RhdHVzGAYgASgLMhcudGVsZXR5cGUudjEuUGVlclN0YXR1cxIOCgZyZWxheXMYByADKAkSFAoMY2FwYWJpbGl0aWVzGAggAygJIhMKEUdldE5ldHdvcmtSZXF1ZXN0Ip0BChJHZXROZXR3b3JrUmVzcG9uc2USEgoKbmV0d29ya19pZBgBIAEoCRIMCgRzZWxmGAIgASgJEiQKB21lbWJlcnMYAyADKAsyEy50ZWxldHlwZS52MS5NZW1iZXISEQoJcmVsYXlfdXJsGAQgASgJEhcKD3JlbGF5X2Nvbm5lY3RlZBgFIAEoCBITCgtyZWxheV9lcnJvchgGIAEoCSIqChNDcmVhdGVJbnZpdGVSZXF1ZXN0EhMKC3R0bF9zZWNvbmRzGAEgASgNIlQKFENyZWF0ZUludml0ZVJlc3BvbnNlEgwKBGNvZGUYASABKAkSLgoKZXhwaXJlc19hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiIgoSSm9pbk5ldHdvcmtSZXF1ZXN0EgwKBGNvZGUYASABKAkiOgoTSm9pbk5ldHdvcmtSZXNwb25zZRISCgpuZXR3b3JrX2lkGAEgASgJEg8KB2ludml0ZXIYAiABKAkiEAoOU3luY05vd1JlcXVlc3QiMwoPU3luY05vd1Jlc3BvbnNlEhAKCGluZ2VzdGVkGAEgASgNEg4KBmVycm9ycxgCIAMoCSIQCg5HZXRQbGFuUmVxdWVzdCKKAwoPR2V0UGxhblJlc3BvbnNlEg4KBmhvc3RlZBgBIAEoCBIRCglyZWxheV91cmwYAiABKAkSDAoEcGxhbhgDIAEoCRIOCgZzdGF0dXMYBCABKAkSGAoQcmVsYXlfbm9kZXNfZnJlZRgFIAEoDRIYChByZWxheV9ub2Rlc19wYWlkGAYgASgNEhsKE3JlbGF5X25vZGVzX2FsbG93ZWQYByABKA0SGAoQcmVsYXlfbm9kZXNfdXNlZBgIIAEoDRIlCgVzZWF0cxgJIAMoCzIWLnRlbGV0eXBlLnYxLlJlbGF5U2VhdBIWCg5zZWF0X2lkbGVfZGF5cxgKIAEoDRISCgpyZWxheV9yb2xlGAsgASgJEjEKDXJlZ2lzdGVyZWRfYXQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhYKDnJlZ2lzdGVyX2Vycm9yGA0gASgJEhkKEWJpbGxpbmdfYXZhaWxhYmxlGA4gASgIEhIKCnN1YnNjcmliZWQYDyABKAgilAEKCVJlbGF5U2VhdBIPCgdub2RlX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSKQoFc2luY2UYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCWxhc3Rfc2VlbhgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGYWN0aXZlGAUgASgIIioKF1JlbGVhc2VSZWxheVNlYXRSZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkiGgoYUmVsZWFzZVJlbGF5U2VhdFJlc3BvbnNlIioKFEJ1eVJlbGF5U2VhdHNSZXF1ZXN0EhIKCnBhaWRfc2VhdHMYASABKA0iPgoVQnV5UmVsYXlTZWF0c1Jlc3BvbnNlEhQKDGNoZWNrb3V0X3VybBgBIAEoCRIPCgdjaGFuZ2VkGAIgASgIIi0KF0dldEJpbGxpbmdQb3J0YWxSZXF1ZXN0EhIKCnJldHVybl91cmwYASABKAkiJwoYR2V0QmlsbGluZ1BvcnRhbFJlc3BvbnNlEgsKA3VybBgBIAEoCTK2BQoOTmV0d29ya1NlcnZpY2USUgoKR2V0TmV0d29yaxIeLnRlbGV0eXBlLnYxLkdldE5ldHdvcmtSZXF1ZXN0Gh8udGVsZXR5cGUudjEuR2V0TmV0d29ya1Jlc3BvbnNlIgOQAgESUwoMQ3JlYXRlSW52aXRlEiAudGVsZXR5cGUudjEuQ3JlYXRlSW52aXRlUmVxdWVzdBohLnRlbGV0eXBlLnYxLkNyZWF0ZUludml0ZVJlc3BvbnNlElAKC0pvaW5OZXR3b3JrEh8udGVsZXR5cGUudjEuSm9pbk5ldHdvcmtSZXF1ZXN0GiAudGVsZXR5cGUudjEuSm9pbk5ldHdvcmtSZXNwb25zZRJECgdTeW5jTm93EhsudGVsZXR5cGUudjEuU3luY05vd1JlcXVlc3QaHC50ZWxldHlwZS52MS5TeW5jTm93UmVzcG9uc2USSQoHR2V0UGxhbhIbLnRlbGV0eXBlLnYxLkdldFBsYW5SZXF1ZXN0GhwudGVsZXR5cGUudjEuR2V0UGxhblJlc3BvbnNlIgOQAgESXwoQUmVsZWFzZVJlbGF5U2VhdBIkLnRlbGV0eXBlLnYxLlJlbGVhc2VSZWxheVNlYXRSZXF1ZXN0GiUudGVsZXR5cGUudjEuUmVsZWFzZVJlbGF5U2VhdFJlc3BvbnNlElYKDUJ1eVJlbGF5U2VhdHMSIS50ZWxldHlwZS52MS5CdXlSZWxheVNlYXRzUmVxdWVzdBoiLnRlbGV0eXBlLnYxLkJ1eVJlbGF5U2VhdHNSZXNwb25zZRJfChBHZXRCaWxsaW5nUG9ydGFsEiQudGVsZXR5cGUudjEuR2V0QmlsbGluZ1BvcnRhbFJlcXVlc3QaJS50ZWxldHlwZS52MS5HZXRCaWxsaW5nUG9ydGFsUmVzcG9uc2VCTFpKZ2l0aHViLmNvbS9hc2NpaS1jb21wdXRlci90ZWxldHlwZS9hcHBzL3J1bnRpbWUvZ2VuL3RlbGV0eXBlL3YxO3RlbGV0eXBldjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message teletype.v1.PeerStatus
@@ -376,6 +376,19 @@ export type GetPlanResponse = Message<"teletype.v1.GetPlanResponse"> & {
    * @generated from field: string register_error = 13;
    */
   registerError: string;
+
+  /**
+   * Whether the relay sells seats, and whether the network has a subscription (to
+   * manage with GetBillingPortal).
+   *
+   * @generated from field: bool billing_available = 14;
+   */
+  billingAvailable: boolean;
+
+  /**
+   * @generated from field: bool subscribed = 15;
+   */
+  subscribed: boolean;
 };
 
 /**
@@ -457,6 +470,87 @@ export const ReleaseRelaySeatResponseSchema: GenMessage<ReleaseRelaySeatResponse
   messageDesc(file_teletype_v1_network, 14);
 
 /**
+ * @generated from message teletype.v1.BuyRelaySeatsRequest
+ */
+export type BuyRelaySeatsRequest = Message<"teletype.v1.BuyRelaySeatsRequest"> & {
+  /**
+   * Paid seats, on top of the free ones (1 or more).
+   *
+   * @generated from field: uint32 paid_seats = 1;
+   */
+  paidSeats: number;
+};
+
+/**
+ * Describes the message teletype.v1.BuyRelaySeatsRequest.
+ * Use `create(BuyRelaySeatsRequestSchema)` to create a new message.
+ */
+export const BuyRelaySeatsRequestSchema: GenMessage<BuyRelaySeatsRequest> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_network, 15);
+
+/**
+ * @generated from message teletype.v1.BuyRelaySeatsResponse
+ */
+export type BuyRelaySeatsResponse = Message<"teletype.v1.BuyRelaySeatsResponse"> & {
+  /**
+   * Set when a checkout is needed: open it in a browser to pay.
+   *
+   * @generated from field: string checkout_url = 1;
+   */
+  checkoutUrl: string;
+
+  /**
+   * True when an existing subscription was changed instead.
+   *
+   * @generated from field: bool changed = 2;
+   */
+  changed: boolean;
+};
+
+/**
+ * Describes the message teletype.v1.BuyRelaySeatsResponse.
+ * Use `create(BuyRelaySeatsResponseSchema)` to create a new message.
+ */
+export const BuyRelaySeatsResponseSchema: GenMessage<BuyRelaySeatsResponse> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_network, 16);
+
+/**
+ * @generated from message teletype.v1.GetBillingPortalRequest
+ */
+export type GetBillingPortalRequest = Message<"teletype.v1.GetBillingPortalRequest"> & {
+  /**
+   * Where the portal links back to (optional).
+   *
+   * @generated from field: string return_url = 1;
+   */
+  returnUrl: string;
+};
+
+/**
+ * Describes the message teletype.v1.GetBillingPortalRequest.
+ * Use `create(GetBillingPortalRequestSchema)` to create a new message.
+ */
+export const GetBillingPortalRequestSchema: GenMessage<GetBillingPortalRequest> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_network, 17);
+
+/**
+ * @generated from message teletype.v1.GetBillingPortalResponse
+ */
+export type GetBillingPortalResponse = Message<"teletype.v1.GetBillingPortalResponse"> & {
+  /**
+   * @generated from field: string url = 1;
+   */
+  url: string;
+};
+
+/**
+ * Describes the message teletype.v1.GetBillingPortalResponse.
+ * Use `create(GetBillingPortalResponseSchema)` to create a new message.
+ */
+export const GetBillingPortalResponseSchema: GenMessage<GetBillingPortalResponse> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_network, 18);
+
+/**
  * NetworkService manages this node's network: membership, pairing and peer status.
  * It is served on the local API for surfaces and the CLI.
  *
@@ -522,6 +616,29 @@ export const NetworkService: GenService<{
     methodKind: "unary";
     input: typeof ReleaseRelaySeatRequestSchema;
     output: typeof ReleaseRelaySeatResponseSchema;
+  },
+  /**
+   * BuyRelaySeats sets how many paid relay seats the network has. Without a
+   * subscription it returns a checkout URL to open in a browser; with one, the
+   * subscription is changed (prorated) and the plan updates shortly after.
+   *
+   * @generated from rpc teletype.v1.NetworkService.BuyRelaySeats
+   */
+  buyRelaySeats: {
+    methodKind: "unary";
+    input: typeof BuyRelaySeatsRequestSchema;
+    output: typeof BuyRelaySeatsResponseSchema;
+  },
+  /**
+   * GetBillingPortal returns a link to the network's billing portal: invoices, payment
+   * method, cancelling.
+   *
+   * @generated from rpc teletype.v1.NetworkService.GetBillingPortal
+   */
+  getBillingPortal: {
+    methodKind: "unary";
+    input: typeof GetBillingPortalRequestSchema;
+    output: typeof GetBillingPortalResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_teletype_v1_network, 0);

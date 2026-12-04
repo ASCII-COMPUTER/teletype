@@ -60,3 +60,14 @@ function browserHost(): Host {
     deviceName: async () => "Browser",
   };
 }
+
+/** Opens a web page (checkout, billing) in the system browser. */
+export async function openExternal(url: string): Promise<void> {
+  if (!/^https?:\/\//.test(url)) throw new Error(`not a web address: ${url}`);
+  if (isDesktop()) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke("plugin:opener|open_url", { url });
+    return;
+  }
+  window.open(url, "_blank", "noopener");
+}

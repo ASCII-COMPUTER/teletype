@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -14,15 +15,20 @@ import (
 	teletypev1 "github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1"
 )
 
-// runPlan shows the hosted relay's plan, or frees a seat: teletype plan [release NODE].
+// runPlan shows the hosted relay's plan, frees a seat, or buys seats:
+// teletype plan [release NODE | buy N | billing].
 func runPlan(ctx context.Context, args []string) error {
 	switch {
 	case len(args) == 0:
 		return showPlan(ctx)
 	case args[0] == "release" && len(args) == 2:
 		return releaseSeat(ctx, args[1])
+	case args[0] == "buy" && len(args) == 2:
+		return buySeats(ctx, args[1])
+	case args[0] == "billing" && len(args) == 1:
+		return billingPortal(ctx)
 	default:
-		return errors.New("usage: teletype plan [release NODE]")
+		return errors.New("usage: teletype plan [release NODE | buy N | billing]")
 	}
 }
 
@@ -73,9 +79,52 @@ func showPlan(ctx context.Context) error {
 		w.Flush()
 	}
 	if p.GetRelayNodesUsed() >= p.GetRelayNodesAllowed() {
-		fmt.Println("\nEvery seat is taken: another node can't use the relay until one is released (teletype plan release NODE).")
+		fmt.Print("\nEvery seat is taken: another node can't use the relay until one is released (teletype plan release NODE)")
+		if p.GetBillingAvailable() {
+			fmt.Print(" or paid for (teletype plan buy N)")
+		}
+		fmt.Println(".")
+	}
+	if p.GetSubscribed() {
+		fmt.Println("\nInvoices, payment method and cancelling: teletype plan billing")
 	}
 	return nil
+}
+
+// buySeats sets the network's paid relay seats: a checkout for a new subscription, or
+// a change to the current one.
+func buySeats(ctx context.Context, arg string) error {
+	n, err := strconv.ParseUint(arg, 10, 32)
+	if err != nil || n < 1 {
+		return fmt.Errorf("N is the number of paid seats (1 or more), not %q", arg)
+	}
+	res, err := networkClient().BuyRelaySeats(ctx, connect.NewRequest(&teletypev1.BuyRelaySeatsRequest{PaidSeats: uint32(n)}))
+	if err != nil {
+		return err
+	}
+	if u := res.Msg.GetCheckoutUrl(); u != "" {
+		fmt.Printf("Open this link to pay for %d relay seat%s:\n\n  %s\n\nThe plan updates once the payment goes through (teletype plan).\n", n, plural(n), u)
+		return nil
+	}
+	fmt.Printf("The network's subscription now has %d paid relay seat%s; the plan updates in a moment (teletype plan).\n", n, plural(n))
+	return nil
+}
+
+// billingPortal prints a link to the network's billing portal.
+func billingPortal(ctx context.Context) error {
+	res, err := networkClient().GetBillingPortal(ctx, connect.NewRequest(&teletypev1.GetBillingPortalRequest{}))
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Invoices, payment method and cancelling:\n\n  %s\n", res.Msg.GetUrl())
+	return nil
+}
+
+func plural(n uint64) string {
+	if n == 1 {
+		return ""
+	}
+	return "s"
 }
 
 // releaseSeat frees the seat of a member, named by node ID or name.
