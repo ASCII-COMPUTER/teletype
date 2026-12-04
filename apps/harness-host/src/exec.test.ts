@@ -1,25 +1,25 @@
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
+import { win32 } from 'node:path';
 import { test } from 'node:test';
 import { cliEnv, resolveCommand, withSignInHint } from './exec.ts';
 
 test('npm .cmd shims resolve to what they run', () => {
-  const dir = join('C:', 'Users', 'me', 'AppData', 'Roaming', 'npm');
+  const dir = win32.join('C:', 'Users', 'me', 'AppData', 'Roaming', 'npm');
   const shim = (body: string) => () => body;
   // npm's shim for a JavaScript CLI.
   const js = resolveCommand(
-    join(dir, 'codex.cmd'),
+    win32.join(dir, 'codex.cmd'),
     shim('@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n"%_prog%"  "%dp0%\\node_modules\\@openai\\codex\\bin\\codex.js" %*\r\n'),
   );
   assert.equal(js.command, process.execPath);
-  assert.deepEqual(js.args, [join(dir, 'node_modules', '@openai', 'codex', 'bin', 'codex.js')]);
+  assert.deepEqual(js.args, [win32.join(dir, 'node_modules', '@openai', 'codex', 'bin', 'codex.js')]);
   assert.equal(js.script, js.args[0]);
   // One for a native binary.
-  const exe = resolveCommand(join(dir, 'claude.cmd'), shim('"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe"   %*\r\n'));
-  assert.deepEqual(exe, { command: join(dir, 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe'), args: [] });
+  const exe = resolveCommand(win32.join(dir, 'claude.cmd'), shim('"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe"   %*\r\n'));
+  assert.deepEqual(exe, { command: win32.join(dir, 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe'), args: [] });
   // Anything else runs as it is.
   assert.deepEqual(resolveCommand('/usr/local/bin/codex'), { command: '/usr/local/bin/codex', args: [] });
-  assert.throws(() => resolveCommand(join(dir, 'odd.cmd'), shim('@echo hi')), /set harness_clis/);
+  assert.throws(() => resolveCommand(win32.join(dir, 'odd.cmd'), shim('@echo hi')), /set harness_clis/);
 });
 
 test('CLI environments', () => {

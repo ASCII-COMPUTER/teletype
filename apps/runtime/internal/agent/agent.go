@@ -829,14 +829,17 @@ func (s *session) authorize(ctx context.Context, rt *turnSetup, tu llm.Block, to
 	case decision == policy.Ask && s.grants[tool.Name]:
 		decision, reason = policy.Allow, "approved for this session"
 	}
+	// Register the approval before the call event goes out, so an answer sent as soon as
+	// a watcher sees the call isn't lost.
+	var ch chan approval
+	if decision == policy.Ask {
+		ch = make(chan approval, 1)
+		s.pending[tu.ID] = ch
+	}
 	s.mu.Unlock()
 	s.emit(Event{Kind: EventToolCall, CallID: tu.ID, Tool: tu.Name, Input: tu.Input, Decision: decision, Text: reason})
 
 	if decision == policy.Ask {
-		ch := make(chan approval, 1)
-		s.mu.Lock()
-		s.pending[tu.ID] = ch
-		s.mu.Unlock()
 		s.setStatus(StatusWaiting)
 		var a approval
 		select {
