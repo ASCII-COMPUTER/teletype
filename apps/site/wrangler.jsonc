@@ -1,9 +1,12 @@
-// The marketing site: static files only, served by Cloudflare (workers.dev until a
-// domain is attached). `pnpm --filter @teletype/site deploy` builds and uploads it.
+// The marketing site: static files only, served by Cloudflare at tty.ascii.computer.
+// `pnpm --filter @teletype/site deploy` builds and uploads it; on deploy Cloudflare creates
+// the DNS record and certificate for the custom domain (the ascii.computer zone must be in
+// the same Cloudflare account, with no existing record for that hostname).
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "teletype-site",
   "compatibility_date": "2026-11-01",
+  "routes": [{ "pattern": "tty.ascii.computer", "custom_domain": true }],
   "assets": {
     "directory": "./dist",
     "not_found_handling": "404-page"
