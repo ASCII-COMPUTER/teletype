@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -238,7 +239,15 @@ func TestTurnWithReadOnlyTool(t *testing.T) {
 
 func TestApprovals(t *testing.T) {
 	ctx := context.Background()
-	h := newHarness(t, policy.Rules{},
+	asked := make(chan Event, 10)
+	h := newHarnessCfg(t, policy.Rules{}, func(c *Config) {
+		c.OnAsk = func(in Info, ev Event) {
+			if in.ID == "" {
+				t.Error("OnAsk without the session")
+			}
+			asked <- ev
+		}
+	},
 		toolCall("c1", "fs_write", `{"path":"a.txt","content":"one"}`),
 		toolCall("c2", "fs_write", `{"path":"b.txt","content":"two"}`),
 		toolCall("c3", "fs_write", `{"path":"c.txt","content":"three"}`),
@@ -290,6 +299,20 @@ func TestApprovals(t *testing.T) {
 	}
 	if asks != 3 || approvals != 3 {
 		t.Fatalf("asks=%d approvals=%d, want 3 and 3 (c4 was pre-approved)", asks, approvals)
+	}
+	// OnAsk heard each call that waited, and only those.
+	var calls []string
+	for range 3 {
+		select {
+		case ev := <-asked:
+			calls = append(calls, ev.CallID)
+		case <-time.After(5 * time.Second):
+			t.Fatalf("OnAsk calls = %v", calls)
+		}
+	}
+	slices.Sort(calls)
+	if strings.Join(calls, ",") != "c1,c2,c3" || len(asked) != 0 {
+		t.Fatalf("OnAsk calls = %v (+%d)", calls, len(asked))
 	}
 }
 

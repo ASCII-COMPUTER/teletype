@@ -118,6 +118,11 @@ export function DevicesPanel() {
               <span className="dot" />
               <span className="member-name">{d.name || d.id.slice(0, 12)}</span>
               {d.platform && <span className="tag">{d.platform}</span>}
+              {d.push && (
+                <span className="tag" title="Gets a notification when a tool call needs approval">
+                  push
+                </span>
+              )}
               <span className="seq">
                 {d.pairedAt ? new Date(Number(d.pairedAt.seconds) * 1000).toLocaleDateString() : ""}
                 <button type="button" className="link" onClick={() => revoke(d)}>

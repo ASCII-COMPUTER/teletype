@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file teletype/v1/surface.proto.
  */
 export const file_teletype_v1_surface: GenFile = /*@__PURE__*/
-  fileDesc("Chl0ZWxldHlwZS92MS9zdXJmYWNlLnByb3RvEgt0ZWxldHlwZS52MSKNAQoOU3VyZmFjZVBhaXJpbmcSDwoHbm9kZV9pZBgBIAEoCRIRCglub2RlX25hbWUYAiABKAkSEgoKbmV0d29ya19pZBgDIAEoCRINCgVhZGRycxgEIAMoCRIOCgZyZWxheXMYBSADKAkSDgoGc2VjcmV0GAYgASgMEhQKDGV4cGlyZXNfdW5peBgHIAEoAyIWChRDcmVhdGVQYWlyaW5nUmVxdWVzdCJVChVDcmVhdGVQYWlyaW5nUmVzcG9uc2USDAoEY29kZRgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKIAQoHU3VyZmFjZRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCHBsYXRmb3JtGAMgASgJEhEKCXBhaXJlZF9ieRgEIAEoCRItCglwYWlyZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB2N1cnJlbnQYBiABKAgiFQoTTGlzdFN1cmZhY2VzUmVxdWVzdCI+ChRMaXN0U3VyZmFjZXNSZXNwb25zZRImCghzdXJmYWNlcxgBIAMoCzIULnRlbGV0eXBlLnYxLlN1cmZhY2UiIgoUUmV2b2tlU3VyZmFjZVJlcXVlc3QSCgoCaWQYASABKAkiFwoVUmV2b2tlU3VyZmFjZVJlc3BvbnNlIlEKC1BhaXJSZXF1ZXN0Eg4KBnNlY3JldBgBIAEoDBISCgpzdXJmYWNlX2lkGAIgASgJEgwKBG5hbWUYAyABKAkSEAoIcGxhdGZvcm0YBCABKAkibQoMUGFpclJlc3BvbnNlEg8KB25vZGVfaWQYASABKAkSEQoJbm9kZV9uYW1lGAIgASgJEhIKCm5ldHdvcmtfaWQYAyABKAkSJQoHc3VyZmFjZRgEIAEoCzIULnRlbGV0eXBlLnYxLlN1cmZhY2Uy1wIKDlN1cmZhY2VTZXJ2aWNlElYKDUNyZWF0ZVBhaXJpbmcSIS50ZWxldHlwZS52MS5DcmVhdGVQYWlyaW5nUmVxdWVzdBoiLnRlbGV0eXBlLnYxLkNyZWF0ZVBhaXJpbmdSZXNwb25zZRJYCgxMaXN0U3VyZmFjZXMSIC50ZWxldHlwZS52MS5MaXN0U3VyZmFjZXNSZXF1ZXN0GiEudGVsZXR5cGUudjEuTGlzdFN1cmZhY2VzUmVzcG9uc2UiA5ACARJWCg1SZXZva2VTdXJmYWNlEiEudGVsZXR5cGUudjEuUmV2b2tlU3VyZmFjZVJlcXVlc3QaIi50ZWxldHlwZS52MS5SZXZva2VTdXJmYWNlUmVzcG9uc2USOwoEUGFpchIYLnRlbGV0eXBlLnYxLlBhaXJSZXF1ZXN0GhkudGVsZXR5cGUudjEuUGFpclJlc3BvbnNlQkxaSmdpdGh1Yi5jb20vYXNjaWktY29tcHV0ZXIvdGVsZXR5cGUvYXBwcy9ydW50aW1lL2dlbi90ZWxldHlwZS92MTt0ZWxldHlwZXYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
+  fileDesc("Chl0ZWxldHlwZS92MS9zdXJmYWNlLnByb3RvEgt0ZWxldHlwZS52MSKNAQoOU3VyZmFjZVBhaXJpbmcSDwoHbm9kZV9pZBgBIAEoCRIRCglub2RlX25hbWUYAiABKAkSEgoKbmV0d29ya19pZBgDIAEoCRINCgVhZGRycxgEIAMoCRIOCgZyZWxheXMYBSADKAkSDgoGc2VjcmV0GAYgASgMEhQKDGV4cGlyZXNfdW5peBgHIAEoAyIWChRDcmVhdGVQYWlyaW5nUmVxdWVzdCJVChVDcmVhdGVQYWlyaW5nUmVzcG9uc2USDAoEY29kZRgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKWAQoHU3VyZmFjZRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCHBsYXRmb3JtGAMgASgJEhEKCXBhaXJlZF9ieRgEIAEoCRItCglwYWlyZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB2N1cnJlbnQYBiABKAgSDAoEcHVzaBgHIAEoCCIVChNMaXN0U3VyZmFjZXNSZXF1ZXN0Ij4KFExpc3RTdXJmYWNlc1Jlc3BvbnNlEiYKCHN1cmZhY2VzGAEgAygLMhQudGVsZXR5cGUudjEuU3VyZmFjZSIiChRSZXZva2VTdXJmYWNlUmVxdWVzdBIKCgJpZBgBIAEoCSIXChVSZXZva2VTdXJmYWNlUmVzcG9uc2UiUQoLUGFpclJlcXVlc3QSDgoGc2VjcmV0GAEgASgMEhIKCnN1cmZhY2VfaWQYAiABKAkSDAoEbmFtZRgDIAEoCRIQCghwbGF0Zm9ybRgEIAEoCSJtCgxQYWlyUmVzcG9uc2USDwoHbm9kZV9pZBgBIAEoCRIRCglub2RlX25hbWUYAiABKAkSEgoKbmV0d29ya19pZBgDIAEoCRIlCgdzdXJmYWNlGAQgASgLMhQudGVsZXR5cGUudjEuU3VyZmFjZSIwCg5TZXRQdXNoUmVxdWVzdBIPCgdzZXJ2aWNlGAEgASgJEg0KBXRva2VuGAIgASgJIhEKD1NldFB1c2hSZXNwb25zZTKdAwoOU3VyZmFjZVNlcnZpY2USVgoNQ3JlYXRlUGFpcmluZxIhLnRlbGV0eXBlLnYxLkNyZWF0ZVBhaXJpbmdSZXF1ZXN0GiIudGVsZXR5cGUudjEuQ3JlYXRlUGFpcmluZ1Jlc3BvbnNlElgKDExpc3RTdXJmYWNlcxIgLnRlbGV0eXBlLnYxLkxpc3RTdXJmYWNlc1JlcXVlc3QaIS50ZWxldHlwZS52MS5MaXN0U3VyZmFjZXNSZXNwb25zZSIDkAIBElYKDVJldm9rZVN1cmZhY2USIS50ZWxldHlwZS52MS5SZXZva2VTdXJmYWNlUmVxdWVzdBoiLnRlbGV0eXBlLnYxLlJldm9rZVN1cmZhY2VSZXNwb25zZRI7CgRQYWlyEhgudGVsZXR5cGUudjEuUGFpclJlcXVlc3QaGS50ZWxldHlwZS52MS5QYWlyUmVzcG9uc2USRAoHU2V0UHVzaBIbLnRlbGV0eXBlLnYxLlNldFB1c2hSZXF1ZXN0GhwudGVsZXR5cGUudjEuU2V0UHVzaFJlc3BvbnNlQkxaSmdpdGh1Yi5jb20vYXNjaWktY29tcHV0ZXIvdGVsZXR5cGUvYXBwcy9ydW50aW1lL2dlbi90ZWxldHlwZS92MTt0ZWxldHlwZXYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * SurfacePairing is what a pairing code holds: how to reach the node and prove the
@@ -149,6 +149,13 @@ export type Surface = Message<"teletype.v1.Surface"> & {
    * @generated from field: bool current = 6;
    */
   current: boolean;
+
+  /**
+   * Whether nodes send it push notifications.
+   *
+   * @generated from field: bool push = 7;
+   */
+  push: boolean;
 };
 
 /**
@@ -286,6 +293,46 @@ export const PairResponseSchema: GenMessage<PairResponse> = /*@__PURE__*/
   messageDesc(file_teletype_v1_surface, 9);
 
 /**
+ * @generated from message teletype.v1.SetPushRequest
+ */
+export type SetPushRequest = Message<"teletype.v1.SetPushRequest"> & {
+  /**
+   * The push service: "expo" (the TELETYPE app's).
+   *
+   * @generated from field: string service = 1;
+   */
+  service: string;
+
+  /**
+   * The device's token for that service, e.g. "ExponentPushToken[...]"; empty to
+   * stop notifications.
+   *
+   * @generated from field: string token = 2;
+   */
+  token: string;
+};
+
+/**
+ * Describes the message teletype.v1.SetPushRequest.
+ * Use `create(SetPushRequestSchema)` to create a new message.
+ */
+export const SetPushRequestSchema: GenMessage<SetPushRequest> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_surface, 10);
+
+/**
+ * @generated from message teletype.v1.SetPushResponse
+ */
+export type SetPushResponse = Message<"teletype.v1.SetPushResponse"> & {
+};
+
+/**
+ * Describes the message teletype.v1.SetPushResponse.
+ * Use `create(SetPushResponseSchema)` to create a new message.
+ */
+export const SetPushResponseSchema: GenMessage<SetPushResponse> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_surface, 11);
+
+/**
  * SurfaceService pairs surfaces (phones, desktop apps, browsers) with this node. A
  * paired surface reaches the node's API over an end-to-end encrypted surface link,
  * directly on the peer port or through the relay. Pairings are recorded in the
@@ -333,6 +380,19 @@ export const SurfaceService: GenService<{
     methodKind: "unary";
     input: typeof PairRequestSchema;
     output: typeof PairResponseSchema;
+  },
+  /**
+   * SetPush registers where to send the calling surface push notifications (an empty
+   * token stops them). Nodes notify it when a tool call waits for approval; the
+   * notification names the tool, never its input or the conversation. Only served
+   * over a surface link.
+   *
+   * @generated from rpc teletype.v1.SurfaceService.SetPush
+   */
+  setPush: {
+    methodKind: "unary";
+    input: typeof SetPushRequestSchema;
+    output: typeof SetPushResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_teletype_v1_surface, 0);

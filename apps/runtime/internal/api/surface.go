@@ -5,7 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -16,6 +18,7 @@ import (
 	"github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1/teletypev1connect"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/identity"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/network"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/push"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/surface"
 )
 
@@ -135,10 +138,35 @@ func (s *SurfaceService) Pair(ctx context.Context, req *connect.Request[teletype
 	}), nil
 }
 
+func (s *SurfaceService) SetPush(ctx context.Context, req *connect.Request[teletypev1.SetPushRequest]) (*connect.Response[teletypev1.SetPushResponse], error) {
+	key := surface.RemoteKey(ctx)
+	if key == nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("only a paired device can register for push notifications"))
+	}
+	sf, ok := s.Registry.Lookup(ctx, key)
+	if !ok {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("this device isn't paired"))
+	}
+	service, token := req.Msg.GetService(), strings.TrimSpace(req.Msg.GetToken())
+	if token != "" {
+		if service != push.ServiceExpo {
+			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("unknown push service %q", service))
+		}
+		if !push.ValidExpoToken(token) {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("that isn't an Expo push token"))
+		}
+	}
+	if err := s.Registry.SetPush(ctx, sf.ID, service, token); err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&teletypev1.SetPushResponse{}), nil
+}
+
 func surfaceProto(s surface.Surface) *teletypev1.Surface {
 	return &teletypev1.Surface{
 		Id: s.ID, Name: s.Name, Platform: s.Platform,
 		PairedBy: s.PairedBy.String(), PairedAt: timestamppb.New(s.PairedAt),
+		Push: s.PushToken != "",
 	}
 }
 

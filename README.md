@@ -8,8 +8,8 @@ app (web, desktop, mobile, CLI) can drive any of them.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the design.
 
-> **Status:** early development. Nodes can pair and share a knowledge base over direct
-> connections; agents are not built yet.
+> **Status:** early development. Nodes share a knowledge base, run agent sessions (native,
+> Claude Code, Codex) and delegate across the network; phones pair and approve tool calls.
 
 ## Repository
 
@@ -18,6 +18,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design.
 | `apps/runtime` | Go: the `teletype` binary (daemon + CLI) |
 | `apps/web` | React web UI, embedded into the runtime |
 | `apps/relay` | Cloudflare Worker + Durable Object WebSocket relay |
+| `apps/mobile` | The phone app (Expo): pair by QR, follow sessions, approve tool calls, push notifications |
 | `apps/harness-host` | Runs sessions on Claude Code (Agent SDK) and Codex (`codex app-server`) for the runtime |
 | `proto/` | Protobuf API definitions (source of truth) |
 | `packages/proto` | Generated TypeScript (`@teletype/proto`) |
@@ -205,6 +206,21 @@ teletype devices rm ID       # unpair one, everywhere
 The web UI's Node tab does the same under *Devices*. Devices reach the node on its peer
 port, or through its relay, over an end-to-end encrypted link (Noise); see
 [ARCHITECTURE.md](ARCHITECTURE.md#51-surfaces).
+
+The phone app is `apps/mobile` (Expo). Push notifications need a development build
+rather than Expo Go:
+
+```sh
+cd apps/mobile
+pnpm dlx eas-cli init                    # once: creates the EAS project, prints its ID
+EAS_PROJECT_ID=… pnpm run android        # or ios: builds and installs a development build
+pnpm start                               # the dev server the build loads the app from
+```
+
+Nodes notify paired phones when a tool call waits for approval (through Expo's push
+service; set `"disable_push": true` in config.json to stop). The notification names the
+tool, never its input. `pnpm run bundle` checks the app bundles for both platforms
+without a device.
 
 After changing anything in `proto/`, run `mise run gen`. Generated code is committed.
 

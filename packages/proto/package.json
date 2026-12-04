@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./relay": "./src/gen/teletype/relay/v1/relay_pb.ts",
     "./node": "./src/gen/teletype/v1/node_pb.ts",
+    "./network": "./src/gen/teletype/v1/network_pb.ts",
     "./surface": "./src/gen/teletype/v1/surface_pb.ts"
   },
   "scripts": {

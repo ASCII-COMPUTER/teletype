@@ -98,6 +98,9 @@ type Config struct {
 	NodeName string
 	// OnAppend is called after the agent writes to the knowledge base.
 	OnAppend func()
+	// OnAsk is called (on its own goroutine) when a tool call starts waiting for the
+	// user's approval, including calls mirrored from delegated sessions. Optional.
+	OnAsk func(Info, Event)
 	// MaxSteps caps model calls per turn (default 200).
 	MaxSteps int
 	// Self is this node, for specialist placement.
@@ -546,6 +549,9 @@ func (s *session) emit(ev Event) {
 		}
 	}
 	s.broadcast(Update{Event: &ev})
+	if ev.Kind == EventToolCall && ev.Decision == policy.Ask && s.m.cfg.OnAsk != nil {
+		go s.m.cfg.OnAsk(s.info, ev)
+	}
 }
 
 func (s *session) setStatus(st Status) {

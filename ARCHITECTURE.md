@@ -37,7 +37,7 @@ teletype/
 │   ├── cloud/          TS: control plane (accounts, node registry, entitlements)   (planned)
 │   ├── harness-host/   TS: runs sessions on external harnesses (Claude Agent SDK, codex app-server)
 │   ├── desktop/        Tauri shell around apps/web                                  (planned)
-│   └── mobile/         Expo app                                                     (planned)
+│   └── mobile/         TS: Expo app (pair by QR, sessions, push approvals)
 ├── proto/              Protobuf definitions, the source of truth for every API
 ├── packages/
 │   ├── proto/          Generated TS (@teletype/proto)
@@ -212,14 +212,38 @@ and React Native can't), and they aren't members, so they talk to a node over th
   calls `SurfaceService.Pair` with the secret; the node checks that the ID being paired
   is the key the link was opened with and writes `surface.paired` to the KB.
 - **Access:** `surface.paired` and `surface.revoked` are KB entries, so a device paired
-  with one node can use any member (once the entry has synced), and unpairing reaches
-  every node. Only entries written by members count, and revocation is permanent for that
-  key. An unpaired surface can only call `Pair`; anything else is `permission_denied`.
+  with one node can use any member (once the entry has synced; writing one notifies the
+  members at once), and unpairing reaches every node. Only entries written by members
+  count, and revocation is permanent for that key. An unpaired surface can only call
+  `Pair`; anything else is `permission_denied`.
+- **Push:** a paired surface can register a push token (`SurfaceService.SetPush`, a
+  `surface.push` KB entry, so every node has it). When a tool call starts waiting for
+  approval, the node running the session sends a notification to every registered device
+  through the Expo push service (`push_url` overrides it, `disable_push` turns it off). A
+  delegated session's call is notified by the session that delegated it, which shows the
+  same call, so each call notifies once. Notifications pass through Expo and Apple or
+  Google, so they say only who wants which tool on which node ("@ops wants to use shell on
+  server") and carry the node, session and call IDs; the app fetches the call itself over
+  the link. A token Expo reports as dead (the app was uninstalled) is dropped.
 - **Client:** `@teletype/surface` (`packages/surface`) is the surface side for the
   mobile app, the desktop app and the hosted web app: keys, the Noise initiator, both
   routes, the framing, and a Connect transport (`createClient(NodeService,
   conn.transport)`). It uses only `@noble` crypto and the WebSocket API, so it runs in
-  browsers, React Native and Node.
+  browsers, React Native and Node. A `Fleet` keeps a surface's connections to every member:
+  it connects to each as needed (sharing attempts, backing off after failures), learns new
+  members from `GetNetwork`, and drops ones that left.
+
+#### The mobile app
+
+`apps/mobile` is an Expo (React Native) app on `@teletype/surface`. It pairs from the QR
+code (or a pasted code), keeps its key seed and the member list in the platform keystore,
+and follows the whole network: sessions from every member, merged (a node lists the
+sessions it started elsewhere too; the running node's copy wins and calls go to it), with
+the tool calls waiting for approval on top. A session view streams `Watch`, answers
+approvals (once, always for the session, or deny) and sends messages. Tapping a push
+notification opens its session. Links are dropped when the app goes to the background
+and reconnected when it returns. The app needs a development or EAS build (not Expo Go)
+for push; `EAS_PROJECT_ID` sets the project its tokens belong to.
 
 ## 6. Agents
 
@@ -561,7 +585,7 @@ exists only in the cloud code.
    - ✅ Part 3: Codex (`codex app-server`), and subscriptions through each CLI's own sign-in, with sign-in status.
 5. **Surfaces:**
    - ✅ Part 1: the surface link (Noise over WebSocket or the relay), pairing, devices in the KB, `@teletype/surface`.
-   - Part 2: mobile (Expo): pair by QR, sessions, push approvals.
+   - ✅ Part 2: mobile (Expo): pair by QR, sessions across the network, push approvals.
    - Part 3: desktop (Tauri) around the web UI.
 6. **Cloud:** control plane, entitlements, billing, encrypted backups.
 

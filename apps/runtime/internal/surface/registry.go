@@ -21,6 +21,8 @@ import (
 const (
 	KindPaired  = "surface.paired"
 	KindRevoked = "surface.revoked"
+	// KindPush records where to send a surface push notifications.
+	KindPush = "surface.push"
 )
 
 // PairedPayload records a surface's pairing.
@@ -37,6 +39,13 @@ type RevokedPayload struct {
 	Surface string `json:"surface"`
 }
 
+// PushPayload records a surface's push token; an empty token stops notifications.
+type PushPayload struct {
+	Surface string `json:"surface"`
+	Service string `json:"service,omitempty"`
+	Token   string `json:"token,omitempty"`
+}
+
 // Surface is a paired device.
 type Surface struct {
 	// ID is its Ed25519 public key, hex.
@@ -47,6 +56,9 @@ type Surface struct {
 	PairedAt time.Time
 	// Key is its X25519 static key, which it proves on every link.
 	Key []byte
+	// Where to send it push notifications, if anywhere.
+	PushService string
+	PushToken   string
 }
 
 // Errors.
@@ -61,6 +73,9 @@ type Registry struct {
 	// Trusted reports whether a node's entries about surfaces count: this node's own,
 	// and other members'.
 	Trusted func(ctx context.Context, author identity.NodeID) bool
+	// OnAppend is called after the registry writes to the knowledge base, so the other
+	// nodes hear of a pairing, revocation or push registration at once. Optional.
+	OnAppend func()
 
 	mu     sync.Mutex
 	cached []Surface
@@ -69,6 +84,9 @@ type Registry struct {
 
 // cacheFor bounds how stale a lookup can be, e.g. after another node revokes a surface.
 const cacheFor = 5 * time.Second
+
+// missAge bounds how stale the list can be when a key isn't in it.
+const missAge = time.Second
 
 // ParseID checks a surface ID and returns its Ed25519 key.
 func ParseID(id string) (ed25519.PublicKey, error) {
@@ -84,16 +102,26 @@ func ParseID(id string) (ed25519.PublicKey, error) {
 
 // List returns the paired surfaces, most recently paired first.
 func (r *Registry) List(ctx context.Context) ([]Surface, error) {
+	return r.list(ctx, cacheFor)
+}
+
+// list reads the pairings, or returns the cached list if it's younger than maxAge.
+func (r *Registry) list(ctx context.Context, maxAge time.Duration) ([]Surface, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.cached != nil && time.Since(r.at) < cacheFor {
+	if r.cached != nil && time.Since(r.at) < maxAge {
 		return r.cached, nil
 	}
-	entries, err := r.Store.ListKinds(ctx, KindPaired, KindRevoked)
+	entries, err := r.Store.ListKinds(ctx, KindPaired, KindRevoked, KindPush)
 	if err != nil {
 		return nil, err
 	}
 	revoked := map[string]bool{}
+	type push struct {
+		PushPayload
+		at time.Time
+	}
+	pushes := map[string]push{}
 	paired := map[string]Surface{}
 	trusted := r.trusted()
 	for _, e := range entries {
@@ -101,6 +129,16 @@ func (r *Registry) List(ctx context.Context) ([]Surface, error) {
 			continue
 		}
 		switch e.Kind {
+		case KindPush:
+			var p PushPayload
+			if json.Unmarshal(e.Payload, &p) != nil {
+				continue
+			}
+			id := strings.ToLower(p.Surface)
+			at := kb.HLCTime(e.HLC)
+			if prev, ok := pushes[id]; !ok || !prev.at.After(at) {
+				pushes[id] = push{p, at}
+			}
 		case KindRevoked:
 			var p RevokedPayload
 			if json.Unmarshal(e.Payload, &p) == nil {
@@ -127,9 +165,14 @@ func (r *Registry) List(ctx context.Context) ([]Surface, error) {
 	}
 	out := []Surface{}
 	for id, s := range paired {
-		if !revoked[id] {
-			out = append(out, s)
+		if revoked[id] {
+			continue
 		}
+		// A token registered before the latest pairing belongs to an older install.
+		if p, ok := pushes[id]; ok && p.Token != "" && !p.at.Before(s.PairedAt) {
+			s.PushService, s.PushToken = p.Service, p.Token
+		}
+		out = append(out, s)
 	}
 	slices.SortFunc(out, func(a, b Surface) int { return b.PairedAt.Compare(a.PairedAt) })
 	r.cached, r.at = out, time.Now()
@@ -141,16 +184,24 @@ func (r *Registry) Lookup(ctx context.Context, key []byte) (Surface, bool) {
 	if len(key) == 0 {
 		return Surface{}, false
 	}
-	list, err := r.List(ctx)
-	if err != nil {
+	find := func(maxAge time.Duration) (Surface, bool) {
+		list, err := r.list(ctx, maxAge)
+		if err != nil {
+			return Surface{}, false
+		}
+		for _, s := range list {
+			if bytes.Equal(s.Key, key) {
+				return s, true
+			}
+		}
 		return Surface{}, false
 	}
-	for _, s := range list {
-		if bytes.Equal(s.Key, key) {
-			return s, true
-		}
+	if s, ok := find(cacheFor); ok {
+		return s, true
 	}
-	return Surface{}, false
+	// A device paired on another node a moment ago: look again, if the list isn't
+	// fresh, so it's let in as soon as the pairing syncs.
+	return find(missAge)
 }
 
 // Get finds a paired surface by ID.
@@ -186,7 +237,7 @@ func (r *Registry) Pair(ctx context.Context, id ed25519.PublicKey, linkKey []byt
 	if _, err := r.Store.Append(ctx, KindPaired, b); err != nil {
 		return Surface{}, err
 	}
-	r.invalidate()
+	r.appended()
 	s, ok := r.Get(ctx, hexID)
 	if !ok {
 		return Surface{}, errors.New("the pairing wasn't recorded")
@@ -204,7 +255,28 @@ func (r *Registry) Revoke(ctx context.Context, id string) error {
 	if _, err := r.Store.Append(ctx, KindRevoked, b); err != nil {
 		return err
 	}
-	r.invalidate()
+	r.appended()
+	return nil
+}
+
+// SetPush records where to send a paired surface push notifications; an empty token
+// stops them.
+func (r *Registry) SetPush(ctx context.Context, id, service, token string) error {
+	s, ok := r.Get(ctx, id)
+	if !ok {
+		return errors.New("no paired device with that ID")
+	}
+	if token == "" {
+		service = ""
+	}
+	if s.PushService == service && s.PushToken == token {
+		return nil // nothing to record
+	}
+	b, _ := json.Marshal(PushPayload{Surface: s.ID, Service: service, Token: token})
+	if _, err := r.Store.Append(ctx, KindPush, b); err != nil {
+		return err
+	}
+	r.appended()
 	return nil
 }
 
@@ -233,6 +305,14 @@ func (r *Registry) trusted() func(context.Context, identity.NodeID) bool {
 			seen[id] = ok
 		}
 		return ok
+	}
+}
+
+// appended drops the cached list after a write and tells the other nodes.
+func (r *Registry) appended() {
+	r.invalidate()
+	if r.OnAppend != nil {
+		r.OnAppend()
 	}
 }
 

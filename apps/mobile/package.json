@@ -1,0 +1,45 @@
+{
+  "name": "@teletype/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The TELETYPE phone app: pair with your network, follow sessions, approve tool calls.",
+  "main": "expo-router/entry",
+  "scripts": {
+    "start": "expo start --dev-client",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import ./test/register.mjs --test src/*.test.ts",
+    "bundle": "expo export --platform android --platform ios --no-bytecode --output-dir dist"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "^2.17.0",
+    "@connectrpc/connect": "^2.3.0",
+    "@expo/metro-runtime": "~58.0.17",
+    "@teletype/proto": "workspace:*",
+    "@teletype/surface": "workspace:*",
+    "expo": "~58.1.0",
+    "expo-build-properties": "~58.0.12",
+    "expo-camera": "~58.0.14",
+    "expo-clipboard": "~58.0.4",
+    "expo-constants": "~58.0.16",
+    "expo-crypto": "~58.0.9",
+    "expo-dev-client": "~58.0.22",
+    "expo-device": "~58.0.5",
+    "expo-linking": "~58.0.17",
+    "expo-notifications": "~58.1.10",
+    "expo-router": "~58.0.33",
+    "expo-secure-store": "~58.0.3",
+    "expo-status-bar": "~58.0.5",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.30.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "~19.3.0",
+    "typescript": "^7.0.2"
+  }
+}

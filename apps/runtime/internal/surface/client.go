@@ -146,8 +146,7 @@ func (c *Client) RoundTrip(req *http.Request) (*http.Response, error) {
 		s.body.fail(ctx.Err())
 		_ = c.l.Send(context.Background(), frame(frameReset, id, nil))
 	})
-	select {
-	case head := <-s.head:
+	respond := func(head responseHead) *http.Response {
 		return &http.Response{
 			Status:     http.StatusText(head.Status),
 			StatusCode: head.Status,
@@ -157,8 +156,19 @@ func (c *Client) RoundTrip(req *http.Request) (*http.Response, error) {
 			Header:     http.Header(head.Header),
 			Body:       &responseBody{q: s.body, stop: stop, reset: func() { _ = c.l.Send(context.Background(), frame(frameReset, id, nil)) }},
 			Request:    req,
-		}, nil
+		}
+	}
+	select {
+	case head := <-s.head:
+		return respond(head), nil
 	case <-s.body.failed:
+		// A short response can arrive whole (head, body, done) before this runs, and
+		// select picks among ready cases at random: a head that came counts.
+		select {
+		case head := <-s.head:
+			return respond(head), nil
+		default:
+		}
 		stop()
 		return nil, s.body.err
 	}

@@ -11,14 +11,20 @@ import type { SurfaceClient } from "./client.ts";
 /** Requests' base URL; only the path matters on a link. */
 export const BASE_URL = "http://surface";
 
+/** The path and query of a request URL. React Native's URL can't parse one. */
+export function requestPath(url: string): string {
+  const rest = url.startsWith(BASE_URL) ? url.slice(BASE_URL.length) : url.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i, "");
+  const path = rest.split("#")[0] ?? "";
+  return path.startsWith("/") ? path : "/" + path;
+}
+
 export function linkHttpClient(client: SurfaceClient): UniversalClientFn {
   return async (req) => {
     const parts: Uint8Array[] = [];
     if (req.body) for await (const chunk of req.body) parts.push(chunk);
-    const u = new URL(req.url);
     const res = await client.request({
       method: req.method,
-      path: u.pathname + u.search,
+      path: requestPath(req.url),
       header: req.header,
       body: concat(...parts),
       signal: req.signal,

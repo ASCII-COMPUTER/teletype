@@ -23,6 +23,7 @@ import (
 	"github.com/ascii-computer/teletype/apps/runtime/internal/network"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/peer"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/policy"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/push"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/specialist"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/surface"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/tools"
@@ -128,6 +129,18 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		return fmt.Errorf("agent sessions: %w", err)
 	}
 	defer sessions.Close()
+	surfaces := &surface.Registry{Store: store, Trusted: func(ctx context.Context, author identity.NodeID) bool {
+		if author == ident.ID() {
+			return true
+		}
+		mem, err := peers.Membership(ctx)
+		return err == nil && mem.Has(author)
+	}, OnAppend: peers.NotifyPeers}
+	var onAsk func(agent.Info, agent.Event)
+	if !cfg.DisablePush {
+		notifier := &push.Notifier{Registry: surfaces, URL: cfg.PushURL, Log: log.With("component", "push")}
+		onAsk = notifier.Approvals(ident.ID().String(), cfg.Name)
+	}
 	agents, err := agent.NewManager(agent.Config{
 		Store:               sessions,
 		KB:                  store,
@@ -139,6 +152,7 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		Policy:              policy.Rules{Allow: cfg.Policy.Allow, Ask: cfg.Policy.Ask, Deny: cfg.Policy.Deny},
 		NodeName:            cfg.Name,
 		OnAppend:            peers.NotifyPeers,
+		OnAsk:               onAsk,
 		Self:                specialist.Node{ID: ident.ID(), Name: cfg.Name, Capabilities: capabilities},
 		Members:             memberNodes(peers, ident.ID(), cfg.Name, capabilities),
 		RouterModel:         cfg.RouterModel,
@@ -169,13 +183,7 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	networkSvc := &api.NetworkService{Peers: peers, State: state}
 	agentSvc := &api.AgentService{Agents: agents, Self: ident.ID(), SelfName: cfg.Name, Peers: peers}
 	surfaceSvc := &api.SurfaceService{
-		Registry: &surface.Registry{Store: store, Trusted: func(ctx context.Context, author identity.NodeID) bool {
-			if author == ident.ID() {
-				return true
-			}
-			mem, err := peers.Membership(ctx)
-			return err == nil && mem.Has(author)
-		}},
+		Registry:      surfaces,
 		Self:          ident.ID(),
 		SelfName:      cfg.Name,
 		NetworkID:     state.ID,

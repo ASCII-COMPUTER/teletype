@@ -45,6 +45,11 @@ description = "Run the web UI dev server (proxies the API to the dev node)"
 dir = "apps/web"
 run = "pnpm run dev"
 
+[tasks."dev:mobile"]
+description = "Run the mobile app's dev server (for a development build on a device)"
+dir = "apps/mobile"
+run = "pnpm start"
+
 [tasks."dev:relay"]
 description = "Run the relay locally with wrangler"
 dir = "apps/relay"

@@ -97,9 +97,13 @@ func listDevices(ctx context.Context) error {
 		return nil
 	}
 	tw := tabwriter.NewWriter(os.Stdout, 0, 2, 2, ' ', 0)
-	fmt.Fprintln(tw, "ID\tNAME\tPLATFORM\tPAIRED")
+	fmt.Fprintln(tw, "ID\tNAME\tPLATFORM\tPUSH\tPAIRED")
 	for _, s := range res.Msg.GetSurfaces() {
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", s.GetId()[:12], s.GetName(), s.GetPlatform(), s.GetPairedAt().AsTime().Local().Format(time.DateTime))
+		push := "-"
+		if s.GetPush() {
+			push = "on"
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", s.GetId()[:12], s.GetName(), s.GetPlatform(), push, s.GetPairedAt().AsTime().Local().Format(time.DateTime))
 	}
 	return tw.Flush()
 }

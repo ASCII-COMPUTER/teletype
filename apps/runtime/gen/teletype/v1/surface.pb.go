@@ -220,7 +220,9 @@ type Surface struct {
 	PairedBy string                 `protobuf:"bytes,4,opt,name=paired_by,json=pairedBy,proto3" json:"paired_by,omitempty"`
 	PairedAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=paired_at,json=pairedAt,proto3" json:"paired_at,omitempty"`
 	// Whether the caller is this surface.
-	Current       bool `protobuf:"varint,6,opt,name=current,proto3" json:"current,omitempty"`
+	Current bool `protobuf:"varint,6,opt,name=current,proto3" json:"current,omitempty"`
+	// Whether nodes send it push notifications.
+	Push          bool `protobuf:"varint,7,opt,name=push,proto3" json:"push,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -293,6 +295,13 @@ func (x *Surface) GetPairedAt() *timestamppb.Timestamp {
 func (x *Surface) GetCurrent() bool {
 	if x != nil {
 		return x.Current
+	}
+	return false
+}
+
+func (x *Surface) GetPush() bool {
+	if x != nil {
+		return x.Push
 	}
 	return false
 }
@@ -595,6 +604,97 @@ func (x *PairResponse) GetSurface() *Surface {
 	return nil
 }
 
+type SetPushRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The push service: "expo" (the TELETYPE app's).
+	Service string `protobuf:"bytes,1,opt,name=service,proto3" json:"service,omitempty"`
+	// The device's token for that service, e.g. "ExponentPushToken[...]"; empty to
+	// stop notifications.
+	Token         string `protobuf:"bytes,2,opt,name=token,proto3" json:"token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetPushRequest) Reset() {
+	*x = SetPushRequest{}
+	mi := &file_teletype_v1_surface_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetPushRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetPushRequest) ProtoMessage() {}
+
+func (x *SetPushRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_surface_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetPushRequest.ProtoReflect.Descriptor instead.
+func (*SetPushRequest) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_surface_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *SetPushRequest) GetService() string {
+	if x != nil {
+		return x.Service
+	}
+	return ""
+}
+
+func (x *SetPushRequest) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+type SetPushResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetPushResponse) Reset() {
+	*x = SetPushResponse{}
+	mi := &file_teletype_v1_surface_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetPushResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetPushResponse) ProtoMessage() {}
+
+func (x *SetPushResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_surface_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetPushResponse.ProtoReflect.Descriptor instead.
+func (*SetPushResponse) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_surface_proto_rawDescGZIP(), []int{11}
+}
+
 var File_teletype_v1_surface_proto protoreflect.FileDescriptor
 
 const file_teletype_v1_surface_proto_rawDesc = "" +
@@ -613,14 +713,15 @@ const file_teletype_v1_surface_proto_rawDesc = "" +
 	"\x15CreatePairingResponse\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x129\n" +
 	"\n" +
-	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xb9\x01\n" +
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xcd\x01\n" +
 	"\aSurface\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
 	"\bplatform\x18\x03 \x01(\tR\bplatform\x12\x1b\n" +
 	"\tpaired_by\x18\x04 \x01(\tR\bpairedBy\x127\n" +
 	"\tpaired_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\bpairedAt\x12\x18\n" +
-	"\acurrent\x18\x06 \x01(\bR\acurrent\"\x15\n" +
+	"\acurrent\x18\x06 \x01(\bR\acurrent\x12\x12\n" +
+	"\x04push\x18\a \x01(\bR\x04push\"\x15\n" +
 	"\x13ListSurfacesRequest\"H\n" +
 	"\x14ListSurfacesResponse\x120\n" +
 	"\bsurfaces\x18\x01 \x03(\v2\x14.teletype.v1.SurfaceR\bsurfaces\"&\n" +
@@ -638,12 +739,17 @@ const file_teletype_v1_surface_proto_rawDesc = "" +
 	"\tnode_name\x18\x02 \x01(\tR\bnodeName\x12\x1d\n" +
 	"\n" +
 	"network_id\x18\x03 \x01(\tR\tnetworkId\x12.\n" +
-	"\asurface\x18\x04 \x01(\v2\x14.teletype.v1.SurfaceR\asurface2\xd7\x02\n" +
+	"\asurface\x18\x04 \x01(\v2\x14.teletype.v1.SurfaceR\asurface\"@\n" +
+	"\x0eSetPushRequest\x12\x18\n" +
+	"\aservice\x18\x01 \x01(\tR\aservice\x12\x14\n" +
+	"\x05token\x18\x02 \x01(\tR\x05token\"\x11\n" +
+	"\x0fSetPushResponse2\x9d\x03\n" +
 	"\x0eSurfaceService\x12V\n" +
 	"\rCreatePairing\x12!.teletype.v1.CreatePairingRequest\x1a\".teletype.v1.CreatePairingResponse\x12X\n" +
 	"\fListSurfaces\x12 .teletype.v1.ListSurfacesRequest\x1a!.teletype.v1.ListSurfacesResponse\"\x03\x90\x02\x01\x12V\n" +
 	"\rRevokeSurface\x12!.teletype.v1.RevokeSurfaceRequest\x1a\".teletype.v1.RevokeSurfaceResponse\x12;\n" +
-	"\x04Pair\x12\x18.teletype.v1.PairRequest\x1a\x19.teletype.v1.PairResponseBLZJgithub.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1;teletypev1b\x06proto3"
+	"\x04Pair\x12\x18.teletype.v1.PairRequest\x1a\x19.teletype.v1.PairResponse\x12D\n" +
+	"\aSetPush\x12\x1b.teletype.v1.SetPushRequest\x1a\x1c.teletype.v1.SetPushResponseBLZJgithub.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1;teletypev1b\x06proto3"
 
 var (
 	file_teletype_v1_surface_proto_rawDescOnce sync.Once
@@ -657,7 +763,7 @@ func file_teletype_v1_surface_proto_rawDescGZIP() []byte {
 	return file_teletype_v1_surface_proto_rawDescData
 }
 
-var file_teletype_v1_surface_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_teletype_v1_surface_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_teletype_v1_surface_proto_goTypes = []any{
 	(*SurfacePairing)(nil),        // 0: teletype.v1.SurfacePairing
 	(*CreatePairingRequest)(nil),  // 1: teletype.v1.CreatePairingRequest
@@ -669,23 +775,27 @@ var file_teletype_v1_surface_proto_goTypes = []any{
 	(*RevokeSurfaceResponse)(nil), // 7: teletype.v1.RevokeSurfaceResponse
 	(*PairRequest)(nil),           // 8: teletype.v1.PairRequest
 	(*PairResponse)(nil),          // 9: teletype.v1.PairResponse
-	(*timestamppb.Timestamp)(nil), // 10: google.protobuf.Timestamp
+	(*SetPushRequest)(nil),        // 10: teletype.v1.SetPushRequest
+	(*SetPushResponse)(nil),       // 11: teletype.v1.SetPushResponse
+	(*timestamppb.Timestamp)(nil), // 12: google.protobuf.Timestamp
 }
 var file_teletype_v1_surface_proto_depIdxs = []int32{
-	10, // 0: teletype.v1.CreatePairingResponse.expires_at:type_name -> google.protobuf.Timestamp
-	10, // 1: teletype.v1.Surface.paired_at:type_name -> google.protobuf.Timestamp
+	12, // 0: teletype.v1.CreatePairingResponse.expires_at:type_name -> google.protobuf.Timestamp
+	12, // 1: teletype.v1.Surface.paired_at:type_name -> google.protobuf.Timestamp
 	3,  // 2: teletype.v1.ListSurfacesResponse.surfaces:type_name -> teletype.v1.Surface
 	3,  // 3: teletype.v1.PairResponse.surface:type_name -> teletype.v1.Surface
 	1,  // 4: teletype.v1.SurfaceService.CreatePairing:input_type -> teletype.v1.CreatePairingRequest
 	4,  // 5: teletype.v1.SurfaceService.ListSurfaces:input_type -> teletype.v1.ListSurfacesRequest
 	6,  // 6: teletype.v1.SurfaceService.RevokeSurface:input_type -> teletype.v1.RevokeSurfaceRequest
 	8,  // 7: teletype.v1.SurfaceService.Pair:input_type -> teletype.v1.PairRequest
-	2,  // 8: teletype.v1.SurfaceService.CreatePairing:output_type -> teletype.v1.CreatePairingResponse
-	5,  // 9: teletype.v1.SurfaceService.ListSurfaces:output_type -> teletype.v1.ListSurfacesResponse
-	7,  // 10: teletype.v1.SurfaceService.RevokeSurface:output_type -> teletype.v1.RevokeSurfaceResponse
-	9,  // 11: teletype.v1.SurfaceService.Pair:output_type -> teletype.v1.PairResponse
-	8,  // [8:12] is the sub-list for method output_type
-	4,  // [4:8] is the sub-list for method input_type
+	10, // 8: teletype.v1.SurfaceService.SetPush:input_type -> teletype.v1.SetPushRequest
+	2,  // 9: teletype.v1.SurfaceService.CreatePairing:output_type -> teletype.v1.CreatePairingResponse
+	5,  // 10: teletype.v1.SurfaceService.ListSurfaces:output_type -> teletype.v1.ListSurfacesResponse
+	7,  // 11: teletype.v1.SurfaceService.RevokeSurface:output_type -> teletype.v1.RevokeSurfaceResponse
+	9,  // 12: teletype.v1.SurfaceService.Pair:output_type -> teletype.v1.PairResponse
+	11, // 13: teletype.v1.SurfaceService.SetPush:output_type -> teletype.v1.SetPushResponse
+	9,  // [9:14] is the sub-list for method output_type
+	4,  // [4:9] is the sub-list for method input_type
 	4,  // [4:4] is the sub-list for extension type_name
 	4,  // [4:4] is the sub-list for extension extendee
 	0,  // [0:4] is the sub-list for field type_name
@@ -702,7 +812,7 @@ func file_teletype_v1_surface_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_teletype_v1_surface_proto_rawDesc), len(file_teletype_v1_surface_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

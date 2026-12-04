@@ -22,6 +22,11 @@ service SurfaceService {
   // Pair redeems a pairing code's secret. It's only served over a surface link, and
   // it's the only call an unpaired surface may make.
   rpc Pair(PairRequest) returns (PairResponse);
+  // SetPush registers where to send the calling surface push notifications (an empty
+  // token stops them). Nodes notify it when a tool call waits for approval; the
+  // notification names the tool, never its input or the conversation. Only served
+  // over a surface link.
+  rpc SetPush(SetPushRequest) returns (SetPushResponse);
 }
 
 // SurfacePairing is what a pairing code holds: how to reach the node and prove the
@@ -59,6 +64,8 @@ message Surface {
   google.protobuf.Timestamp paired_at = 5;
   // Whether the caller is this surface.
   bool current = 6;
+  // Whether nodes send it push notifications.
+  bool push = 7;
 }
 
 message ListSurfacesRequest {}
@@ -88,3 +95,13 @@ message PairResponse {
   string network_id = 3;
   Surface surface = 4;
 }
+
+message SetPushRequest {
+  // The push service: "expo" (the TELETYPE app's).
+  string service = 1;
+  // The device's token for that service, e.g. "ExponentPushToken[...]"; empty to
+  // stop notifications.
+  string token = 2;
+}
+
+message SetPushResponse {}

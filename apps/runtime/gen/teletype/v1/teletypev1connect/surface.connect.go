@@ -44,6 +44,8 @@ const (
 	SurfaceServiceRevokeSurfaceProcedure = "/teletype.v1.SurfaceService/RevokeSurface"
 	// SurfaceServicePairProcedure is the fully-qualified name of the SurfaceService's Pair RPC.
 	SurfaceServicePairProcedure = "/teletype.v1.SurfaceService/Pair"
+	// SurfaceServiceSetPushProcedure is the fully-qualified name of the SurfaceService's SetPush RPC.
+	SurfaceServiceSetPushProcedure = "/teletype.v1.SurfaceService/SetPush"
 )
 
 // SurfaceServiceClient is a client for the teletype.v1.SurfaceService service.
@@ -57,6 +59,11 @@ type SurfaceServiceClient interface {
 	// Pair redeems a pairing code's secret. It's only served over a surface link, and
 	// it's the only call an unpaired surface may make.
 	Pair(context.Context, *connect.Request[v1.PairRequest]) (*connect.Response[v1.PairResponse], error)
+	// SetPush registers where to send the calling surface push notifications (an empty
+	// token stops them). Nodes notify it when a tool call waits for approval; the
+	// notification names the tool, never its input or the conversation. Only served
+	// over a surface link.
+	SetPush(context.Context, *connect.Request[v1.SetPushRequest]) (*connect.Response[v1.SetPushResponse], error)
 }
 
 // NewSurfaceServiceClient constructs a client for the teletype.v1.SurfaceService service. By
@@ -95,6 +102,12 @@ func NewSurfaceServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(surfaceServiceMethods.ByName("Pair")),
 			connect.WithClientOptions(opts...),
 		),
+		setPush: connect.NewClient[v1.SetPushRequest, v1.SetPushResponse](
+			httpClient,
+			baseURL+SurfaceServiceSetPushProcedure,
+			connect.WithSchema(surfaceServiceMethods.ByName("SetPush")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -104,6 +117,7 @@ type surfaceServiceClient struct {
 	listSurfaces  *connect.Client[v1.ListSurfacesRequest, v1.ListSurfacesResponse]
 	revokeSurface *connect.Client[v1.RevokeSurfaceRequest, v1.RevokeSurfaceResponse]
 	pair          *connect.Client[v1.PairRequest, v1.PairResponse]
+	setPush       *connect.Client[v1.SetPushRequest, v1.SetPushResponse]
 }
 
 // CreatePairing calls teletype.v1.SurfaceService.CreatePairing.
@@ -126,6 +140,11 @@ func (c *surfaceServiceClient) Pair(ctx context.Context, req *connect.Request[v1
 	return c.pair.CallUnary(ctx, req)
 }
 
+// SetPush calls teletype.v1.SurfaceService.SetPush.
+func (c *surfaceServiceClient) SetPush(ctx context.Context, req *connect.Request[v1.SetPushRequest]) (*connect.Response[v1.SetPushResponse], error) {
+	return c.setPush.CallUnary(ctx, req)
+}
+
 // SurfaceServiceHandler is an implementation of the teletype.v1.SurfaceService service.
 type SurfaceServiceHandler interface {
 	// CreatePairing makes a one-time pairing code (also shown as a QR code) for a new
@@ -137,6 +156,11 @@ type SurfaceServiceHandler interface {
 	// Pair redeems a pairing code's secret. It's only served over a surface link, and
 	// it's the only call an unpaired surface may make.
 	Pair(context.Context, *connect.Request[v1.PairRequest]) (*connect.Response[v1.PairResponse], error)
+	// SetPush registers where to send the calling surface push notifications (an empty
+	// token stops them). Nodes notify it when a tool call waits for approval; the
+	// notification names the tool, never its input or the conversation. Only served
+	// over a surface link.
+	SetPush(context.Context, *connect.Request[v1.SetPushRequest]) (*connect.Response[v1.SetPushResponse], error)
 }
 
 // NewSurfaceServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -171,6 +195,12 @@ func NewSurfaceServiceHandler(svc SurfaceServiceHandler, opts ...connect.Handler
 		connect.WithSchema(surfaceServiceMethods.ByName("Pair")),
 		connect.WithHandlerOptions(opts...),
 	)
+	surfaceServiceSetPushHandler := connect.NewUnaryHandler(
+		SurfaceServiceSetPushProcedure,
+		svc.SetPush,
+		connect.WithSchema(surfaceServiceMethods.ByName("SetPush")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/teletype.v1.SurfaceService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SurfaceServiceCreatePairingProcedure:
@@ -181,6 +211,8 @@ func NewSurfaceServiceHandler(svc SurfaceServiceHandler, opts ...connect.Handler
 			surfaceServiceRevokeSurfaceHandler.ServeHTTP(w, r)
 		case SurfaceServicePairProcedure:
 			surfaceServicePairHandler.ServeHTTP(w, r)
+		case SurfaceServiceSetPushProcedure:
+			surfaceServiceSetPushHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -204,4 +236,8 @@ func (UnimplementedSurfaceServiceHandler) RevokeSurface(context.Context, *connec
 
 func (UnimplementedSurfaceServiceHandler) Pair(context.Context, *connect.Request[v1.PairRequest]) (*connect.Response[v1.PairResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("teletype.v1.SurfaceService.Pair is not implemented"))
+}
+
+func (UnimplementedSurfaceServiceHandler) SetPush(context.Context, *connect.Request[v1.SetPushRequest]) (*connect.Response[v1.SetPushResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("teletype.v1.SurfaceService.SetPush is not implemented"))
 }

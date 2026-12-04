@@ -176,3 +176,57 @@ func TestSurfacePairing(t *testing.T) {
 		t.Fatalf("revoking twice: %v", err)
 	}
 }
+
+func TestSurfacePush(t *testing.T) {
+	ctx := context.Background()
+	n := newSurfaceNode(t)
+	phone := connectDevice(t, n, 1)
+	setPush := func(d *device, service, token string) error {
+		_, err := d.surface.SetPush(ctx, connect.NewRequest(&teletypev1.SetPushRequest{Service: service, Token: token}))
+		return err
+	}
+	pushOn := func() bool {
+		list, err := n.surfaces.ListSurfaces(ctx, connect.NewRequest(&teletypev1.ListSurfacesRequest{}))
+		if err != nil || len(list.Msg.GetSurfaces()) != 1 {
+			t.Fatalf("list: %v %v", list, err)
+		}
+		return list.Msg.GetSurfaces()[0].GetPush()
+	}
+	const token = "ExponentPushToken[abcdefghijklmnop]"
+
+	// Unpaired, a device can't register (the link refuses everything but Pair).
+	if err := setPush(phone, "expo", token); code(err) != connect.CodePermissionDenied {
+		t.Fatalf("unpaired SetPush: %v", err)
+	}
+	if _, err := phone.surface.Pair(ctx, connect.NewRequest(&teletypev1.PairRequest{Secret: pairingSecret(t, n), SurfaceId: phone.id, Name: "Pixel", Platform: "android"})); err != nil {
+		t.Fatal(err)
+	}
+	if err := setPush(phone, "fcm", token); code(err) != connect.CodeInvalidArgument {
+		t.Fatalf("unknown service: %v", err)
+	}
+	if err := setPush(phone, "expo", "not a token"); code(err) != connect.CodeInvalidArgument {
+		t.Fatalf("bad token: %v", err)
+	}
+	if pushOn() {
+		t.Fatal("push on after bad registrations")
+	}
+	if err := setPush(phone, "expo", token); err != nil {
+		t.Fatal(err)
+	}
+	if !pushOn() {
+		t.Fatal("push off after registering")
+	}
+	if s, _ := n.surfaces.Registry.Get(ctx, phone.id); s.PushToken != token || s.PushService != "expo" {
+		t.Fatalf("registry = %+v", s)
+	}
+	if err := setPush(phone, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if pushOn() {
+		t.Fatal("push on after clearing")
+	}
+	// Only a device registers itself.
+	if _, err := n.surfaces.SetPush(ctx, connect.NewRequest(&teletypev1.SetPushRequest{Service: "expo", Token: token})); code(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("local SetPush: %v", err)
+	}
+}

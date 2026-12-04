@@ -62,41 +62,106 @@ export interface Connection {
 
 export interface ConnectOptions {
   WebSocket?: WebSocketConstructor;
-  /** How long to try each direct address before moving on (default 3s). */
+  /** How long a direct address may take to answer (default 3s). */
   directTimeoutMs?: number;
+  /**
+   * How long direct addresses get before the relays are tried too (default 1s); the
+   * relays start at once if every direct attempt has failed before then.
+   */
+  relayDelayMs?: number;
   /** Skip direct addresses (a page on https can't open ws:// to them anyway). */
   relayOnly?: boolean;
 }
 
-/** Connects to a paired node, trying its addresses directly, then its relays. */
+/** One way to reach a node, started when its turn comes. */
+export interface Attempt<T> {
+  label: string;
+  /** Milliseconds to wait before starting it. */
+  delay: number;
+  /** Whether it's a direct route; when every direct one has failed, the rest start at once. */
+  direct: boolean;
+  start(): Promise<T>;
+}
+
+/**
+ * Runs attempts, each after its delay, and resolves with the first that succeeds;
+ * attempts that succeed later are closed. Rejects with every error if none does.
+ */
+export function firstToConnect<T extends { close(): void }>(attempts: Attempt<T>[]): Promise<T> {
+  return new Promise((resolve, reject) => {
+    if (attempts.length === 0) {
+      reject(new Error("it has no addresses or relays"));
+      return;
+    }
+    let won = false;
+    let left = attempts.length;
+    let directLeft = attempts.filter((a) => a.direct).length;
+    const errors: string[] = [];
+    const timers = new Map<Attempt<T>, ReturnType<typeof setTimeout>>();
+    const run = (a: Attempt<T>) => {
+      timers.delete(a);
+      a.start().then(
+        (c) => {
+          if (won) {
+            c.close();
+            return;
+          }
+          won = true;
+          for (const t of timers.values()) clearTimeout(t);
+          timers.clear();
+          resolve(c);
+        },
+        (e: unknown) => {
+          errors.push(`${a.label}: ${e instanceof Error ? e.message : String(e)}`);
+          if (a.direct && --directLeft === 0) {
+            // Nothing direct worked: don't wait out the rest of the delays.
+            for (const [b, t] of [...timers]) {
+              clearTimeout(t);
+              run(b);
+            }
+          }
+          if (--left === 0 && !won) reject(new Error(errors.join("\n  ")));
+        },
+      );
+    };
+    for (const a of attempts) {
+      if (a.delay <= 0) run(a);
+      else timers.set(a, setTimeout(() => run(a), a.delay));
+    }
+  });
+}
+
+/**
+ * Connects to a paired node: its addresses directly, all at once, and after a moment
+ * its relays too. The first link up wins.
+ */
 export async function connect(node: NodeRecord, keys: SurfaceKeys, opts: ConnectOptions = {}): Promise<Connection> {
   const linkKey = nodeLinkKey(node.nodeId);
-  const errors: string[] = [];
-  const attempt = async (route: Route, open: () => Promise<MsgConn>): Promise<Connection | null> => {
-    try {
-      const link = await Link.dial(await open(), keys, linkKey);
-      const client = new SurfaceClient(link);
-      return { node, route, client, transport: createSurfaceTransport(client), close: () => client.close() };
-    } catch (e) {
-      errors.push(`${route.kind === "direct" ? route.addr : route.relay}: ${e instanceof Error ? e.message : String(e)}`);
-      return null;
-    }
+  const dial = async (route: Route, open: () => Promise<MsgConn>): Promise<Connection> => {
+    const link = await Link.dial(await open(), keys, linkKey);
+    const client = new SurfaceClient(link);
+    return { node, route, client, transport: createSurfaceTransport(client), close: () => client.close() };
   };
-  if (!opts.relayOnly) {
-    for (const addr of node.addrs) {
-      const c = await attempt({ kind: "direct", addr }, () =>
-        withDeadline(webSocketConn(directUrl(addr), opts.WebSocket), opts.directTimeoutMs ?? 3000),
-      );
-      if (c) return c;
-    }
+  const direct = opts.relayOnly ? [] : node.addrs;
+  const attempts: Attempt<Connection>[] = [
+    ...direct.map((addr) => ({
+      label: addr,
+      delay: 0,
+      direct: true,
+      start: () => dial({ kind: "direct", addr }, () => withDeadline(webSocketConn(directUrl(addr), opts.WebSocket), opts.directTimeoutMs ?? 3000)),
+    })),
+    ...node.relays.map((relay) => ({
+      label: relay,
+      delay: direct.length ? (opts.relayDelayMs ?? 1000) : 0,
+      direct: false,
+      start: () => dial({ kind: "relay", relay }, () => relayConn({ relay, networkId: node.networkId, node: node.nodeId, keys, WebSocket: opts.WebSocket })),
+    })),
+  ];
+  try {
+    return await firstToConnect(attempts);
+  } catch (e) {
+    throw new Error(`couldn't reach ${node.nodeName || node.nodeId}:\n  ${e instanceof Error ? e.message : String(e)}`);
   }
-  for (const relay of node.relays) {
-    const c = await attempt({ kind: "relay", relay }, () =>
-      relayConn({ relay, networkId: node.networkId, node: node.nodeId, keys, WebSocket: opts.WebSocket }),
-    );
-    if (c) return c;
-  }
-  throw new Error(`couldn't reach ${node.nodeName || node.nodeId}:\n  ${errors.join("\n  ") || "it has no addresses or relays"}`);
 }
 
 /** Closes a connection that opens too late, so a slow address doesn't leak. */

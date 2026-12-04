@@ -82,6 +82,11 @@ type Config struct {
 	// CLI's own sign-in, which can be a Claude or ChatGPT subscription, and hides
 	// ANTHROPIC_API_KEY and OPENAI_API_KEY from them; "api_key" passes those through.
 	HarnessAuth string `json:"harness_auth,omitempty"`
+	// DisablePush stops this node sending push notifications to paired phones when a
+	// tool call waits for approval.
+	DisablePush bool `json:"disable_push,omitempty"`
+	// PushURL overrides the Expo push endpoint the notifications go to.
+	PushURL string `json:"push_url,omitempty"`
 }
 
 // Provider configures a model provider.
