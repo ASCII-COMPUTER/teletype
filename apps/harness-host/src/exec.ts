@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { win32 } from 'node:path';
 import type { Auth } from './protocol.ts';
 
 /** How to start a CLI without a shell: a program, and arguments before the CLI's own. */
@@ -21,7 +21,8 @@ export function resolveCommand(path: string, read: (p: string) => string = (p) =
   const targets = [...read(path).matchAll(/"%~?dp0%?\\([^"]+?\.(?:js|cjs|mjs|exe))"/gi)];
   const target = targets.at(-1)?.[1];
   if (!target) throw new Error(`can't tell what ${path} runs; set harness_clis to the CLI's binary or script`);
-  const full = resolve(dirname(path), target);
+  // Shims only exist on Windows, so resolve with Windows paths wherever this runs (tests).
+  const full = win32.resolve(win32.dirname(path), target);
   if (full.toLowerCase().endsWith('.exe')) return { command: full, args: [] };
   return { command: process.execPath, args: [full], script: full };
 }
