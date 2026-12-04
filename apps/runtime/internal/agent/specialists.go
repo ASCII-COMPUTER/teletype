@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/ascii-computer/teletype/apps/runtime/internal/llm"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/policy"
@@ -180,6 +179,9 @@ type StartOptions struct {
 	Approved bool
 	// Thread is the inbox thread the session works on.
 	Thread string
+	// NoRoute runs the session as the general agent when no specialist is given:
+	// no @mention or routing (the board already picked who works on it).
+	NoRoute bool
 }
 
 // Start creates a session for a first message and sends it. "@id ..." runs it as that
@@ -187,7 +189,7 @@ type StartOptions struct {
 // creates the session without sending anything.
 func (m *Manager) Start(ctx context.Context, o StartOptions) (Info, error) {
 	id, rest := o.Specialist, strings.TrimSpace(o.Text)
-	if id == "" {
+	if id == "" && !o.NoRoute {
 		var mentioned bool
 		id, rest, mentioned = specialist.ParseMention(o.Text)
 		if !mentioned && o.Tool == "" {
@@ -250,26 +252,12 @@ func (m *Manager) route(ctx context.Context, text string, hereOnly bool) string 
 	if len(ids) == 0 {
 		return ""
 	}
-	provider, model, err := m.cfg.Providers.Resolve(m.cfg.RouterModel)
-	if err != nil {
-		m.log.Warn("router model", "err", err)
-		return ""
-	}
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	res, err := provider.Stream(ctx, llm.Request{
-		Model:  model,
-		System: routerPrompt,
-		Messages: []llm.Message{{Role: llm.RoleUser, Blocks: []llm.Block{{Type: llm.BlockText,
-			Text: "Specialists:\n" + b.String() + "\nRequest:\n" + text}}}},
-		MaxTokens: 1024,
-		Effort:    "low",
-	}, nil)
+	res, err := m.AskRouter(ctx, routerPrompt, "Specialists:\n"+b.String()+"\nRequest:\n"+text)
 	if err != nil {
 		m.log.Warn("routing a new session", "err", err)
 		return ""
 	}
-	answer := strings.ToLower(strings.Trim(strings.TrimSpace(res.Message.Text()), "@`'\".,:; \n"))
+	answer := strings.ToLower(strings.Trim(strings.TrimSpace(res), "@`'\".,:; \n"))
 	if f := strings.Fields(answer); len(f) > 0 {
 		answer = strings.Trim(f[0], "@`'\".,:;")
 	}
@@ -332,7 +320,7 @@ func (s *session) prepare(ctx context.Context) (*turnSetup, error) {
 		if team, err = m.team(ctx, s.info.Specialist); err != nil {
 			return nil, err
 		}
-		if team == "" {
+		if team == "" && m.cfg.PostBoard == nil {
 			rt.tools = rt.tools.Without(tools.DelegateName) // nobody to delegate to
 		}
 	}

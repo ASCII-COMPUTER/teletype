@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sort"
 	"strings"
 	"sync"
@@ -28,6 +29,10 @@ type ThreadService struct {
 	KB     *kb.Store
 	// OnAppend, if set, is called after appending (to notify peers).
 	OnAppend func()
+	// Log is optional.
+	Log *slog.Logger
+
+	board boardState
 }
 
 var _ teletypev1connect.ThreadServiceHandler = (*ThreadService)(nil)
@@ -162,6 +167,9 @@ func box(t *thread.Thread, ls liveSession) teletypev1.Box {
 	if t.Done() {
 		return teletypev1.Box_BOX_DONE
 	}
+	if t.OnBoard() {
+		return teletypev1.Box_BOX_BOARD
+	}
 	if r, ok := t.LastReply(); ok && r.Outcome == thread.OutcomeError {
 		if last, _ := t.Last(); last.HLC == r.HLC {
 			return teletypev1.Box_BOX_NEEDS_YOU
@@ -172,21 +180,28 @@ func box(t *thread.Thread, ls liveSession) teletypev1.Box {
 
 func (s *ThreadService) threadToProto(t *thread.Thread, ls liveSession) *teletypev1.Thread {
 	out := &teletypev1.Thread{
-		Id:           t.ID,
-		Subject:      t.Subject,
-		To:           &teletypev1.ThreadAddress{Specialist: t.To.Specialist, NodeId: t.To.Node, NodeName: t.To.NodeName},
-		Box:          box(t, ls),
-		Unread:       t.Unread(),
-		Pinned:       t.State.Pinned,
-		CreatedAt:    timestamppb.New(t.Created()),
-		UpdatedAt:    timestamppb.New(kb.HLCTime(t.Updated())),
-		Live:         ls.live,
-		MessageCount: uint32(len(t.Messages)),
-		Workdir:      t.WorkDir,
-		From:         t.From,
+		Id:              t.ID,
+		Subject:         t.Subject,
+		To:              &teletypev1.ThreadAddress{Specialist: t.To.Specialist, NodeId: t.To.Node, NodeName: t.To.NodeName, Board: t.To.Board},
+		Box:             box(t, ls),
+		Unread:          t.Unread(),
+		Pinned:          t.State.Pinned,
+		CreatedAt:       timestamppb.New(t.Created()),
+		UpdatedAt:       timestamppb.New(kb.HLCTime(t.Updated())),
+		Live:            ls.live,
+		MessageCount:    uint32(len(t.Messages)),
+		Workdir:         t.WorkDir,
+		From:            t.From,
+		PostedBySession: t.Session,
 	}
 	if r, ok := t.LastReply(); ok {
 		out.Summary, out.Outcome = r.Summary, r.Outcome
+	}
+	if a, ok := t.Current(); ok {
+		out.Assigned = assignmentToProto(a)
+	}
+	if out.Box == teletypev1.Box_BOX_BOARD {
+		out.Summary = s.boardLine(t)
 	}
 	// While an agent works (or waits on an approval), the line says what it's doing.
 	if a := ls.sess.GetActivity(); a != "" && (out.Box == teletypev1.Box_BOX_WORKING || out.Box == teletypev1.Box_BOX_NEEDS_YOU && ls.sess.GetStatus() == teletypev1.SessionStatus_SESSION_STATUS_WAITING) {
@@ -253,6 +268,8 @@ func (s *ThreadService) ListThreads(ctx context.Context, req *connect.Request[te
 			c.Working++
 		case teletypev1.Box_BOX_DONE:
 			c.Done++
+		case teletypev1.Box_BOX_BOARD:
+			c.Board++
 		}
 		if p.Unread && p.Box != teletypev1.Box_BOX_DONE {
 			c.Unread++
@@ -289,23 +306,22 @@ func (s *ThreadService) GetThread(ctx context.Context, req *connect.Request[tele
 		res.Messages = append(res.Messages, messageToProto(m))
 	}
 	for _, a := range t.Assigns {
-		res.Assignments = append(res.Assignments, &teletypev1.ThreadAssignment{
-			SessionId: a.Session, NodeId: a.Node, NodeName: a.NodeName, Specialist: a.Specialist,
-			By: a.By, Reason: a.Reason, Time: timestamppb.New(kb.HLCTime(a.HLC)),
-		})
+		res.Assignments = append(res.Assignments, assignmentToProto(a))
 	}
 	return connect.NewResponse(res), nil
 }
 
 // start starts a session for a thread: on the addressed node, or wherever the
-// specialist runs (this node, or one AgentService forwards to).
-func (s *ThreadService) start(ctx context.Context, threadID, text string, to thread.To, workdir, model string) (*teletypev1.Session, error) {
+// specialist runs (this node, or one AgentService forwards to). board marks a board
+// pick: it runs as named, and a node with no room refuses it.
+func (s *ThreadService) start(ctx context.Context, threadID, text string, to thread.To, workdir, model string, board bool) (*teletypev1.Session, error) {
 	req := &teletypev1.StartSessionRequest{
 		Text:       text,
 		Specialist: to.Specialist,
 		Model:      model,
 		Workdir:    workdir,
 		ThreadId:   threadID,
+		Board:      board,
 	}
 	if to.Node != "" && to.Node != s.Agents.Self.String() {
 		if s.Agents.Peers == nil {
@@ -330,7 +346,7 @@ func (s *ThreadService) start(ctx context.Context, threadID, text string, to thr
 }
 
 // assign records a session taking the thread, or the failure to start one.
-func (s *ThreadService) assign(ctx context.Context, threadID, by string, sess *teletypev1.Session, startErr error) error {
+func (s *ThreadService) assign(ctx context.Context, threadID, by, reason string, sess *teletypev1.Session, startErr error) error {
 	if startErr != nil {
 		msg := thread.Message{
 			Thread:   threadID,
@@ -350,7 +366,15 @@ func (s *ThreadService) assign(ctx context.Context, threadID, by string, sess *t
 		NodeName:   sess.GetNodeName(),
 		Specialist: sess.GetSpecialist(),
 		By:         by,
+		Reason:     reason,
 	})
+}
+
+func assignmentToProto(a thread.AssignView) *teletypev1.ThreadAssignment {
+	return &teletypev1.ThreadAssignment{
+		SessionId: a.Session, NodeId: a.Node, NodeName: a.NodeName, Specialist: a.Specialist,
+		By: a.By, Reason: a.Reason, Time: timestamppb.New(kb.HLCTime(a.HLC)),
+	}
 }
 
 func connectMessage(err error) string {
@@ -394,6 +418,8 @@ func (s *ThreadService) SendThread(ctx context.Context, req *connect.Request[tel
 	if err != nil {
 		return nil, err
 	}
+	// Nobody in particular: the board.
+	to.Board = to.Specialist == "" && to.Node == ""
 	subject := strings.TrimSpace(req.Msg.GetSubject())
 	if subject == "" {
 		subject = thread.SubjectFrom(text)
@@ -413,9 +439,13 @@ func (s *ThreadService) SendThread(ctx context.Context, req *connect.Request[tel
 	if err := s.append(ctx, thread.KindMessage, thread.Message{Thread: open.ID, Role: thread.RoleUser, Body: text, From: open.From}); err != nil {
 		return nil, err
 	}
-	sess, startErr := s.start(ctx, open.ID, text, to, open.WorkDir, open.Model)
-	if err := s.assign(ctx, open.ID, "send", sess, startErr); err != nil {
-		return nil, err
+	if to.Board {
+		s.Kick()
+	} else {
+		sess, startErr := s.start(ctx, open.ID, text, to, open.WorkDir, open.Model, false)
+		if err := s.assign(ctx, open.ID, thread.BySend, "", sess, startErr); err != nil {
+			return nil, err
+		}
 	}
 	t, ls, err := s.load(ctx, open.ID)
 	if err != nil {
@@ -435,6 +465,18 @@ func (s *ThreadService) ReplyThread(ctx context.Context, req *connect.Request[te
 	if err != nil {
 		return nil, err
 	}
+	if t.OnBoard() {
+		// Nobody has it yet: whoever picks it up gets this too.
+		if err := s.append(ctx, thread.KindMessage, thread.Message{Thread: t.ID, Role: thread.RoleUser, Body: text, From: req.Msg.GetFrom()}); err != nil {
+			return nil, err
+		}
+		s.Kick()
+		t, ls, err = s.load(ctx, t.ID)
+		if err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(&teletypev1.ReplyThreadResponse{Thread: s.threadToProto(t, ls)}), nil
+	}
 	if st := ls.sess.GetStatus(); st == teletypev1.SessionStatus_SESSION_STATUS_RUNNING || st == teletypev1.SessionStatus_SESSION_STATUS_WAITING {
 		return nil, errStillWorking
 	}
@@ -444,15 +486,15 @@ func (s *ThreadService) ReplyThread(ctx context.Context, req *connect.Request[te
 	}
 	if !ok {
 		// The first message never reached an agent: try again from the start.
-		sess, startErr := s.start(ctx, t.ID, thread.Transcript(t)+"\n\n"+text, t.To, t.WorkDir, t.Model)
-		if err := s.assign(ctx, t.ID, "send", sess, startErr); err != nil {
+		sess, startErr := s.start(ctx, t.ID, thread.Transcript(t)+"\n\n"+text, t.To, t.WorkDir, t.Model, false)
+		if err := s.assign(ctx, t.ID, thread.BySend, "", sess, startErr); err != nil {
 			return nil, err
 		}
 	} else if _, err := s.Agents.SendMessage(ctx, connect.NewRequest(&teletypev1.SendMessageRequest{SessionId: a.Session, Text: text})); err != nil {
 		if connect.CodeOf(err) == connect.CodeFailedPrecondition {
 			return nil, errStillWorking
 		}
-		if err := s.assign(ctx, t.ID, "", nil, err); err != nil {
+		if err := s.assign(ctx, t.ID, "", "", nil, err); err != nil {
 			return nil, err
 		}
 	}
@@ -482,16 +524,25 @@ func (s *ThreadService) ForwardThread(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, err
 	}
-	if st := ls.sess.GetStatus(); st == teletypev1.SessionStatus_SESSION_STATUS_RUNNING || st == teletypev1.SessionStatus_SESSION_STATUS_WAITING {
-		return nil, errStillWorking
-	}
 	to, err := s.target(ctx, req.Msg.GetSpecialist(), req.Msg.GetNodeId())
 	if err != nil {
 		return nil, err
 	}
+	reassign := req.Msg.GetReassign()
+	if st := ls.sess.GetStatus(); st == teletypev1.SessionStatus_SESSION_STATUS_RUNNING || st == teletypev1.SessionStatus_SESSION_STATUS_WAITING {
+		if !reassign {
+			return nil, errStillWorking
+		}
+		// Reassigning takes it away from the agent working on it.
+		if _, err := s.Agents.Cancel(ctx, connect.NewRequest(&teletypev1.CancelRequest{SessionId: ls.sess.GetId()})); err != nil {
+			return nil, err
+		}
+	}
 	note := strings.TrimSpace(req.Msg.GetNote())
 	body := note
-	if body == "" {
+	if body == "" && reassign {
+		body = "Reassigned to " + addressLabel(to) + "."
+	} else if body == "" {
 		body = "Forwarded to " + addressLabel(to) + "."
 	}
 	if err := s.append(ctx, thread.KindMessage, thread.Message{Thread: t.ID, Role: thread.RoleUser, Body: body, From: req.Msg.GetFrom()}); err != nil {
@@ -501,8 +552,12 @@ func (s *ThreadService) ForwardThread(ctx context.Context, req *connect.Request[
 	if to.Node == "" || to.Node == t.To.Node {
 		workdir = t.WorkDir
 	}
-	sess, startErr := s.start(ctx, t.ID, forwardPrompt(t, note), to, workdir, "")
-	if err := s.assign(ctx, t.ID, "forward", sess, startErr); err != nil {
+	by := thread.ByForward
+	if reassign {
+		by = thread.ByReassign
+	}
+	sess, startErr := s.start(ctx, t.ID, forwardPrompt(t, note), to, workdir, "", false)
+	if err := s.assign(ctx, t.ID, by, "", sess, startErr); err != nil {
 		return nil, err
 	}
 	t, ls, err = s.load(ctx, t.ID)

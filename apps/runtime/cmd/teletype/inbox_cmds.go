@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -26,6 +27,7 @@ var boxNames = map[string]teletypev1.Box{
 	"needs":   teletypev1.Box_BOX_NEEDS_YOU,
 	"working": teletypev1.Box_BOX_WORKING,
 	"done":    teletypev1.Box_BOX_DONE,
+	"board":   teletypev1.Box_BOX_BOARD,
 }
 
 func boxLabel(b teletypev1.Box) string {
@@ -36,13 +38,19 @@ func boxLabel(b teletypev1.Box) string {
 		return "working"
 	case teletypev1.Box_BOX_DONE:
 		return "done"
+	case teletypev1.Box_BOX_BOARD:
+		return "board"
 	}
 	return "inbox"
 }
 
-// agentLabel says who works on a thread: "@ops on server", "agent on laptop".
+// agentLabel says who works on a thread: "@ops on server", "agent on laptop", or
+// "the board" for a post nobody has picked up.
 func agentLabel(t *teletypev1.Thread) string {
 	s := t.GetSession()
+	if s == nil && t.GetTo().GetBoard() {
+		return "the board"
+	}
 	who := cmp.Or(s.GetSpecialist(), t.GetTo().GetSpecialist())
 	if who == "" {
 		who = "agent"
@@ -74,13 +82,13 @@ func shortID(id string) string { return id[:min(8, len(id))] }
 func runInbox(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("inbox", flag.ExitOnError)
 	all := fs.Bool("all", false, "include done threads")
-	box := fs.String("box", "", "only one box: inbox, needs, working or done")
+	box := fs.String("box", "", "only one box: inbox, needs, working, board or done")
 	_ = fs.Parse(args)
 	req := &teletypev1.ListThreadsRequest{}
 	if *box != "" {
 		b, ok := boxNames[*box]
 		if !ok {
-			return fmt.Errorf("unknown box %q (inbox, needs, working, done)", *box)
+			return fmt.Errorf("unknown box %q (inbox, needs, working, board, done)", *box)
 		}
 		req.Box = b
 	}
@@ -89,10 +97,21 @@ func runInbox(ctx context.Context, args []string) error {
 		return err
 	}
 	c := res.Msg.GetCounts()
-	fmt.Printf("%d need you · %d working · %d in the inbox (%d unread) · %d done\n\n", c.GetNeedsYou(), c.GetWorking(), c.GetInbox(), c.GetUnread(), c.GetDone())
+	fmt.Printf("%d need you · %d working · %d on the board · %d in the inbox (%d unread) · %d done\n\n", c.GetNeedsYou(), c.GetWorking(), c.GetBoard(), c.GetInbox(), c.GetUnread(), c.GetDone())
 	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	shown := 0
-	for _, t := range res.Msg.GetThreads() {
+	// What needs you comes first, as at the top of the inbox elsewhere.
+	threads := res.Msg.GetThreads()
+	slices.SortStableFunc(threads, func(a, b *teletypev1.Thread) int {
+		needs := func(t *teletypev1.Thread) int {
+			if t.GetBox() == teletypev1.Box_BOX_NEEDS_YOU {
+				return 0
+			}
+			return 1
+		}
+		return cmp.Compare(needs(a), needs(b))
+	})
+	for _, t := range threads {
 		if t.GetBox() == teletypev1.Box_BOX_DONE && !*all && *box == "" {
 			continue
 		}
@@ -145,14 +164,14 @@ func address(text string) (spec, rest string) {
 // runSend starts a thread.
 func runSend(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("send", flag.ExitOnError)
-	to := fs.String("to", "", "node to run on (name or ID); default: wherever fits")
+	to := fs.String("to", "", "node to run on (name or ID); with no node or @specialist, it goes to the board")
 	workdir := fs.String("workdir", "", "working directory on that node")
 	model := fs.String("model", "", "model as provider:model")
 	wait := fs.Bool("wait", false, "follow the agent's work until it replies")
 	_ = fs.Parse(args)
 	spec, text := address(strings.Join(fs.Args(), " "))
 	if text == "" {
-		return errors.New(`usage: teletype send [--to NODE] [--wait] [@specialist] "message"`)
+		return errors.New(`usage: teletype send [--to NODE] [--wait] [@specialist] "message"  (no NODE or @specialist: the board)`)
 	}
 	res, err := threadClient().SendThread(ctx, connect.NewRequest(&teletypev1.SendThreadRequest{
 		Text: text, Specialist: spec, NodeId: *to, Workdir: *workdir, Model: *model, From: "cli",
@@ -164,12 +183,50 @@ func runSend(ctx context.Context, args []string) error {
 	if t.GetBox() == teletypev1.Box_BOX_NEEDS_YOU && t.GetSession() == nil {
 		return fmt.Errorf("thread %s: %s", shortID(t.GetId()), t.GetSummary())
 	}
-	fmt.Printf("Sent to %s (thread %s).\n", agentLabel(t), shortID(t.GetId()))
+	if t.GetBox() == teletypev1.Box_BOX_BOARD {
+		fmt.Printf("Posted to the board (thread %s). The best free agent will pick it up.\n", shortID(t.GetId()))
+	} else {
+		fmt.Printf("Sent to %s (thread %s).\n", agentLabel(t), shortID(t.GetId()))
+	}
 	if !*wait {
 		fmt.Println("The reply will land in `teletype inbox`.")
 		return nil
 	}
+	if t.GetSession() == nil {
+		if t, err = waitForPick(ctx, t.GetId()); err != nil {
+			return err
+		}
+	}
 	return newChatUI().follow(ctx, t.GetSession().GetId(), nil)
+}
+
+// waitForPick waits until the board's dispatcher gives a thread to an agent.
+func waitForPick(ctx context.Context, id string) (*teletypev1.Thread, error) {
+	c := threadClient()
+	said := ""
+	for {
+		res, err := c.GetThread(ctx, connect.NewRequest(&teletypev1.GetThreadRequest{Id: id}))
+		if err != nil {
+			return nil, err
+		}
+		t := res.Msg.GetThread()
+		if t.GetSession() != nil {
+			fmt.Printf("Picked %s: %s\n", agentLabel(t), t.GetAssigned().GetReason())
+			return t, nil
+		}
+		if t.GetBox() != teletypev1.Box_BOX_BOARD {
+			return nil, fmt.Errorf("thread %s left the board without an agent (%s)", shortID(id), boxLabel(t.GetBox()))
+		}
+		if s := t.GetSummary(); s != said {
+			fmt.Println(s)
+			said = s
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(time.Second):
+		}
+	}
 }
 
 // runReply continues a thread.
@@ -228,8 +285,14 @@ func runOpen(ctx context.Context, args []string) error {
 	t = res.Msg.GetThread()
 	fmt.Println(u.paint(cyan, t.GetSubject()))
 	fmt.Println(u.paint(dim, fmt.Sprintf("%s · %s · %s", shortID(t.GetId()), boxLabel(t.GetBox()), agentLabel(t))))
-	for _, m := range res.Msg.GetMessages() {
+	if a := t.GetAssigned(); a.GetBy() == "board" && a.GetReason() != "" {
+		fmt.Println(u.paint(dim, "Picked from the board: "+a.GetReason()))
+	}
+	for i, m := range res.Msg.GetMessages() {
 		who := "you"
+		if i == 0 && t.GetPostedBySession() != "" {
+			who = t.GetFrom()
+		}
 		if m.GetRole() == "agent" {
 			who = "agent"
 			if m.GetSpecialist() != "" {
@@ -241,8 +304,11 @@ func runOpen(ctx context.Context, args []string) error {
 		}
 		fmt.Printf("\n%s\n%s\n", u.paint(dim, fmt.Sprintf("— %s, %s", who, m.GetTime().AsTime().Local().Format("Jan 2 15:04"))), strings.TrimSpace(m.GetBody()))
 	}
-	if t.GetBox() == teletypev1.Box_BOX_WORKING {
+	switch t.GetBox() {
+	case teletypev1.Box_BOX_WORKING:
 		fmt.Println(u.paint(dim, "\n… working: "+t.GetSummary()))
+	case teletypev1.Box_BOX_BOARD:
+		fmt.Println(u.paint(dim, "\n… "+t.GetSummary()))
 	}
 	if t.GetUnread() {
 		_, err = c.SetThreadState(ctx, connect.NewRequest(&teletypev1.SetThreadStateRequest{Id: t.GetId(), Read: new(true)}))
@@ -275,9 +341,10 @@ func runDone(ctx context.Context, args []string) error {
 func runForward(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("forward", flag.ExitOnError)
 	to := fs.String("to", "", "node to run on (name or ID)")
+	reassign := fs.Bool("reassign", false, "stop the agent working on it now, if any (the board learns from it)")
 	_ = fs.Parse(args)
 	if fs.NArg() < 1 {
-		return errors.New(`usage: teletype forward [--to NODE] THREAD [@specialist] ["note"]`)
+		return errors.New(`usage: teletype forward [--to NODE] [--reassign] THREAD [@specialist] ["note"]`)
 	}
 	c := threadClient()
 	t, err := findThread(ctx, c, fs.Arg(0))
@@ -288,10 +355,14 @@ func runForward(ctx context.Context, args []string) error {
 	if spec == "" && *to == "" {
 		return errors.New("forward to whom? Give @specialist and/or --to NODE")
 	}
-	res, err := c.ForwardThread(ctx, connect.NewRequest(&teletypev1.ForwardThreadRequest{Id: t.GetId(), Specialist: spec, NodeId: *to, Note: note, From: "cli"}))
+	res, err := c.ForwardThread(ctx, connect.NewRequest(&teletypev1.ForwardThreadRequest{Id: t.GetId(), Specialist: spec, NodeId: *to, Note: note, From: "cli", Reassign: *reassign}))
 	if err != nil {
 		return err
 	}
-	fmt.Printf("Forwarded to %s.\n", agentLabel(res.Msg.GetThread()))
+	verb := "Forwarded"
+	if *reassign {
+		verb = "Reassigned"
+	}
+	fmt.Printf("%s to %s.\n", verb, agentLabel(res.Msg.GetThread()))
 	return nil
 }

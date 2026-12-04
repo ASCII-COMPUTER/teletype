@@ -1082,7 +1082,11 @@ type StartSessionRequest struct {
 	// The requesting user already approved this exact tool call.
 	Approved bool `protobuf:"varint,8,opt,name=approved,proto3" json:"approved,omitempty"`
 	// The inbox thread the session works on.
-	ThreadId      string `protobuf:"bytes,9,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	ThreadId string `protobuf:"bytes,9,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	// Started by the board's dispatcher: runs as named (the general agent when no
+	// specialist is given, without routing), and is refused with RESOURCE_EXHAUSTED when
+	// this node already has max_running_sessions turns in progress.
+	Board         bool `protobuf:"varint,10,opt,name=board,proto3" json:"board,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1178,6 +1182,13 @@ func (x *StartSessionRequest) GetThreadId() string {
 		return x.ThreadId
 	}
 	return ""
+}
+
+func (x *StartSessionRequest) GetBoard() bool {
+	if x != nil {
+		return x.Board
+	}
+	return false
 }
 
 type StartSessionResponse struct {
@@ -3003,7 +3014,7 @@ const file_teletype_v1_agent_proto_rawDesc = "" +
 	"specialist\x18\x04 \x01(\tR\n" +
 	"specialist\"G\n" +
 	"\x15CreateSessionResponse\x12.\n" +
-	"\asession\x18\x01 \x01(\v2\x14.teletype.v1.SessionR\asession\"\xa7\x02\n" +
+	"\asession\x18\x01 \x01(\v2\x14.teletype.v1.SessionR\asession\"\xbd\x02\n" +
 	"\x13StartSessionRequest\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x14\n" +
 	"\x05model\x18\x02 \x01(\tR\x05model\x12\x18\n" +
@@ -3017,7 +3028,9 @@ const file_teletype_v1_agent_proto_rawDesc = "" +
 	"delegation\x18\a \x01(\v2\x17.teletype.v1.DelegationR\n" +
 	"delegation\x12\x1a\n" +
 	"\bapproved\x18\b \x01(\bR\bapproved\x12\x1b\n" +
-	"\tthread_id\x18\t \x01(\tR\bthreadId\"F\n" +
+	"\tthread_id\x18\t \x01(\tR\bthreadId\x12\x14\n" +
+	"\x05board\x18\n" +
+	" \x01(\bR\x05board\"F\n" +
 	"\x14StartSessionResponse\x12.\n" +
 	"\asession\x18\x01 \x01(\v2\x14.teletype.v1.SessionR\asession\"=\n" +
 	"\x13ListSessionsRequest\x12\x14\n" +

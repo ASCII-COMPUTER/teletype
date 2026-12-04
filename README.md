@@ -106,8 +106,9 @@ and phone apps, or the CLI):
 
 ```sh
 teletype send "@ops why is staging slow?"     # or --to server for the general agent there
-teletype send --wait "what's using port 8080?"  # follow the work and print the reply
-teletype inbox                                # needs you · working · inbox, newest first
+teletype send "rotate the certs on the proxy"  # nobody in particular: the board picks who
+teletype send --wait --to laptop "what's using port 8080?"  # follow the work and print the reply
+teletype inbox                                # your threads: what needs you, working, on the board, replies
 teletype open 3f9a                            # read a thread (any unique prefix of its ID)
 teletype reply --wait 3f9a "prune the old images"
 teletype done 3f9a
@@ -160,6 +161,16 @@ OS, architecture and tools on the PATH, and you can add more with `"capabilities
 in `config.json`. Set `"router_model"` (a small, fast model) to have new chats without an
 `@mention` routed to the best specialist automatically.
 
+Work sent to nobody in particular goes on the **board**. The node you sent it from picks
+the best agent for it (a specialist, or the general agent on some machine) and says why:
+how well the work fits each specialist's job, who handled similar threads before, and which
+runbooks match. With a `router_model`, that model makes the final pick from the same
+signals. The pick starts right away. If it's wrong, reassign the thread
+(`teletype forward --reassign`, or *Reassign* in the thread), and the board learns from it.
+A machine stops taking board work while `"max_running_sessions"` of its sessions are
+working (default 4); the post waits until an agent is free. Agents can post to the board
+too, with `delegate {"to": "board"}`.
+
 In a network of nodes, `@netadmin ...` on a laptop that can't run netadmin starts the
 session on a node that can. You follow and approve it from the laptop as usual, and the
 inbox shows where each one runs. The node running a session applies its own
@@ -195,7 +206,7 @@ claude mcp add teletype -- teletype mcp @netadmin                     # stdio, a
 ```
 
 A client's calls run in a session of their own (model `mcp:<client>`). The node's policy
-applies to them, and calls that need approval wait for it under *Needs you* in the inbox
+applies to them, and calls that need approval wait for it under *Needs you*, at the top of the inbox
 (web, desktop and phone).
 
 Sessions and specialists can also run on **Claude Code** or **Codex**: use `claude-code`

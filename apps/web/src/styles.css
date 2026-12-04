@@ -198,6 +198,7 @@ kbd {
 .pill.need { background: var(--fg); color: #000; }
 .pill.bad { border: 1px solid rgba(248, 113, 113, 0.5); color: var(--red); }
 .pill.wk { border: 1px solid var(--line2); color: var(--mid); }
+.pill.brd { border: 1px dashed var(--line3); color: var(--mid); }
 .spin {
   width: 8px;
   height: 8px;
@@ -561,6 +562,10 @@ kbd {
 .forward .field { grid-template-columns: 84px minmax(0, 1fr); }
 .forward .hint { margin-left: 94px; }
 .forward textarea { resize: none; }
+.forward .check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--mid); margin-left: 94px; }
+.forward .check input { accent-color: var(--fg); }
+.pickline { margin: 0 0 0 44px; font-size: 12.5px; color: var(--mut); }
+.pickline b { color: var(--mid); font-weight: 500; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .forward .actions { margin-top: 0; }
 
@@ -732,6 +737,8 @@ kbd {
   .forward .field { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .compose .hint,
   .forward .hint,
+  .forward .check,
+  .pickline,
   .picks,
   .compose > .link { margin-left: 0; }
   .page { padding: 18px 16px 24px; }

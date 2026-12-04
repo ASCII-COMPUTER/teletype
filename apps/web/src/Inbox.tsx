@@ -40,14 +40,18 @@ import {
 
 const POLL_MS = 3000;
 
-export type Folder = "inbox" | "needs" | "working" | "done";
+export type Folder = "inbox" | "working" | "board" | "done";
 
-export const FOLDERS: { id: Folder; label: string; icon: "needs" | "inbox" | "working" | "done" }[] = [
-  { id: "needs", label: "Needs you", icon: "needs" },
+/** The boxes. What needs you (approvals, failures) is at the top of the Inbox, not a box of its own. */
+export const FOLDERS: { id: Folder; label: string; icon: "inbox" | "working" | "board" | "done" }[] = [
   { id: "inbox", label: "Inbox", icon: "inbox" },
   { id: "working", label: "Working", icon: "working" },
+  { id: "board", label: "Board", icon: "board" },
   { id: "done", label: "Done", icon: "done" },
 ];
+
+/** How long a board pick stays on the Board, under Picked. */
+const PICKED_MS = 2 * 24 * 3600 * 1000;
 
 /** Who can be sent work: the network's specialists, and the general agent on each machine. */
 export type Directory = { specialists: Specialist[]; members: Member[] };
@@ -60,8 +64,9 @@ export function online(dir: Directory, nodeName: string): boolean {
   return !!m && (m.isSelf || !!m.status?.online);
 }
 
-/** Who works on a thread: the agent ("@ops" or "general") and its node. */
+/** Who works on a thread: the agent ("@ops", "general", or "board" before a pick) and its node. */
 function agentOf(t: Thread): { agent: string; node: string } {
+  if (t.box === Box.BOARD && !t.session) return { agent: "board", node: "" };
   const spec = t.session?.specialist || t.to?.specialist || "";
   return { agent: spec ? `@${spec}` : "general", node: t.session?.nodeName || t.to?.nodeName || "" };
 }
@@ -70,13 +75,18 @@ function inFolder(t: Thread, f: Folder): boolean {
   switch (f) {
     case "inbox":
       return t.box === Box.INBOX || t.box === Box.NEEDS_YOU;
-    case "needs":
-      return t.box === Box.NEEDS_YOU;
     case "working":
       return t.box === Box.WORKING;
+    case "board":
+      return t.box === Box.BOARD || (!!t.to?.board && t.box !== Box.DONE && Date.now() - (tsDate(t.createdAt)?.getTime() ?? 0) < PICKED_MS);
     case "done":
       return t.box === Box.DONE;
   }
+}
+
+/** A name for an agent from agentOf. */
+function whoLabel(agent: string): string {
+  return agent === "general" ? "General" : agent === "board" ? "Board" : agent;
 }
 
 function pill(t: Thread): ReactNode {
@@ -91,20 +101,39 @@ function pill(t: Thread): ReactNode {
           Working
         </span>
       );
+    case Box.BOARD:
+      return <span className="pill brd">On the board</span>;
   }
   return null;
 }
 
-/** An address typed in To: "@ops", "server", "@ops on server", or empty for the general agent here. */
-function parseTo(text: string): { specialist: string; node: string } {
+/**
+ * An address typed in To: "@ops", "server", "@ops on server", "general" (the general
+ * agent here), or empty for the board.
+ */
+function parseTo(text: string): { specialist: string; node: string; general: boolean } {
   let specialist = "";
+  let general = false;
   const nodes: string[] = [];
   for (const tok of text.trim().split(/\s+/)) {
-    if (!tok || tok === "on" || tok === "general" || tok === "anyone") continue;
-    if (tok.startsWith("@")) specialist = tok.slice(1);
+    if (!tok || tok === "on" || tok === "anyone" || tok === "board") continue;
+    if (tok.toLowerCase() === "general") general = true;
+    else if (tok.startsWith("@")) specialist = tok.slice(1);
     else nodes.push(tok);
   }
-  return { specialist, node: nodes.join(" ") };
+  return { specialist, node: nodes.join(" "), general };
+}
+
+/** The request fields for an address: "general" alone means the general agent on this machine. */
+function addressOf(text: string, dir: Directory): { specialist: string; nodeId: string } {
+  const { specialist, node, general } = parseTo(text);
+  const here = dir.members.find((m) => m.isSelf)?.nodeId ?? "";
+  return { specialist, nodeId: node || (general && !specialist ? here : "") };
+}
+
+function isBoard(text: string): boolean {
+  const { specialist, node, general } = parseTo(text);
+  return !specialist && !node && !general;
 }
 
 function AddressOptions({ id, dir }: { id: string; dir: Directory }) {
@@ -121,7 +150,8 @@ function AddressOptions({ id, dir }: { id: string; dir: Directory }) {
 }
 
 function describeTo(text: string, dir: Directory): string {
-  const { specialist, node } = parseTo(text);
+  const { specialist, node, general } = parseTo(text);
+  if (!specialist && !node && !general) return "Nobody in particular: it goes on the board, and the best free agent picks it up.";
   if (!specialist && !node) return "The general agent on this machine.";
   if (specialist) {
     const s = dir.specialists.find((x) => x.id === specialist);
@@ -133,6 +163,7 @@ function describeTo(text: string, dir: Directory): string {
 }
 
 function toLabel(text: string): string {
+  if (isBoard(text)) return "Board";
   const { specialist, node } = parseTo(text);
   const who = specialist ? `@${specialist}` : "General";
   return node ? `${who} on ${node}` : who;
@@ -227,10 +258,11 @@ function looseWho(s: Session): string {
   return s.specialist ? `@${s.specialist}` : "Chat";
 }
 
-function LooseApprovals({ loose, onAnswered }: { loose: LooseApproval[]; onAnswered: () => Promise<void> }) {
+/** Approvals outside threads, under Needs you; heading sets them apart from threads above. */
+function LooseApprovals({ loose, heading, onAnswered }: { loose: LooseApproval[]; heading: boolean; onAnswered: () => Promise<void> }) {
   return (
     <>
-      <div className="grp">Approvals outside threads</div>
+      {heading && <div className="grp">Outside threads</div>}
       {loose.map(({ session, calls }) => {
         const who = looseWho(session);
         return (
@@ -304,13 +336,20 @@ export function Inbox({
     return list;
   }, [threads, folder, query]);
 
+  const showLoose = folder === "inbox" && loose.items.length > 0 && !query;
   const groups = useMemo(() => {
+    if (folder === "board") {
+      return [
+        { label: "Waiting for an agent", items: visible.filter((t) => t.box === Box.BOARD) },
+        { label: "Picked", items: visible.filter((t) => t.box !== Box.BOARD) },
+      ].filter((g) => g.items.length > 0);
+    }
     if (folder !== "inbox") return [{ label: "", items: visible }];
     return [
       { label: "Needs you", items: visible.filter((t) => t.box === Box.NEEDS_YOU) },
       { label: "Replies", items: visible.filter((t) => t.box !== Box.NEEDS_YOU) },
-    ].filter((g) => g.items.length > 0);
-  }, [folder, visible]);
+    ].filter((g) => g.items.length > 0 || (g.label === "Needs you" && showLoose));
+  }, [folder, visible, showLoose]);
 
   const current = threads.find((t) => t.id === selected);
 
@@ -367,20 +406,19 @@ export function Inbox({
 
   const pane = compose || current ? "detail" : "list";
   const label = FOLDERS.find((f) => f.id === folder)!.label;
+  const needsYou = (counts?.needsYou ?? 0) + loose.items.length;
   const note =
     folder === "inbox"
-      ? counts?.unread
-        ? `${counts.unread} unread`
-        : ""
-      : folder === "needs"
-        ? counts?.needsYou
-          ? `${counts.needsYou} waiting`
-          : ""
-        : folder === "working"
+      ? [needsYou && `${needsYou} need${needsYou === 1 ? "s" : ""} you`, counts?.unread && `${counts.unread} unread`].filter(Boolean).join(" · ")
+      : folder === "working"
           ? counts?.working
             ? `${counts.working} running`
             : ""
-          : "";
+          : folder === "board"
+            ? counts?.board
+              ? `${counts.board} waiting`
+              : ""
+            : "";
 
   return (
     <div className="split" data-pane={pane}>
@@ -396,16 +434,16 @@ export function Inbox({
         </div>
         {error && <p className="error pad">{error}</p>}
         <div className="list-scroll">
-          {(folder === "inbox" || folder === "needs") && loose.items.length > 0 && !query && <LooseApprovals loose={loose.items} onAnswered={loose.reload} />}
           {groups.map((g) => (
             <Fragment key={g.label || "all"}>
               {g.label && <div className="grp">{g.label}</div>}
               {g.items.map((t) => (
-                <ThreadRow key={t.id} t={t} dir={dir} selected={t.id === selected} onOpen={() => onSelect(t.id)} />
+                <ThreadRow key={t.id} t={t} dir={dir} picked={folder === "board" && t.box !== Box.BOARD} selected={t.id === selected} onOpen={() => onSelect(t.id)} />
               ))}
+              {g.label === "Needs you" && showLoose && <LooseApprovals loose={loose.items} heading={g.items.length > 0} onAnswered={loose.reload} />}
             </Fragment>
           ))}
-          {loaded && visible.length === 0 && !((folder === "inbox" || folder === "needs") && loose.items.length > 0 && !query) && <p className="list-empty">{query ? "No threads match." : emptyText(folder)}</p>}
+          {loaded && visible.length === 0 && !showLoose && <p className="list-empty">{query ? "No threads match." : emptyText(folder)}</p>}
         </div>
       </section>
 
@@ -450,13 +488,14 @@ export function Inbox({
   );
 }
 
-function ThreadRow({ t, dir, selected, onOpen }: { t: Thread; dir: Directory; selected: boolean; onOpen: () => void }) {
+function ThreadRow({ t, dir, picked, selected, onOpen }: { t: Thread; dir: Directory; picked?: boolean; selected: boolean; onOpen: () => void }) {
   const { agent, node } = agentOf(t);
+  const reason = picked && t.assigned?.by === "board" ? t.assigned.reason : "";
   return (
     <button type="button" className={"item" + (selected ? " sel" : "") + (t.unread ? " u" : "")} onClick={onOpen}>
       <Avatar text={initials(agent)} online={!!node && online(dir, node)} />
       <span className="who">
-        {agent === "general" ? "General" : agent}
+        {whoLabel(agent)}
         {node && ` · ${node}`}
       </span>
       <span className="t">{ago(tsDate(t.updatedAt))}</span>
@@ -466,7 +505,7 @@ function ThreadRow({ t, dir, selected, onOpen }: { t: Thread; dir: Directory; se
       </span>
       <span className="m">
         {pill(t)}
-        {t.summary}
+        {reason ? `Picked: ${reason}` : t.summary}
       </span>
     </button>
   );
@@ -476,10 +515,10 @@ function emptyText(f: Folder): string {
   switch (f) {
     case "inbox":
       return "Nothing new. Replies from your agents land here.";
-    case "needs":
-      return "Nothing needs you.";
     case "working":
       return "No agent is working on anything right now.";
+    case "board":
+      return "Nothing on the board. Send work to nobody in particular and the best free agent picks it up.";
     case "done":
       return "Nothing done yet. Mark a thread done with E.";
   }
@@ -492,13 +531,13 @@ function ComposeView({ initialTo, dir, onSent, onCancel }: { initialTo: string; 
   const [more, setMore] = useState(false);
   const [error, setError] = useState<string>();
   const parsed = parseTo(to);
+  const board = isBoard(to);
 
   async function send(text: string) {
     try {
       const res = await threadClient.sendThread({
         text,
-        specialist: parsed.specialist,
-        nodeId: parsed.node,
+        ...addressOf(to, dir),
         workdir: workdir.trim(),
         model: model.trim(),
         from: FROM,
@@ -512,7 +551,8 @@ function ComposeView({ initialTo, dir, onSent, onCancel }: { initialTo: string; 
 
   const self = dir.members.find((m) => m.isSelf);
   const picks: { to: string; label: string; avatar: string; on: boolean }[] = [
-    { to: "", label: "General", avatar: "G", on: true },
+    { to: "", label: "Board", avatar: "B", on: false },
+    { to: "general", label: "General", avatar: "G", on: true },
     ...dir.specialists.map((s) => ({ to: `@${s.id}`, label: `@${s.id}`, avatar: initials(s.id), on: s.runsHere || s.runsOn.length > 0 })),
     ...dir.members
       .filter((m) => m !== self)
@@ -527,7 +567,7 @@ function ComposeView({ initialTo, dir, onSent, onCancel }: { initialTo: string; 
         </button>
         <div className="pane-title">
           <h1>New thread</h1>
-          <p className="sub">Send work to an agent. Its reply comes back to your inbox.</p>
+          <p className="sub">Send work to an agent, or post it to the board. The reply comes back to your inbox.</p>
         </div>
         <div className="tools">
           <button type="button" className="ghost" onClick={onCancel}>
@@ -543,7 +583,7 @@ function ComposeView({ initialTo, dir, onSent, onCancel }: { initialTo: string; 
               value={to}
               onChange={(e) => setTo(e.target.value)}
               list="compose-to"
-              placeholder="@specialist, a machine, or empty for the general agent here"
+              placeholder="@specialist, a machine, general, or empty for the board"
               spellCheck={false}
               autoFocus={!initialTo}
             />
@@ -552,9 +592,9 @@ function ComposeView({ initialTo, dir, onSent, onCancel }: { initialTo: string; 
           <p className="hint">{describeTo(to, dir)}</p>
           <div className="picks">
             {picks.map((p) => {
-              const sel = p.to === to.trim() || (p.to === "" && !parsed.specialist && !parsed.node);
+              const sel = p.to === "" ? board : p.to === "general" ? parsed.general && !parsed.specialist && !parsed.node : p.to === to.trim();
               return (
-                <button key={p.to || "general"} type="button" className={"pick" + (sel ? " sel" : "")} onClick={() => setTo(p.to)}>
+                <button key={p.to || "board"} type="button" className={"pick" + (sel ? " sel" : "")} onClick={() => setTo(p.to)}>
                   <Avatar text={p.avatar} size="sm" online={p.on} />
                   {p.label}
                 </button>
@@ -581,7 +621,7 @@ function ComposeView({ initialTo, dir, onSent, onCancel }: { initialTo: string; 
       </div>
       {error && <p className="error pad">{error}</p>}
       <Composer
-        placeholder="What should it do? The first line is the subject."
+        placeholder={board ? "What needs doing? The first line is the subject." : "What should it do? The first line is the subject."}
         busy={false}
         onSend={send}
         autoFocus={!!initialTo}
@@ -755,8 +795,23 @@ function stripSummary(body: string, summary: string): string {
   return body;
 }
 
-function MessageView({ m, dir }: { m: ThreadMessage; dir: Directory }) {
+function MessageView({ m, dir, poster }: { m: ThreadMessage; dir: Directory; poster?: string }) {
   const when = clock(tsDate(m.time));
+  if (m.role === "user" && poster) {
+    // An agent posted this to the board.
+    return (
+      <div className="m2">
+        <Avatar text={initials(poster.split(" on ")[0] ?? poster)} />
+        <div>
+          <div className="h">
+            <b>{poster}</b>
+            posted to the board · {when}
+          </div>
+          <div className="body">{m.body}</div>
+        </div>
+      </div>
+    );
+  }
   if (m.role === "user") {
     return (
       <div className="m2 me">
@@ -923,7 +978,8 @@ function ThreadView({
   }
 
   const { agent, node } = agentOf(thread);
-  const who = agent === "general" ? "General" : agent;
+  const who = whoLabel(agent);
+  const onBoard = thread.box === Box.BOARD;
 
   const turns = useMemo(() => {
     const out: Record<string, SessionEvent[][]> = {};
@@ -944,10 +1000,22 @@ function ThreadView({
         const by = m.specialist ? `@${m.specialist}` : "General";
         if (turn) nodes.push(<WorkLog key={`w${i}`} events={turn} who={by} node={m.nodeName} onRespond={respond} />);
       }
-      nodes.push(<MessageView key={`m${i}`} m={m} dir={dir} />);
+      nodes.push(<MessageView key={`m${i}`} m={m} dir={dir} poster={i === 0 && thread.postedBySession ? thread.from : undefined} />);
+      // Where a board pick happened, say who was picked and why.
+      if (i === 0) {
+        for (const a of detail?.assignments ?? []) {
+          if (a.by !== "board") continue;
+          const by = a.specialist ? `@${a.specialist}` : "the general agent";
+          nodes.push(
+            <p key={`p${a.sessionId}`} className="pickline">
+              The board picked <b>{by}{a.nodeName && ` on ${a.nodeName}`}</b>{a.reason && `: ${a.reason}`}
+            </p>,
+          );
+        }
+      }
     });
     return { nodes, used };
-  }, [detail, turns, respond, dir]);
+  }, [detail, turns, respond, dir, thread.postedBySession, thread.from]);
 
   const liveTurn = currentId ? turns[currentId]?.[body.used[currentId] ?? 0] : undefined;
 
@@ -956,7 +1024,9 @@ function ThreadView({
     if (el && pinnedBottom.current) el.scrollTop = el.scrollHeight;
   }, [body, liveTurn, watched.live]);
 
-  const placeholder = !currentId
+  const placeholder = onBoard
+    ? "Add to it before an agent picks it up…"
+    : !currentId
     ? "It never reached an agent. Reply to try again…"
     : working
       ? waiting
@@ -978,6 +1048,7 @@ function ThreadView({
             <span className="chip">{who}</span>
             {node && <span className="chip">on {node}</span>}
             {forwardedFrom && <span className="chip">sent to @{forwardedFrom}</span>}
+            {thread.to?.board && !onBoard && <span className="chip">from the board</span>}
             {session?.model && <span className="chip">{modelLabel(session.model)}</span>}
             {workdir && (
               <span className="chip">
@@ -988,8 +1059,9 @@ function ThreadView({
           </div>
         </div>
         <div className="tools">
-          <button type="button" className="ghost" onClick={() => setForward((f) => !f)} disabled={working} title="Forward (F)">
-            Forward<kbd>F</kbd>
+          <button type="button" className="ghost" onClick={() => setForward((f) => !f)} title={working ? "Reassign: stop the agent and hand it to another (F)" : "Forward (F)"}>
+            {working ? "Reassign" : "Forward"}
+            <kbd>F</kbd>
           </button>
           <button type="button" className="ghost" onClick={() => void toggleDone()} title="Done (E)">
             {thread.box === Box.DONE ? "Move to inbox" : "Done"}
@@ -1005,7 +1077,7 @@ function ThreadView({
           />
         </div>
       </header>
-      {forward && <ForwardForm thread={thread} dir={dir} onClose={() => setForward(false)} onForwarded={onChanged} />}
+      {forward && <ForwardForm thread={thread} working={working} who={who} dir={dir} onClose={() => setForward(false)} onForwarded={onChanged} />}
 
       <div
         className="pane-body"
@@ -1018,6 +1090,16 @@ function ThreadView({
         <div className="convo">
           {!detail && !error && <p className="muted">Loading…</p>}
           {body.nodes}
+          {onBoard && (
+            <div className="steps live">
+              <span className="steps-btn">
+                <span className="bar" aria-hidden="true">
+                  <i />
+                </span>
+                <span className="steps-label">{thread.summary || "On the board"}</span>
+              </span>
+            </div>
+          )}
           {liveTurn && working && <WorkLog events={liveTurn} who={who} node={node} live waiting={waiting} activity={session?.activity} onRespond={respond} />}
           {working && watched.live.text && (
             <div className="m2 streaming">
@@ -1067,22 +1149,40 @@ function ThreadView({
   );
 }
 
-function ForwardForm({ thread, dir, onClose, onForwarded }: { thread: Thread; dir: Directory; onClose: () => void; onForwarded: () => Promise<void> }) {
+function ForwardForm({
+  thread,
+  working,
+  who,
+  dir,
+  onClose,
+  onForwarded,
+}: {
+  thread: Thread;
+  working: boolean;
+  who: string;
+  dir: Directory;
+  onClose: () => void;
+  onForwarded: () => Promise<void>;
+}) {
   const [to, setTo] = useState("");
   const [note, setNote] = useState("");
+  // A board pick the user moves teaches the board, even after it finished.
+  const boardPick = thread.assigned?.by === "board";
+  const [teach, setTeach] = useState(boardPick);
+  const reassign = working || (boardPick && teach);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const { specialist, node } = parseTo(to);
-    if (!specialist && !node) {
-      setError("Forward to whom? A @specialist or a machine.");
+    const { specialist, nodeId } = addressOf(to, dir);
+    if (!specialist && !nodeId) {
+      setError("To whom? A @specialist, a machine, or general.");
       return;
     }
     setBusy(true);
     try {
-      await threadClient.forwardThread({ id: thread.id, specialist, nodeId: node, note: note.trim(), from: FROM });
+      await threadClient.forwardThread({ id: thread.id, specialist, nodeId, note: note.trim(), from: FROM, reassign });
       await onForwarded();
       onClose();
     } catch (err) {
@@ -1095,16 +1195,23 @@ function ForwardForm({ thread, dir, onClose, onForwarded }: { thread: Thread; di
   return (
     <form className="forward" onSubmit={submit}>
       <label className="field">
-        <span>Forward to</span>
-        <input value={to} onChange={(e) => setTo(e.target.value)} list="forward-to" placeholder="@reviewer, or a machine" spellCheck={false} autoFocus />
+        <span>{working ? "Reassign to" : "Forward to"}</span>
+        <input value={to} onChange={(e) => setTo(e.target.value)} list="forward-to" placeholder="@reviewer, a machine, or general" spellCheck={false} autoFocus />
       </label>
       <AddressOptions id="forward-to" dir={dir} />
       {to.trim() && <p className="hint">{describeTo(to, dir)}</p>}
+      {working && <p className="hint">This stops {who} first.</p>}
+      {!working && boardPick && (
+        <label className="check">
+          <input type="checkbox" checked={teach} onChange={(e) => setTeach(e.target.checked)} />
+          The board picked the wrong agent: learn from this
+        </label>
+      )}
       <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="A note for them (optional). They get the thread's messages." />
       {error && <p className="error">{error}</p>}
       <div className="actions">
         <button type="submit" className="pri" disabled={busy}>
-          {busy ? "Forwarding…" : "Forward"}
+          {busy ? (reassign ? "Reassigning…" : "Forwarding…") : reassign ? "Reassign" : "Forward"}
         </button>
         <button type="button" className="ghost" onClick={onClose}>
           Cancel

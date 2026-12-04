@@ -290,10 +290,10 @@ and React Native can't), and they aren't members, so they talk to a node over th
 
 `apps/mobile` is an Expo (React Native) app on `@teletype/surface`. It pairs from the QR
 code (or a pasted code), keeps its key seed and the member list in the platform keystore,
-and follows the whole network. It opens on the inbox (§6.5): threads in boxes, Needs you
-first, with the tool calls waiting for approval answerable from the list, a thread view
+and follows the whole network. It opens on the inbox (§6.5): threads in boxes, with what needs
+you at the top of the Inbox and the tool calls waiting for approval answerable from the list, a thread view
 and compose. Approvals outside threads (an MCP client's session, a CLI chat) on the node
-it talks to show at the top of *Needs you*. A thread view streams its session's `Watch`,
+it talks to show under *Needs you* too. A thread view streams its session's `Watch`,
 answers approvals (once, always, or deny) and sends replies. Tapping a push notification
 opens its thread. Links are dropped when the app goes to the background
 and reconnected when it returns. The app needs a development or EAS build (not Expo Go)
@@ -540,6 +540,8 @@ the specialist then runs only on nodes that have that harness.
   - If `router_model` is configured, new sessions without a mention ask that model to
     pick from the specialists that can run here, using their descriptions. Otherwise
     they use the general agent.
+  - Inbox threads sent to nobody in particular go to the board instead (§6.5), which
+    picks among every specialist and general agent in the network.
 - **Memory:** the `memory_save` tool appends a `specialist.memory` note. The notes
   replicate like any KB entry, so a specialist remembers across sessions and nodes.
   - The general agent has its own memory too.
@@ -631,17 +633,19 @@ so a node that never did the job can follow how another node did it.
 ### 6.5 The inbox
 
 You send work and move on; the work comes back to you. Each piece of work is a
-**thread**, addressed like an email to a specialist, a machine, or neither (the general
-agent on the node you're connected to). The design, with the board and secrets still to
-come, is in [docs/design/inbox-board-secrets.md](docs/design/inbox-board-secrets.md).
+**thread**, addressed like an email to a specialist, a machine, or nobody in particular
+(the board, which picks the best free agent). The design, with secrets still to come, is
+in [docs/design/inbox-board-secrets.md](docs/design/inbox-board-secrets.md).
 
 - **Mail in the KB, work in sessions.** A thread is four entry kinds, so every node and
   surface sees the same inbox, offline too:
-  - `thread.open`: id, subject, `to` (specialist and/or node), folder, model, and where it
-    was sent from;
+  - `thread.open`: id, subject, `to` (specialist and/or node, or the board), folder,
+    model, and where it was sent from (or, for an agent's board post, which agent and
+    session);
   - `thread.message`: the user's messages and the agents' replies (body, one-line
     summary, outcome, and the session, node and specialist behind a reply);
-  - `thread.assign`: a session taking the thread on (`send` or `forward`);
+  - `thread.assign`: a session taking the thread on (`send`, `board` with the pick's
+    reason, `forward` or `reassign`);
   - `thread.state`: read-through and done-through HLCs, and pinned. Last writer wins.
 
   The work log (tool calls, results, thinking) stays in the session on the node that ran
@@ -651,37 +655,69 @@ come, is in [docs/design/inbox-board-secrets.md](docs/design/inbox-board-secrets
   the node it was sent from is asleep. The prompt asks the agent to end with a
   `Summary:` line; that line (or else the reply's first sentence) is what the inbox
   shows.
-- **Boxes** follow from state, never filed by hand: **Needs you** (a tool call waits for
-  approval, or the last turn failed), **Working** (running; the line shows what it's
-  doing, e.g. `shell: pnpm test`), **Inbox** (replied, not done; unread if a reply is
-  newer than read-through) and **Done** (done-through covers the latest message; a new
-  message reopens it).
+- **Boxes** follow from state, never filed by hand: **Inbox**, **Working** (running; the
+  line shows what it's doing, e.g. `shell: pnpm test`), **Board** (posted to nobody, not
+  picked up yet) and **Done** (done-through covers the latest message; a new message
+  reopens it). The Inbox has two groups: **Needs you** on top (a tool call waits for
+  approval, or the last turn failed; `BOX_NEEDS_YOU` in the API), then **Replies**
+  (replied, not done; unread if a reply is newer than read-through). Surfaces show
+  Needs you as a group, not a box of its own: the Inbox's count includes it, and turns
+  white while anything needs you.
 - **ThreadService** (local API and surface links): `ListThreads` (with box counts),
   `GetThread`, `SendThread`, `ReplyThread`, `ForwardThread`, `SetThreadState`.
   - Send writes the open and the message, then starts the session: on the addressed node
     over the peer link, or wherever the specialist can run (the usual placement). If no
-    node can take it, the failure is written as the reply and the thread needs you.
+    node can take it, the failure is written as the reply and the thread needs you. With
+    no addressee, the thread goes on the board instead.
   - Reply continues the thread's session, so the agent keeps its context. While the agent
     works, replies are refused (stop it, or wait).
   - Forward starts a session for another agent with the thread's messages as data and
-    the user's note.
+    the user's note. `reassign` also stops the agent working on it, and marks the move
+    so the board learns from it.
   - Live state comes from the sessions' nodes (one `ListSessions{ids}` per node, briefly);
     a node that doesn't answer gives the last known state. Remote thread sessions are
     kept as remote references, so the usual proxies (`Watch`, `Respond`, `Cancel`) work
     from any node.
+- **The board.** The node a post was made on dispatches it (`internal/api/board.go`), so
+  two nodes never race for it; if that node is offline for a minute, the lowest-ID online
+  node takes its posts over.
+  - Candidates: the general agent on every online node, and each specialist on every
+    online node that can run it.
+  - Ranking (`internal/board`): words the post shares with a specialist's id and
+    description; similar past threads (by shared words) that an agent finished, or that
+    the user reassigned a board pick from or to; runbooks about the same thing, by who
+    wrote them and the `host:` they apply to. Each pick carries its reasons. With no
+    signal, the general agent on the posting node comes first.
+  - With `router_model`, that model reads the post and the ranked candidates (with their
+    signals) and names the best three with a reason each; the rest stay as fallbacks.
+  - The dispatcher starts the session on the best candidate (`StartSession{board}`: run as
+    named, no routing). A node with `max_running_sessions` turns in progress (default 4)
+    refuses board work, as does one with `disable_remote_sessions`, and the next
+    candidate is tried. If none starts it, the post waits on the board, and is tried again
+    every 10 seconds and on every new post (rankings are kept for 5 minutes).
+  - A reply to a waiting post joins it: whoever picks it up gets all of it.
+  - Agents post with `delegate {"to": "board", "task": ...}`, which asks for approval like
+    any delegation unless the policy allows `delegate`. The posted work runs as its own
+    thread, with its picked agent's permissions, not the poster's; its reply goes to the
+    user, not back to the poster.
 - **Access.** Over the peer link, a node may follow and drive the sessions it started
   *and* any session working on a thread: threads are shared by the whole network.
 - **Surfaces.**
   - Web and desktop: white on black. A sidebar (New thread; the boxes with counts; the
     agents, each a shortcut to a new thread to it; Machines and Runbooks), a thread list
     with search, and the open thread: messages, a bar of steps before each reply that opens
-    the work log, approval cards, and a reply dock. Compose suggests specialists and
-    machines. *Agents* edits specialists; *Machines* is the node, the network, devices,
+    the work log, approval cards, and a reply dock. Compose suggests the board (empty
+    To), `general` (the general agent here), specialists and machines. The Board box
+    lists waiting posts and recent picks with their reasons; a picked thread says who the
+    board picked and why, and *Reassign* moves it. *Agents* edits specialists; *Machines* is the node, the network, devices,
     harnesses and the KB. Keys: `c` new thread, `j`/`k` move, `r` reply, `f` forward,
     `e` done, `/` search. `#inbox/<id>` links to a thread.
-  - Mobile: the same boxes as pills, opening on Needs you while anything needs you, with
-    approvals answerable from the list.
-  - CLI: `teletype inbox|send|open|reply|forward|done`; `teletype chat` for a direct chat.
+  - Mobile: the same boxes as pills, with Needs you at the top of the Inbox and approvals
+    answerable from the list. Compose sends to the board by default. Reassigning
+    is on the web, desktop and CLI for now.
+  - CLI: `teletype inbox|send|open|reply|forward|done` (`send` with no addressee posts to
+    the board; `--wait` waits for the pick, then follows the work; `forward --reassign`);
+    `teletype chat` for a direct chat.
 
 ## 7. Hosted service (Cloudflare)
 
@@ -832,7 +868,7 @@ and which member uploaded each. It doesn't learn their contents.
    - Part 2: code signing (Windows, macOS), and the phone apps in the App Store and Play Store.
 8. **The inbox:**
    - ✅ Part 1: threads in the KB, replies with summaries, the inbox on web, desktop, mobile and the CLI.
-   - Part 2: the board (unaddressed work, and a dispatcher that picks the best free agent).
+   - ✅ Part 2: the board: unaddressed work, a dispatcher that picks the best free agent and says why, room per node, reassigning that teaches it, agents posting.
    - Part 3: secrets (a vault sealed to chosen nodes, used through injection behind a gate).
 
 ✅ **First end-to-end demo:** a node that just joined the network can correctly answer "how is

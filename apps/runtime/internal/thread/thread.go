@@ -6,7 +6,8 @@
 // Entries:
 //   - thread.open: a new thread (subject, addressee, first message), by the node the
 //     user's device is connected to.
-//   - thread.assign: a session on a node now works on the thread (at send, or forward).
+//   - thread.assign: a session on a node now works on the thread (at send, a board
+//     pick, a forward or a reassign).
 //   - thread.message: a message in the thread. The user's, by their node; an agent's
 //     reply, by the node that ran the turn, when the turn ends.
 //   - thread.state: the user's read/done/pinned state. The latest entry wins (HLC).
@@ -44,13 +45,15 @@ var (
 	ErrInvalid  = errors.New("invalid thread")
 )
 
-// To is who a thread is addressed to. Empty means the general agent, wherever the
-// user's node routes it (later: the board).
+// To is who a thread is addressed to: a specialist, a node (its general agent, or the
+// specialist there), or the board.
 type To struct {
 	Specialist string `json:"specialist,omitempty"`
 	// Node is a node ID: run there.
 	Node     string `json:"node,omitempty"`
 	NodeName string `json:"node_name,omitempty"`
+	// Board: nobody in particular; the dispatcher picks the best free agent.
+	Board bool `json:"board,omitempty"`
 }
 
 // Open starts a thread.
@@ -60,8 +63,11 @@ type Open struct {
 	To      To     `json:"to"`
 	WorkDir string `json:"workdir,omitempty"`
 	Model   string `json:"model,omitempty"`
-	// From says where the user sent it from (a device name, "cli", "web").
+	// From says where the user sent it from (a device name, "cli", "web"), or, for
+	// work an agent posted to the board, which agent ("@ops on server").
 	From string `json:"from,omitempty"`
+	// Session is the agent session that posted it, if an agent did.
+	Session string `json:"session,omitempty"`
 }
 
 // Assign records that a session works on the thread.
@@ -71,10 +77,19 @@ type Assign struct {
 	Node       string `json:"node"`
 	NodeName   string `json:"node_name,omitempty"`
 	Specialist string `json:"specialist,omitempty"`
-	// By is "send" (the first message) or "forward".
+	// By is "send" (the first message), "board" (the dispatcher's pick), "forward" or
+	// "reassign" (a forward that replaced a board pick or stopped the agent working).
 	By     string `json:"by"`
 	Reason string `json:"reason,omitempty"`
 }
+
+// Assignment kinds (Assign.By).
+const (
+	BySend     = "send"
+	ByBoard    = "board"
+	ByForward  = "forward"
+	ByReassign = "reassign"
+)
 
 // Roles of messages.
 const (
@@ -189,6 +204,20 @@ func (t *Thread) Unread() bool {
 // Done reports whether the user marked the thread done with nothing new since.
 func (t *Thread) Done() bool {
 	return t.State.DoneThrough != 0 && t.Updated() <= t.State.DoneThrough
+}
+
+// OnBoard reports whether the thread is a board post nobody has picked up yet.
+func (t *Thread) OnBoard() bool { return t.To.Board && len(t.Assigns) == 0 }
+
+// Text is what the user wrote: the first message, or every user message.
+func (t *Thread) Text() string {
+	var parts []string
+	for _, m := range t.Messages {
+		if m.Role == RoleUser {
+			parts = append(parts, strings.TrimSpace(m.Body))
+		}
+	}
+	return strings.Join(parts, "\n\n")
 }
 
 // NewID returns a new thread ID.

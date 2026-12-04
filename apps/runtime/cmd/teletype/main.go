@@ -36,11 +36,13 @@ import (
 const usage = `teletype: an AI agent that runs on all your machines.
 
 Usage:
-  teletype inbox [--all | --box inbox|needs|working|done]          your threads with agents, newest first
-  teletype send [--to NODE] [--wait] [@SPECIALIST] "MESSAGE"       send work to an agent; the reply lands in the inbox
+  teletype inbox [--all | --box inbox|needs|working|board|done]    your threads with agents, newest first
+  teletype send [--to NODE] [--wait] [@SPECIALIST] "MESSAGE"       send work to an agent (to nobody: the board picks one);
+                                                                   the reply lands in the inbox
   teletype open THREAD                                             read a thread (marks it read)
   teletype reply [--wait] THREAD "MESSAGE"                         continue a thread
-  teletype forward [--to NODE] THREAD [@SPECIALIST] ["NOTE"]       hand a thread to another agent
+  teletype forward [--to NODE] [--reassign] THREAD [@SPECIALIST] ["NOTE"]
+                                                                   hand a thread to another agent
   teletype done [--undo] THREAD...                                 mark threads done
   teletype daemon [--data-dir DIR] [--listen ADDR] [--peer-listen ADDR] [--name NAME] [--log-file PATH]
                                                                    run this node

@@ -4,24 +4,31 @@
 
 import { Box, EventKind, type SessionEvent, SessionStatus, type Thread, type ThreadMessage } from "@teletype/proto";
 
-export type Folder = "needs" | "inbox" | "working" | "done";
+export type Folder = "inbox" | "working" | "board" | "done";
 
-/** The boxes, Needs you first. */
+/** The boxes. What needs you (approvals, failures) is at the top of the Inbox, not a box of its own. */
 export const FOLDERS: { id: Folder; label: string }[] = [
-  { id: "needs", label: "Needs you" },
   { id: "inbox", label: "Inbox" },
   { id: "working", label: "Working" },
+  { id: "board", label: "Board" },
   { id: "done", label: "Done" },
 ];
 
-export function inFolder(t: Thread, f: Folder): boolean {
+/** How long a board pick stays on the Board, under Picked. */
+const PICKED_MS = 2 * 24 * 3600 * 1000;
+
+function ms(ts: Thread["createdAt"]): number {
+  return ts ? Number(ts.seconds) * 1000 + Math.floor(ts.nanos / 1e6) : 0;
+}
+
+export function inFolder(t: Thread, f: Folder, now = Date.now()): boolean {
   switch (f) {
-    case "needs":
-      return t.box === Box.NEEDS_YOU;
     case "inbox":
       return t.box === Box.INBOX || t.box === Box.NEEDS_YOU;
     case "working":
       return t.box === Box.WORKING;
+    case "board":
+      return t.box === Box.BOARD || (!!t.to?.board && t.box !== Box.DONE && now - ms(t.createdAt) < PICKED_MS);
     case "done":
       return t.box === Box.DONE;
   }
@@ -34,26 +41,46 @@ export function threadsIn(threads: Thread[], f: Folder): Thread[] {
   return list;
 }
 
-/** Who works on a thread: "@ops" or "general", and on which node. */
+/** Who works on a thread: "@ops", "general", or "board" before a pick, and on which node. */
 export function agentOf(t: Thread): { agent: string; node: string } {
+  if (t.box === Box.BOARD && !t.session) return { agent: "board", node: "" };
   const spec = t.session?.specialist || t.to?.specialist || "";
   return { agent: spec ? `@${spec}` : "general", node: t.session?.nodeName || t.to?.nodeName || "" };
 }
 
+/** A name for an agent from agentOf. */
+export function whoLabel(agent: string): string {
+  return agent === "general" ? "General" : agent === "board" ? "Board" : agent;
+}
+
 /** A short state label for the list, if the thread isn't just sitting in the inbox. */
-export function chipOf(t: Thread): "" | "Approve" | "Failed" | "Needs you" | "Working" {
+export function chipOf(t: Thread): "" | "Approve" | "Failed" | "Needs you" | "Working" | "Board" {
   switch (t.box) {
     case Box.NEEDS_YOU:
       if (t.session?.status === SessionStatus.WAITING) return "Approve";
       return t.outcome === "error" ? "Failed" : "Needs you";
     case Box.WORKING:
       return "Working";
+    case Box.BOARD:
+      return "Board";
   }
   return "";
 }
 
-/** The list in a box, grouped: in the inbox, "Needs you" then "Replies". */
+/** The list line: in the Board box, why the board picked who it did; else the summary. */
+export function lineOf(t: Thread, f: Folder): string {
+  if (f === "board" && t.box !== Box.BOARD && t.assigned?.by === "board" && t.assigned.reason) return `Picked: ${t.assigned.reason}`;
+  return t.summary;
+}
+
+/** The list in a box, grouped: in the inbox, "Needs you" then "Replies"; on the board, waiting then picked. */
 export function groupsOf(list: Thread[], f: Folder): { label: string; threads: Thread[] }[] {
+  if (f === "board") {
+    return [
+      { label: "Waiting for an agent", threads: list.filter((t) => t.box === Box.BOARD) },
+      { label: "Picked", threads: list.filter((t) => t.box !== Box.BOARD) },
+    ].filter((g) => g.threads.length > 0);
+  }
   if (f !== "inbox") return list.length ? [{ label: "", threads: list }] : [];
   return [
     { label: "Needs you", threads: list.filter((t) => t.box === Box.NEEDS_YOU) },
@@ -65,6 +92,7 @@ export function groupsOf(list: Thread[], f: Folder): { label: string; threads: T
 export function initials(name: string): string {
   const s = name.replace(/^@/, "").trim();
   if (!s || s.toLowerCase() === "general") return "G";
+  if (s.toLowerCase() === "board") return "B";
   const parts = s.split(/[-_\s.]+/).filter(Boolean);
   return (parts.length > 1 ? parts[0]![0]! + parts[1]![0]! : s.slice(0, 2)).toUpperCase();
 }
@@ -86,16 +114,22 @@ export function threadAgo(t: Thread, now = Date.now()): string {
   return `${Math.floor(secs / 86400)}d`;
 }
 
-/** An address typed or picked for To: "@ops", "server", "@ops on server". */
-export function parseTo(text: string): { specialist: string; node: string } {
+/**
+ * An address typed or picked for To: "@ops", "server", "@ops on server", "general" (the
+ * general agent on the node the phone talks to), or empty for the board.
+ */
+export function parseTo(text: string): { specialist: string; node: string; general: boolean; board: boolean } {
   let specialist = "";
+  let general = false;
   const nodes: string[] = [];
   for (const tok of text.trim().split(/\s+/)) {
-    if (!tok || tok === "on" || tok === "general" || tok === "anyone") continue;
-    if (tok.startsWith("@")) specialist = tok.slice(1);
+    if (!tok || tok === "on" || tok === "anyone" || tok === "board") continue;
+    if (tok.toLowerCase() === "general") general = true;
+    else if (tok.startsWith("@")) specialist = tok.slice(1);
     else nodes.push(tok);
   }
-  return { specialist, node: nodes.join(" ") };
+  const node = nodes.join(" ");
+  return { specialist, node, general, board: !specialist && !node && !general };
 }
 
 /** Splits a session's events into turns, each starting with a user message. */

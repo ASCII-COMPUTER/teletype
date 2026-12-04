@@ -40,6 +40,8 @@ enum Box {
   BOX_WORKING = 3;
   // Marked done, with nothing new since.
   BOX_DONE = 4;
+  // Posted with no addressee and not picked up yet: waiting for a free agent.
+  BOX_BOARD = 5;
 }
 
 message ThreadAddress {
@@ -48,6 +50,8 @@ message ThreadAddress {
   // A node to run on; empty for wherever fits.
   string node_id = 2;
   string node_name = 3;
+  // Posted to the board: the dispatcher picks who works on it.
+  bool board = 4;
 }
 
 message Thread {
@@ -73,6 +77,11 @@ message Thread {
   string workdir = 14;
   // Where the user sent it from.
   string from = 15;
+  // Who has it now and why (for a board pick, the dispatcher's reason).
+  ThreadAssignment assigned = 16;
+  // The agent session that posted it to the board, if an agent did; from then says
+  // which agent ("@ops on server"), and wrote the first message.
+  string posted_by_session = 17;
 }
 
 message ThreadMessage {
@@ -95,7 +104,7 @@ message ThreadAssignment {
   string node_id = 2;
   string node_name = 3;
   string specialist = 4;
-  // "send" or "forward".
+  // "send", "board" (the dispatcher's pick), "forward" or "reassign".
   string by = 5;
   string reason = 6;
   google.protobuf.Timestamp time = 7;
@@ -107,6 +116,7 @@ message BoxCounts {
   uint32 needs_you = 3;
   uint32 working = 4;
   uint32 done = 5;
+  uint32 board = 6;
 }
 
 message ListThreadsRequest {
@@ -133,7 +143,7 @@ message GetThreadResponse {
 
 message SendThreadRequest {
   string text = 1;
-  // Who it's for (both empty: the general agent, or a specialist the router picks).
+  // Who it's for. Both empty: the board, where the dispatcher picks the best free agent.
   string specialist = 2;
   string node_id = 3;
   string workdir = 4;
@@ -165,6 +175,8 @@ message ForwardThreadRequest {
   // What the user adds for the new agent.
   string note = 4;
   string from = 5;
+  // Reassign: stop the agent working on it now, if any. The board learns from it.
+  bool reassign = 6;
 }
 
 message ForwardThreadResponse {

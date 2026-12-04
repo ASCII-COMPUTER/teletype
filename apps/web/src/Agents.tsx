@@ -125,7 +125,7 @@ function GeneralView({ m, onSend, onBack }: { m: Member; onSend: (to: string) =>
           <p className="sub">{m.isSelf ? "This machine" : on ? "Online" : "Offline right now"}</p>
         </div>
         <div className="tools">
-          <button type="button" className="pri" onClick={() => onSend(m.isSelf ? "" : m.name)}>
+          <button type="button" className="pri" onClick={() => onSend(m.isSelf ? "general" : m.name)}>
             Send work
           </button>
         </div>

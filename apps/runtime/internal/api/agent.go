@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	"connectrpc.com/connect"
@@ -39,6 +40,9 @@ type AgentService struct {
 	ForPeers bool
 	// RefuseRemote makes a ForPeers service reject new sessions.
 	RefuseRemote bool
+	// MaxRunning refuses board work while this many sessions have a turn in progress
+	// (0: no limit). Work addressed to this node or its specialists always starts.
+	MaxRunning int
 }
 
 var _ teletypev1connect.AgentServiceHandler = (*AgentService)(nil)
@@ -264,6 +268,11 @@ func (s *AgentService) StartSession(ctx context.Context, req *connect.Request[te
 	if s.ForPeers && s.RefuseRemote {
 		return nil, errRefused
 	}
+	if req.Msg.GetBoard() && s.MaxRunning > 0 {
+		if n := s.Agents.Active(); n >= s.MaxRunning {
+			return nil, connect.NewError(connect.CodeResourceExhausted, fmt.Errorf("%s has no room: %d sessions are working (max_running_sessions is %d)", s.SelfName, n, s.MaxRunning))
+		}
+	}
 	in, err := s.Agents.Start(ctx, agent.StartOptions{
 		Text:       req.Msg.GetText(),
 		Model:      req.Msg.GetModel(),
@@ -275,6 +284,7 @@ func (s *AgentService) StartSession(ctx context.Context, req *connect.Request[te
 		Delegation: delegationFromProto(req.Msg.GetDelegation()),
 		Approved:   req.Msg.GetApproved(),
 		Thread:     req.Msg.GetThreadId(),
+		NoRoute:    req.Msg.GetBoard(),
 	})
 	var pe *agent.PlacementError
 	if errors.As(err, &pe) {

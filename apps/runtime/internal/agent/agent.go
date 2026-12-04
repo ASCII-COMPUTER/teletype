@@ -126,6 +126,10 @@ type Config struct {
 	// BridgeURL is this node's MCP bridge, which external harnesses use for the
 	// knowledge base, memory and delegation.
 	BridgeURL string
+	// PostBoard posts work to the board as a new inbox thread, for the delegate tool's
+	// {"to": "board"} form. It returns the thread's ID. Optional: without it, agents
+	// can't post to the board.
+	PostBoard func(ctx context.Context, p BoardPost) (string, error)
 	Log       *slog.Logger
 }
 

@@ -1,7 +1,7 @@
 # Design: the inbox, the board and secrets
 
-Status: **phase 1 (threads and the inbox) is built**; see ARCHITECTURE.md §6.5. The
-board and secrets are agreed, not built yet. Once a part is built, it moves into
+Status: **phases 1 and 2 (threads and the inbox, the board) are built**; see
+ARCHITECTURE.md §6.5. Secrets are agreed, not built yet. Once a part is built, it moves into
 ARCHITECTURE.md.
 
 ## Why
@@ -216,6 +216,16 @@ Every use goes through the policy engine as an approval:
      apps were redesigned around the inbox (white on black). Approvals in sessions that
      aren't a thread's show under Needs you; `teletype chat` stays for direct chats.
 2. **The board.** `to: board`, the dispatcher (fit and room), reassign, agents posting.
+   - Built (2026-12-04), with these changes from the plan above:
+     - Room is enforced by each node, not counted by the dispatcher: a node refuses board
+       work at `max_running_sessions`, and the dispatcher tries the next pick.
+     - No "has the project checked out" signal yet: the KB doesn't record checkouts. The
+       signals are job fit, similar past threads (and reassigns), and runbooks.
+     - Reassign is a forward with `reassign` set: it stops the current agent and is what
+       the ranking learns from.
+     - An agent's post asks for approval like any `delegate` call (unless the policy
+       allows `delegate`), and runs with its picked agent's permissions.
+     - The phone can post and see picks, but can't reassign yet.
 3. **Secrets.**
    - The vault: sealed per node.
    - The gate and audit; injection and scrubbing in `shell`; `secret_exec` over MCP.
@@ -231,3 +241,7 @@ Each phase is usable on its own. Phase 1 is the one that changes day-to-day work
    Otherwise they use it only through injection.
 4. The boxes are Inbox, Working, Needs you, Board and Done. "Working" replaces
    "Outbox", because in email an outbox holds what isn't sent yet.
+   - Changed (2026-12-04): Needs you is no longer a box of its own, but the group at the
+     top of the Inbox. Both were showing the same blocked threads, which read as two names
+     for one thing. The Inbox's count includes what needs you and turns white while
+     anything does.

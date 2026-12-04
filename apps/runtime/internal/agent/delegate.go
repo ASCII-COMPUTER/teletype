@@ -151,6 +151,9 @@ func (s *session) delegate(ctx context.Context, rt *turnSetup, tu llm.Block, app
 		return err.Error(), true
 	}
 	to := strings.TrimPrefix(strings.TrimSpace(in.To), "@")
+	if strings.EqualFold(to, tools.BoardTarget) {
+		return s.postBoard(ctx, in.Task)
+	}
 	if to == s.info.Specialist {
 		return fmt.Sprintf("you are @%s; do this yourself", to), true
 	}

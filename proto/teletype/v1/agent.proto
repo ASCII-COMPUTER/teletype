@@ -237,6 +237,10 @@ message StartSessionRequest {
   bool approved = 8;
   // The inbox thread the session works on.
   string thread_id = 9;
+  // Started by the board's dispatcher: runs as named (the general agent when no
+  // specialist is given, without routing), and is refused with RESOURCE_EXHAUSTED when
+  // this node already has max_running_sessions turns in progress.
+  bool board = 10;
 }
 
 message StartSessionResponse {

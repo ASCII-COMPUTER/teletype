@@ -11,16 +11,17 @@ const POLL_MS = 5000;
 
 type Route = { view: "inbox"; folder: Folder; thread?: string } | { view: "agents"; id?: string } | { view: "machines" } | { view: "runbooks" };
 
-/** parseRoute reads the view from the URL: "#needs", "#inbox/<thread>", "#agents/ops", "#machines"… */
+/** parseRoute reads the view from the URL: "#working", "#inbox/<thread>", "#agents/ops", "#machines"… */
 function parseRoute(): Route {
   const [head = "", ...rest] = window.location.hash.replace(/^#/, "").split("/");
   const tail = rest.join("/");
   switch (head) {
     case "inbox":
-    case "needs":
+    case "needs": // what needs you is at the top of the inbox
     case "working":
+    case "board":
     case "done":
-      return { view: "inbox", folder: head, thread: /^[0-9a-f]+$/.test(tail) ? tail : undefined };
+      return { view: "inbox", folder: head === "needs" ? "inbox" : head, thread: /^[0-9a-f]+$/.test(tail) ? tail : undefined };
     case "agents":
       return { view: "agents", id: tail ? decodeURIComponent(tail) : undefined };
     case "machines":
@@ -121,10 +122,12 @@ export function App({ bar }: { bar?: ReactNode } = {}) {
   const up = members.filter((m) => m.isSelf || m.status?.online).length;
   const self = members.find((m) => m.isSelf);
 
+  // What needs you counts on the Inbox, which turns white while anything does.
+  const needsYou = (counts?.needsYou ?? 0) + loose.items.length;
   function count(f: Folder): number {
-    if (f === "needs") return (counts?.needsYou ?? 0) + loose.items.length;
-    if (f === "inbox") return counts?.unread ?? 0;
+    if (f === "inbox") return needsYou + (counts?.unread ?? 0);
     if (f === "working") return counts?.working ?? 0;
+    if (f === "board") return counts?.board ?? 0;
     return 0;
   }
 
@@ -144,7 +147,7 @@ export function App({ bar }: { bar?: ReactNode } = {}) {
           <span className="mark">T</span>
           <span>Teletype</span>
         </div>
-        <button type="button" className="new" onClick={() => startCompose()} title="New thread (C)">
+        <button type="button" className="new" onClick={() => startCompose()} title="New thread (C): to an agent, or to the board">
           <Icon name="plus" />
           <span>New thread</span>
           <kbd>C</kbd>
@@ -166,7 +169,7 @@ export function App({ bar }: { bar?: ReactNode } = {}) {
               >
                 <Icon name={f.icon} />
                 <span>{f.label}</span>
-                {n > 0 && <span className={"c" + (f.id === "needs" ? " hot" : "")}>{n}</span>}
+                {n > 0 && <span className={"c" + (f.id === "inbox" && needsYou > 0 ? " hot" : "")}>{n}</span>}
               </button>
             );
           })}
@@ -186,7 +189,7 @@ export function App({ bar }: { bar?: ReactNode } = {}) {
               <i>{s.runsHere ? "here" : (s.runsOn[0] ?? "nowhere")}</i>
             </button>
           ))}
-          <button type="button" className="agent" onClick={() => startCompose()} title="New thread to the general agent on this machine">
+          <button type="button" className="agent" onClick={() => startCompose("general")} title="New thread to the general agent on this machine">
             <Avatar text="G" size="sm" online={!error} />
             <span>General</span>
             <i>{self?.name ?? node?.name ?? ""}</i>

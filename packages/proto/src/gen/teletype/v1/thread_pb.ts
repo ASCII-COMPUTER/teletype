@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file teletype/v1/thread.proto.
  */
 export const file_teletype_v1_thread: GenFile = /*@__PURE__*/
-  fileDesc("Chh0ZWxldHlwZS92MS90aHJlYWQucHJvdG8SC3RlbGV0eXBlLnYxIkcKDVRocmVhZEFkZHJlc3MSEgoKc3BlY2lhbGlzdBgBIAEoCRIPCgdub2RlX2lkGAIgASgJEhEKCW5vZGVfbmFtZRgDIAEoCSL5AgoGVGhyZWFkEgoKAmlkGAEgASgJEg8KB3N1YmplY3QYAiABKAkSJgoCdG8YAyABKAsyGi50ZWxldHlwZS52MS5UaHJlYWRBZGRyZXNzEh0KA2JveBgEIAEoDjIQLnRlbGV0eXBlLnYxLkJveBIOCgZ1bnJlYWQYBSABKAgSDgoGcGlubmVkGAYgASgIEg8KB3N1bW1hcnkYByABKAkSLgoKY3JlYXRlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJQoHc2Vzc2lvbhgKIAEoCzIULnRlbGV0eXBlLnYxLlNlc3Npb24SDAoEbGl2ZRgLIAEoCBIPCgdvdXRjb21lGAwgASgJEhUKDW1lc3NhZ2VfY291bnQYDSABKA0SDwoHd29ya2RpchgOIAEoCRIMCgRmcm9tGA8gASgJItEBCg1UaHJlYWRNZXNzYWdlEgwKBHJvbGUYASABKAkSDAoEYm9keRgCIAEoCRIPCgdzdW1tYXJ5GAMgASgJEg8KB291dGNvbWUYBCABKAkSEgoKc2Vzc2lvbl9pZBgFIAEoCRIPCgdub2RlX2lkGAYgASgJEhEKCW5vZGVfbmFtZRgHIAEoCRISCgpzcGVjaWFsaXN0GAggASgJEigKBHRpbWUYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgwKBGZyb20YCiABKAkipAEKEFRocmVhZEFzc2lnbm1lbnQSEgoKc2Vzc2lvbl9pZBgBIAEoCRIPCgdub2RlX2lkGAIgASgJEhEKCW5vZGVfbmFtZRgDIAEoCRISCgpzcGVjaWFsaXN0GAQgASgJEgoKAmJ5GAUgASgJEg4KBnJlYXNvbhgGIAEoCRIoCgR0aW1lGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJcCglCb3hDb3VudHMSDQoFaW5ib3gYASABKA0SDgoGdW5yZWFkGAIgASgNEhEKCW5lZWRzX3lvdRgDIAEoDRIPCgd3b3JraW5nGAQgASgNEgwKBGRvbmUYBSABKA0iQgoSTGlzdFRocmVhZHNSZXF1ZXN0Eh0KA2JveBgBIAEoDjIQLnRlbGV0eXBlLnYxLkJveBINCgVsaW1pdBgCIAEoDSJjChNMaXN0VGhyZWFkc1Jlc3BvbnNlEiQKB3RocmVhZHMYASADKAsyEy50ZWxldHlwZS52MS5UaHJlYWQSJgoGY291bnRzGAIgASgLMhYudGVsZXR5cGUudjEuQm94Q291bnRzIh4KEEdldFRocmVhZFJlcXVlc3QSCgoCaWQYASABKAkimgEKEUdldFRocmVhZFJlc3BvbnNlEiMKBnRocmVhZBgBIAEoCzITLnRlbGV0eXBlLnYxLlRocmVhZBIsCghtZXNzYWdlcxgCIAMoCzIaLnRlbGV0eXBlLnYxLlRocmVhZE1lc3NhZ2USMgoLYXNzaWdubWVudHMYAyADKAsyHS50ZWxldHlwZS52MS5UaHJlYWRBc3NpZ25tZW50IoUBChFTZW5kVGhyZWFkUmVxdWVzdBIMCgR0ZXh0GAEgASgJEhIKCnNwZWNpYWxpc3QYAiABKAkSDwoHbm9kZV9pZBgDIAEoCRIPCgd3b3JrZGlyGAQgASgJEg0KBW1vZGVsGAUgASgJEg8KB3N1YmplY3QYBiABKAkSDAoEZnJvbRgHIAEoCSI5ChJTZW5kVGhyZWFkUmVzcG9uc2USIwoGdGhyZWFkGAEgASgLMhMudGVsZXR5cGUudjEuVGhyZWFkIjwKElJlcGx5VGhyZWFkUmVxdWVzdBIKCgJpZBgBIAEoCRIMCgR0ZXh0GAIgASgJEgwKBGZyb20YAyABKAkiOgoTUmVwbHlUaHJlYWRSZXNwb25zZRIjCgZ0aHJlYWQYASABKAsyEy50ZWxldHlwZS52MS5UaHJlYWQiYwoURm9yd2FyZFRocmVhZFJlcXVlc3QSCgoCaWQYASABKAkSEgoKc3BlY2lhbGlzdBgCIAEoCRIPCgdub2RlX2lkGAMgASgJEgwKBG5vdGUYBCABKAkSDAoEZnJvbRgFIAEoCSI8ChVGb3J3YXJkVGhyZWFkUmVzcG9uc2USIwoGdGhyZWFkGAEgASgLMhMudGVsZXR5cGUudjEuVGhyZWFkInsKFVNldFRocmVhZFN0YXRlUmVxdWVzdBIKCgJpZBgBIAEoCRIRCgRyZWFkGAIgASgISACIAQESEQoEZG9uZRgDIAEoCEgBiAEBEhMKBnBpbm5lZBgEIAEoCEgCiAEBQgcKBV9yZWFkQgcKBV9kb25lQgkKB19waW5uZWQiGAoWU2V0VGhyZWFkU3RhdGVSZXNwb25zZSpbCgNCb3gSEwoPQk9YX1VOU1BFQ0lGSUVEEAASDQoJQk9YX0lOQk9YEAESEQoNQk9YX05FRURTX1lPVRACEg8KC0JPWF9XT1JLSU5HEAMSDAoIQk9YX0RPTkUQBDKLBAoNVGhyZWFkU2VydmljZRJVCgtMaXN0VGhyZWFkcxIfLnRlbGV0eXBlLnYxLkxpc3RUaHJlYWRzUmVxdWVzdBogLnRlbGV0eXBlLnYxLkxpc3RUaHJlYWRzUmVzcG9uc2UiA5ACARJPCglHZXRUaHJlYWQSHS50ZWxldHlwZS52MS5HZXRUaHJlYWRSZXF1ZXN0Gh4udGVsZXR5cGUudjEuR2V0VGhyZWFkUmVzcG9uc2UiA5ACARJNCgpTZW5kVGhyZWFkEh4udGVsZXR5cGUudjEuU2VuZFRocmVhZFJlcXVlc3QaHy50ZWxldHlwZS52MS5TZW5kVGhyZWFkUmVzcG9uc2USUAoLUmVwbHlUaHJlYWQSHy50ZWxldHlwZS52MS5SZXBseVRocmVhZFJlcXVlc3QaIC50ZWxldHlwZS52MS5SZXBseVRocmVhZFJlc3BvbnNlElYKDUZvcndhcmRUaHJlYWQSIS50ZWxldHlwZS52MS5Gb3J3YXJkVGhyZWFkUmVxdWVzdBoiLnRlbGV0eXBlLnYxLkZvcndhcmRUaHJlYWRSZXNwb25zZRJZCg5TZXRUaHJlYWRTdGF0ZRIiLnRlbGV0eXBlLnYxLlNldFRocmVhZFN0YXRlUmVxdWVzdBojLnRlbGV0eXBlLnYxLlNldFRocmVhZFN0YXRlUmVzcG9uc2VCTFpKZ2l0aHViLmNvbS9hc2NpaS1jb21wdXRlci90ZWxldHlwZS9hcHBzL3J1bnRpbWUvZ2VuL3RlbGV0eXBlL3YxO3RlbGV0eXBldjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_teletype_v1_agent]);
+  fileDesc("Chh0ZWxldHlwZS92MS90aHJlYWQucHJvdG8SC3RlbGV0eXBlLnYxIlYKDVRocmVhZEFkZHJlc3MSEgoKc3BlY2lhbGlzdBgBIAEoCRIPCgdub2RlX2lkGAIgASgJEhEKCW5vZGVfbmFtZRgDIAEoCRINCgVib2FyZBgEIAEoCCLFAwoGVGhyZWFkEgoKAmlkGAEgASgJEg8KB3N1YmplY3QYAiABKAkSJgoCdG8YAyABKAsyGi50ZWxldHlwZS52MS5UaHJlYWRBZGRyZXNzEh0KA2JveBgEIAEoDjIQLnRlbGV0eXBlLnYxLkJveBIOCgZ1bnJlYWQYBSABKAgSDgoGcGlubmVkGAYgASgIEg8KB3N1bW1hcnkYByABKAkSLgoKY3JlYXRlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJQoHc2Vzc2lvbhgKIAEoCzIULnRlbGV0eXBlLnYxLlNlc3Npb24SDAoEbGl2ZRgLIAEoCBIPCgdvdXRjb21lGAwgASgJEhUKDW1lc3NhZ2VfY291bnQYDSABKA0SDwoHd29ya2RpchgOIAEoCRIMCgRmcm9tGA8gASgJEi8KCGFzc2lnbmVkGBAgASgLMh0udGVsZXR5cGUudjEuVGhyZWFkQXNzaWdubWVudBIZChFwb3N0ZWRfYnlfc2Vzc2lvbhgRIAEoCSLRAQoNVGhyZWFkTWVzc2FnZRIMCgRyb2xlGAEgASgJEgwKBGJvZHkYAiABKAkSDwoHc3VtbWFyeRgDIAEoCRIPCgdvdXRjb21lGAQgASgJEhIKCnNlc3Npb25faWQYBSABKAkSDwoHbm9kZV9pZBgGIAEoCRIRCglub2RlX25hbWUYByABKAkSEgoKc3BlY2lhbGlzdBgIIAEoCRIoCgR0aW1lGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRmcm9tGAogASgJIqQBChBUaHJlYWRBc3NpZ25tZW50EhIKCnNlc3Npb25faWQYASABKAkSDwoHbm9kZV9pZBgCIAEoCRIRCglub2RlX25hbWUYAyABKAkSEgoKc3BlY2lhbGlzdBgEIAEoCRIKCgJieRgFIAEoCRIOCgZyZWFzb24YBiABKAkSKAoEdGltZRgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiawoJQm94Q291bnRzEg0KBWluYm94GAEgASgNEg4KBnVucmVhZBgCIAEoDRIRCgluZWVkc195b3UYAyABKA0SDwoHd29ya2luZxgEIAEoDRIMCgRkb25lGAUgASgNEg0KBWJvYXJkGAYgASgNIkIKEkxpc3RUaHJlYWRzUmVxdWVzdBIdCgNib3gYASABKA4yEC50ZWxldHlwZS52MS5Cb3gSDQoFbGltaXQYAiABKA0iYwoTTGlzdFRocmVhZHNSZXNwb25zZRIkCgd0aHJlYWRzGAEgAygLMhMudGVsZXR5cGUudjEuVGhyZWFkEiYKBmNvdW50cxgCIAEoCzIWLnRlbGV0eXBlLnYxLkJveENvdW50cyIeChBHZXRUaHJlYWRSZXF1ZXN0EgoKAmlkGAEgASgJIpoBChFHZXRUaHJlYWRSZXNwb25zZRIjCgZ0aHJlYWQYASABKAsyEy50ZWxldHlwZS52MS5UaHJlYWQSLAoIbWVzc2FnZXMYAiADKAsyGi50ZWxldHlwZS52MS5UaHJlYWRNZXNzYWdlEjIKC2Fzc2lnbm1lbnRzGAMgAygLMh0udGVsZXR5cGUudjEuVGhyZWFkQXNzaWdubWVudCKFAQoRU2VuZFRocmVhZFJlcXVlc3QSDAoEdGV4dBgBIAEoCRISCgpzcGVjaWFsaXN0GAIgASgJEg8KB25vZGVfaWQYAyABKAkSDwoHd29ya2RpchgEIAEoCRINCgVtb2RlbBgFIAEoCRIPCgdzdWJqZWN0GAYgASgJEgwKBGZyb20YByABKAkiOQoSU2VuZFRocmVhZFJlc3BvbnNlEiMKBnRocmVhZBgBIAEoCzITLnRlbGV0eXBlLnYxLlRocmVhZCI8ChJSZXBseVRocmVhZFJlcXVlc3QSCgoCaWQYASABKAkSDAoEdGV4dBgCIAEoCRIMCgRmcm9tGAMgASgJIjoKE1JlcGx5VGhyZWFkUmVzcG9uc2USIwoGdGhyZWFkGAEgASgLMhMudGVsZXR5cGUudjEuVGhyZWFkInUKFEZvcndhcmRUaHJlYWRSZXF1ZXN0EgoKAmlkGAEgASgJEhIKCnNwZWNpYWxpc3QYAiABKAkSDwoHbm9kZV9pZBgDIAEoCRIMCgRub3RlGAQgASgJEgwKBGZyb20YBSABKAkSEAoIcmVhc3NpZ24YBiABKAgiPAoVRm9yd2FyZFRocmVhZFJlc3BvbnNlEiMKBnRocmVhZBgBIAEoCzITLnRlbGV0eXBlLnYxLlRocmVhZCJ7ChVTZXRUaHJlYWRTdGF0ZVJlcXVlc3QSCgoCaWQYASABKAkSEQoEcmVhZBgCIAEoCEgAiAEBEhEKBGRvbmUYAyABKAhIAYgBARITCgZwaW5uZWQYBCABKAhIAogBAUIHCgVfcmVhZEIHCgVfZG9uZUIJCgdfcGlubmVkIhgKFlNldFRocmVhZFN0YXRlUmVzcG9uc2UqagoDQm94EhMKD0JPWF9VTlNQRUNJRklFRBAAEg0KCUJPWF9JTkJPWBABEhEKDUJPWF9ORUVEU19ZT1UQAhIPCgtCT1hfV09SS0lORxADEgwKCEJPWF9ET05FEAQSDQoJQk9YX0JPQVJEEAUyiwQKDVRocmVhZFNlcnZpY2USVQoLTGlzdFRocmVhZHMSHy50ZWxldHlwZS52MS5MaXN0VGhyZWFkc1JlcXVlc3QaIC50ZWxldHlwZS52MS5MaXN0VGhyZWFkc1Jlc3BvbnNlIgOQAgESTwoJR2V0VGhyZWFkEh0udGVsZXR5cGUudjEuR2V0VGhyZWFkUmVxdWVzdBoeLnRlbGV0eXBlLnYxLkdldFRocmVhZFJlc3BvbnNlIgOQAgESTQoKU2VuZFRocmVhZBIeLnRlbGV0eXBlLnYxLlNlbmRUaHJlYWRSZXF1ZXN0Gh8udGVsZXR5cGUudjEuU2VuZFRocmVhZFJlc3BvbnNlElAKC1JlcGx5VGhyZWFkEh8udGVsZXR5cGUudjEuUmVwbHlUaHJlYWRSZXF1ZXN0GiAudGVsZXR5cGUudjEuUmVwbHlUaHJlYWRSZXNwb25zZRJWCg1Gb3J3YXJkVGhyZWFkEiEudGVsZXR5cGUudjEuRm9yd2FyZFRocmVhZFJlcXVlc3QaIi50ZWxldHlwZS52MS5Gb3J3YXJkVGhyZWFkUmVzcG9uc2USWQoOU2V0VGhyZWFkU3RhdGUSIi50ZWxldHlwZS52MS5TZXRUaHJlYWRTdGF0ZVJlcXVlc3QaIy50ZWxldHlwZS52MS5TZXRUaHJlYWRTdGF0ZVJlc3BvbnNlQkxaSmdpdGh1Yi5jb20vYXNjaWktY29tcHV0ZXIvdGVsZXR5cGUvYXBwcy9ydW50aW1lL2dlbi90ZWxldHlwZS92MTt0ZWxldHlwZXYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_teletype_v1_agent]);
 
 /**
  * @generated from message teletype.v1.ThreadAddress
@@ -38,6 +38,13 @@ export type ThreadAddress = Message<"teletype.v1.ThreadAddress"> & {
    * @generated from field: string node_name = 3;
    */
   nodeName: string;
+
+  /**
+   * Posted to the board: the dispatcher picks who works on it.
+   *
+   * @generated from field: bool board = 4;
+   */
+  board: boolean;
 };
 
 /**
@@ -137,6 +144,21 @@ export type Thread = Message<"teletype.v1.Thread"> & {
    * @generated from field: string from = 15;
    */
   from: string;
+
+  /**
+   * Who has it now and why (for a board pick, the dispatcher's reason).
+   *
+   * @generated from field: teletype.v1.ThreadAssignment assigned = 16;
+   */
+  assigned?: ThreadAssignment | undefined;
+
+  /**
+   * The agent session that posted it to the board, if an agent did; from then says
+   * which agent ("@ops on server"), and wrote the first message.
+   *
+   * @generated from field: string posted_by_session = 17;
+   */
+  postedBySession: string;
 };
 
 /**
@@ -237,7 +259,7 @@ export type ThreadAssignment = Message<"teletype.v1.ThreadAssignment"> & {
   specialist: string;
 
   /**
-   * "send" or "forward".
+   * "send", "board" (the dispatcher's pick), "forward" or "reassign".
    *
    * @generated from field: string by = 5;
    */
@@ -289,6 +311,11 @@ export type BoxCounts = Message<"teletype.v1.BoxCounts"> & {
    * @generated from field: uint32 done = 5;
    */
   done: number;
+
+  /**
+   * @generated from field: uint32 board = 6;
+   */
+  board: number;
 };
 
 /**
@@ -400,7 +427,7 @@ export type SendThreadRequest = Message<"teletype.v1.SendThreadRequest"> & {
   text: string;
 
   /**
-   * Who it's for (both empty: the general agent, or a specialist the router picks).
+   * Who it's for. Both empty: the board, where the dispatcher picks the best free agent.
    *
    * @generated from field: string specialist = 2;
    */
@@ -534,6 +561,13 @@ export type ForwardThreadRequest = Message<"teletype.v1.ForwardThreadRequest"> &
    * @generated from field: string from = 5;
    */
   from: string;
+
+  /**
+   * Reassign: stop the agent working on it now, if any. The board learns from it.
+   *
+   * @generated from field: bool reassign = 6;
+   */
+  reassign: boolean;
 };
 
 /**
@@ -643,6 +677,13 @@ export enum Box {
    * @generated from enum value: BOX_DONE = 4;
    */
   DONE = 4,
+
+  /**
+   * Posted with no addressee and not picked up yet: waiting for a free agent.
+   *
+   * @generated from enum value: BOX_BOARD = 5;
+   */
+  BOARD = 5,
 }
 
 /**

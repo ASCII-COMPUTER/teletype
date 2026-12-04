@@ -10,7 +10,7 @@ import type { Fleet } from "@teletype/surface";
 
 import { pendingCalls } from "../src/sessions.ts";
 import { errorText, inboxOn, isUnpaired, useFleet, usePaired, useTeletype } from "../src/teletype.tsx";
-import { agentOf, chipOf, FOLDERS, type Folder, groupsOf, initials, threadAgo, threadsIn } from "../src/threads.ts";
+import { agentOf, chipOf, FOLDERS, type Folder, groupsOf, initials, lineOf, threadAgo, threadsIn, whoLabel } from "../src/threads.ts";
 import { Avatar, Button, Card, Dot, ErrorText, Muted, Pill, styles, ToolCallCard, useTheme } from "../src/ui.tsx";
 
 export default function Home() {
@@ -120,9 +120,16 @@ function Inbox() {
     if (resumed) void load();
   }, [resumed, load]);
 
-  // Needs you first: open on it while anything needs you.
-  const box: Folder = folder ?? ((counts?.needsYou ?? 0) > 0 ? "needs" : "inbox");
-  const sections = useMemo(() => groupsOf(threadsIn(threads ?? [], box), box).map((g) => ({ title: g.label, data: g.threads })), [threads, box]);
+  const box: Folder = folder ?? "inbox";
+  // Approvals outside threads (MCP clients, CLI chats) go under Needs you, at the top of the inbox.
+  const loose = approvals.filter((a) => !a.thread);
+  const showLoose = box === "inbox" && loose.length > 0;
+  const needsYou = (counts?.needsYou ?? 0) + loose.length;
+  const sections = useMemo(() => {
+    const out = groupsOf(threadsIn(threads ?? [], box), box).map((g) => ({ title: g.label, data: g.threads }));
+    if (showLoose && out[0]?.title !== "Needs you") out.unshift({ title: "Needs you", data: [] });
+    return out;
+  }, [threads, box, showLoose]);
   const empty = threads !== undefined && sections.length === 0;
 
   const refresh = async () => {
@@ -140,10 +147,8 @@ function Inbox() {
 
   const open = (th: Thread) => router.push({ pathname: "/thread/[id]", params: { id: th.id, node: via ?? "" } });
 
-  const loose = approvals.filter((a) => !a.thread);
-  const showLoose = (box === "needs" || box === "inbox") && loose.length > 0;
   const count = (f: Folder) =>
-    f === "needs" ? (counts?.needsYou ?? 0) + loose.length : f === "inbox" ? (counts?.unread ?? 0) : f === "working" ? (counts?.working ?? 0) : 0;
+    f === "inbox" ? needsYou + (counts?.unread ?? 0) : f === "working" ? (counts?.working ?? 0) : f === "board" ? (counts?.board ?? 0) : 0;
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top }}>
@@ -193,7 +198,7 @@ function Inbox() {
                 }}
               >
                 <Text style={{ color: on ? t.accentText : t.mid, fontWeight: on ? "600" : "500", fontSize: 13 }}>{f.label}</Text>
-                {n > 0 && <Text style={{ color: on ? t.accentText : f.id === "needs" ? t.text : t.muted, fontWeight: "700", fontSize: 13 }}>{n}</Text>}
+                {n > 0 && <Text style={{ color: on ? t.accentText : f.id === "inbox" && needsYou > 0 ? t.text : t.muted, fontWeight: "700", fontSize: 13 }}>{n}</Text>}
               </Pressable>
             );
           })}
@@ -209,6 +214,22 @@ function Inbox() {
         renderSectionHeader={({ section }) =>
           section.title ? <Text style={{ color: t.muted, fontSize: 12, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 4 }}>{section.title}</Text> : null
         }
+        renderSectionFooter={({ section }) =>
+          section.title === "Needs you" && showLoose ? (
+            <View style={{ paddingHorizontal: 16, marginBottom: 6 }}>
+              {section.data.length > 0 && <Text style={{ color: t.muted, fontSize: 12, paddingHorizontal: 2, paddingTop: 8, paddingBottom: 2 }}>Outside threads</Text>}
+              {loose.map((a) => (
+                <View key={a.call.callId} style={{ marginTop: 6 }}>
+                  <Muted numberOfLines={1}>
+                    {looseWho(a.session)}
+                    {a.session.nodeName ? ` · ${a.session.nodeName}` : ""} · {a.session.title || "Untitled session"}
+                  </Muted>
+                  <ToolCallCard tool={{ call: a.call }} pending who={looseWho(a.session)} onAnswer={answer(a)} />
+                </View>
+              ))}
+            </View>
+          ) : null
+        }
         ListHeaderComponent={
           <View style={{ paddingHorizontal: 16 }}>
             {unpaired ? (
@@ -220,23 +241,15 @@ function Inbox() {
               <ErrorText>{error}</ErrorText>
             ) : null}
             {!threads && !error && <ActivityIndicator style={{ marginTop: 20 }} color={t.muted} />}
-            {showLoose && (
-              <View style={{ marginBottom: 6 }}>
-                <Text style={{ color: t.muted, fontSize: 12, paddingHorizontal: 2, paddingTop: 8, paddingBottom: 2 }}>Approvals outside threads</Text>
-                {loose.map((a) => (
-                  <View key={a.call.callId} style={{ marginTop: 6 }}>
-                    <Muted numberOfLines={1}>
-                      {looseWho(a.session)}
-                      {a.session.nodeName ? ` · ${a.session.nodeName}` : ""} · {a.session.title || "Untitled session"}
-                    </Muted>
-                    <ToolCallCard tool={{ call: a.call }} pending who={looseWho(a.session)} onAnswer={answer(a)} />
-                  </View>
-                ))}
-              </View>
-            )}
-            {empty && !showLoose && (
+            {empty && (
               <View style={{ alignItems: "center", marginTop: 40, gap: 14 }}>
-                <Muted>{box === "needs" ? "Nothing needs you." : box === "working" ? "No agent is working on anything." : box === "done" ? "Nothing done yet." : "Nothing new. Replies from your agents land here."}</Muted>
+                <Muted>{box === "working"
+                      ? "No agent is working on anything."
+                      : box === "board"
+                        ? "Nothing on the board. Send work to nobody in particular and the best free agent picks it up."
+                        : box === "done"
+                          ? "Nothing done yet."
+                          : "Nothing new. Replies from your agents land here."}</Muted>
                 {box === "inbox" && <Button title="Send work to an agent" onPress={() => router.push("/compose")} />}
               </View>
             )}
@@ -246,7 +259,8 @@ function Inbox() {
           const { agent, node } = agentOf(item);
           const chip = chipOf(item);
           const mine = approvals.filter((a) => a.thread?.id === item.id);
-          const who = agent === "general" ? "General" : agent;
+          const who = whoLabel(agent);
+          const line = lineOf(item, box);
           return (
             <View>
               <Pressable onPress={() => open(item)} style={({ pressed }) => ({ backgroundColor: pressed ? t.raise : "transparent" })}>
@@ -266,11 +280,11 @@ function Inbox() {
                     <Text style={{ color: item.unread ? t.text : t.mid, fontSize: 15, fontWeight: item.unread ? "600" : "500", marginTop: 1 }} numberOfLines={1}>
                       {item.subject || "(no subject)"}
                     </Text>
-                    {chip || item.summary ? (
+                    {chip || line ? (
                       <View style={{ flexDirection: "row", marginTop: 3 }}>
                         {chip ? <Pill label={chip} /> : null}
                         <Muted style={{ flex: 1, lineHeight: 18 }} numberOfLines={2}>
-                          {item.summary}
+                          {line}
                         </Muted>
                       </View>
                     ) : null}

@@ -35,6 +35,8 @@ const (
 	Box_BOX_WORKING Box = 3
 	// Marked done, with nothing new since.
 	Box_BOX_DONE Box = 4
+	// Posted with no addressee and not picked up yet: waiting for a free agent.
+	Box_BOX_BOARD Box = 5
 )
 
 // Enum value maps for Box.
@@ -45,6 +47,7 @@ var (
 		2: "BOX_NEEDS_YOU",
 		3: "BOX_WORKING",
 		4: "BOX_DONE",
+		5: "BOX_BOARD",
 	}
 	Box_value = map[string]int32{
 		"BOX_UNSPECIFIED": 0,
@@ -52,6 +55,7 @@ var (
 		"BOX_NEEDS_YOU":   2,
 		"BOX_WORKING":     3,
 		"BOX_DONE":        4,
+		"BOX_BOARD":       5,
 	}
 )
 
@@ -87,8 +91,10 @@ type ThreadAddress struct {
 	// A specialist ID; empty for the general agent.
 	Specialist string `protobuf:"bytes,1,opt,name=specialist,proto3" json:"specialist,omitempty"`
 	// A node to run on; empty for wherever fits.
-	NodeId        string `protobuf:"bytes,2,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
-	NodeName      string `protobuf:"bytes,3,opt,name=node_name,json=nodeName,proto3" json:"node_name,omitempty"`
+	NodeId   string `protobuf:"bytes,2,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	NodeName string `protobuf:"bytes,3,opt,name=node_name,json=nodeName,proto3" json:"node_name,omitempty"`
+	// Posted to the board: the dispatcher picks who works on it.
+	Board         bool `protobuf:"varint,4,opt,name=board,proto3" json:"board,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -144,6 +150,13 @@ func (x *ThreadAddress) GetNodeName() string {
 	return ""
 }
 
+func (x *ThreadAddress) GetBoard() bool {
+	if x != nil {
+		return x.Board
+	}
+	return false
+}
+
 type Thread struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Id      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -167,9 +180,14 @@ type Thread struct {
 	MessageCount uint32 `protobuf:"varint,13,opt,name=message_count,json=messageCount,proto3" json:"message_count,omitempty"`
 	Workdir      string `protobuf:"bytes,14,opt,name=workdir,proto3" json:"workdir,omitempty"`
 	// Where the user sent it from.
-	From          string `protobuf:"bytes,15,opt,name=from,proto3" json:"from,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	From string `protobuf:"bytes,15,opt,name=from,proto3" json:"from,omitempty"`
+	// Who has it now and why (for a board pick, the dispatcher's reason).
+	Assigned *ThreadAssignment `protobuf:"bytes,16,opt,name=assigned,proto3" json:"assigned,omitempty"`
+	// The agent session that posted it to the board, if an agent did; from then says
+	// which agent ("@ops on server"), and wrote the first message.
+	PostedBySession string `protobuf:"bytes,17,opt,name=posted_by_session,json=postedBySession,proto3" json:"posted_by_session,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Thread) Reset() {
@@ -307,6 +325,20 @@ func (x *Thread) GetFrom() string {
 	return ""
 }
 
+func (x *Thread) GetAssigned() *ThreadAssignment {
+	if x != nil {
+		return x.Assigned
+	}
+	return nil
+}
+
+func (x *Thread) GetPostedBySession() string {
+	if x != nil {
+		return x.PostedBySession
+	}
+	return ""
+}
+
 type ThreadMessage struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// "user" or "agent".
@@ -431,7 +463,7 @@ type ThreadAssignment struct {
 	NodeId     string                 `protobuf:"bytes,2,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
 	NodeName   string                 `protobuf:"bytes,3,opt,name=node_name,json=nodeName,proto3" json:"node_name,omitempty"`
 	Specialist string                 `protobuf:"bytes,4,opt,name=specialist,proto3" json:"specialist,omitempty"`
-	// "send" or "forward".
+	// "send", "board" (the dispatcher's pick), "forward" or "reassign".
 	By            string                 `protobuf:"bytes,5,opt,name=by,proto3" json:"by,omitempty"`
 	Reason        string                 `protobuf:"bytes,6,opt,name=reason,proto3" json:"reason,omitempty"`
 	Time          *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=time,proto3" json:"time,omitempty"`
@@ -525,6 +557,7 @@ type BoxCounts struct {
 	NeedsYou      uint32                 `protobuf:"varint,3,opt,name=needs_you,json=needsYou,proto3" json:"needs_you,omitempty"`
 	Working       uint32                 `protobuf:"varint,4,opt,name=working,proto3" json:"working,omitempty"`
 	Done          uint32                 `protobuf:"varint,5,opt,name=done,proto3" json:"done,omitempty"`
+	Board         uint32                 `protobuf:"varint,6,opt,name=board,proto3" json:"board,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -590,6 +623,13 @@ func (x *BoxCounts) GetWorking() uint32 {
 func (x *BoxCounts) GetDone() uint32 {
 	if x != nil {
 		return x.Done
+	}
+	return 0
+}
+
+func (x *BoxCounts) GetBoard() uint32 {
+	if x != nil {
+		return x.Board
 	}
 	return 0
 }
@@ -807,7 +847,7 @@ func (x *GetThreadResponse) GetAssignments() []*ThreadAssignment {
 type SendThreadRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Text  string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
-	// Who it's for (both empty: the general agent, or a specialist the router picks).
+	// Who it's for. Both empty: the board, where the dispatcher picks the best free agent.
 	Specialist string `protobuf:"bytes,2,opt,name=specialist,proto3" json:"specialist,omitempty"`
 	NodeId     string `protobuf:"bytes,3,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
 	Workdir    string `protobuf:"bytes,4,opt,name=workdir,proto3" json:"workdir,omitempty"`
@@ -1053,8 +1093,10 @@ type ForwardThreadRequest struct {
 	Specialist string                 `protobuf:"bytes,2,opt,name=specialist,proto3" json:"specialist,omitempty"`
 	NodeId     string                 `protobuf:"bytes,3,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
 	// What the user adds for the new agent.
-	Note          string `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`
-	From          string `protobuf:"bytes,5,opt,name=from,proto3" json:"from,omitempty"`
+	Note string `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`
+	From string `protobuf:"bytes,5,opt,name=from,proto3" json:"from,omitempty"`
+	// Reassign: stop the agent working on it now, if any. The board learns from it.
+	Reassign      bool `protobuf:"varint,6,opt,name=reassign,proto3" json:"reassign,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1122,6 +1164,13 @@ func (x *ForwardThreadRequest) GetFrom() string {
 		return x.From
 	}
 	return ""
+}
+
+func (x *ForwardThreadRequest) GetReassign() bool {
+	if x != nil {
+		return x.Reassign
+	}
+	return false
 }
 
 type ForwardThreadResponse struct {
@@ -1276,13 +1325,14 @@ var File_teletype_v1_thread_proto protoreflect.FileDescriptor
 
 const file_teletype_v1_thread_proto_rawDesc = "" +
 	"\n" +
-	"\x18teletype/v1/thread.proto\x12\vteletype.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17teletype/v1/agent.proto\"e\n" +
+	"\x18teletype/v1/thread.proto\x12\vteletype.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17teletype/v1/agent.proto\"{\n" +
 	"\rThreadAddress\x12\x1e\n" +
 	"\n" +
 	"specialist\x18\x01 \x01(\tR\n" +
 	"specialist\x12\x17\n" +
 	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x12\x1b\n" +
-	"\tnode_name\x18\x03 \x01(\tR\bnodeName\"\xf3\x03\n" +
+	"\tnode_name\x18\x03 \x01(\tR\bnodeName\x12\x14\n" +
+	"\x05board\x18\x04 \x01(\bR\x05board\"\xda\x04\n" +
 	"\x06Thread\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\asubject\x18\x02 \x01(\tR\asubject\x12*\n" +
@@ -1301,7 +1351,9 @@ const file_teletype_v1_thread_proto_rawDesc = "" +
 	"\aoutcome\x18\f \x01(\tR\aoutcome\x12#\n" +
 	"\rmessage_count\x18\r \x01(\rR\fmessageCount\x12\x18\n" +
 	"\aworkdir\x18\x0e \x01(\tR\aworkdir\x12\x12\n" +
-	"\x04from\x18\x0f \x01(\tR\x04from\"\xa4\x02\n" +
+	"\x04from\x18\x0f \x01(\tR\x04from\x129\n" +
+	"\bassigned\x18\x10 \x01(\v2\x1d.teletype.v1.ThreadAssignmentR\bassigned\x12*\n" +
+	"\x11posted_by_session\x18\x11 \x01(\tR\x0fpostedBySession\"\xa4\x02\n" +
 	"\rThreadMessage\x12\x12\n" +
 	"\x04role\x18\x01 \x01(\tR\x04role\x12\x12\n" +
 	"\x04body\x18\x02 \x01(\tR\x04body\x12\x18\n" +
@@ -1327,13 +1379,14 @@ const file_teletype_v1_thread_proto_rawDesc = "" +
 	"specialist\x12\x0e\n" +
 	"\x02by\x18\x05 \x01(\tR\x02by\x12\x16\n" +
 	"\x06reason\x18\x06 \x01(\tR\x06reason\x12.\n" +
-	"\x04time\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\x04time\"\x84\x01\n" +
+	"\x04time\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\x04time\"\x9a\x01\n" +
 	"\tBoxCounts\x12\x14\n" +
 	"\x05inbox\x18\x01 \x01(\rR\x05inbox\x12\x16\n" +
 	"\x06unread\x18\x02 \x01(\rR\x06unread\x12\x1b\n" +
 	"\tneeds_you\x18\x03 \x01(\rR\bneedsYou\x12\x18\n" +
 	"\aworking\x18\x04 \x01(\rR\aworking\x12\x12\n" +
-	"\x04done\x18\x05 \x01(\rR\x04done\"N\n" +
+	"\x04done\x18\x05 \x01(\rR\x04done\x12\x14\n" +
+	"\x05board\x18\x06 \x01(\rR\x05board\"N\n" +
 	"\x12ListThreadsRequest\x12\"\n" +
 	"\x03box\x18\x01 \x01(\x0e2\x10.teletype.v1.BoxR\x03box\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\rR\x05limit\"t\n" +
@@ -1363,7 +1416,7 @@ const file_teletype_v1_thread_proto_rawDesc = "" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x12\n" +
 	"\x04from\x18\x03 \x01(\tR\x04from\"B\n" +
 	"\x13ReplyThreadResponse\x12+\n" +
-	"\x06thread\x18\x01 \x01(\v2\x13.teletype.v1.ThreadR\x06thread\"\x87\x01\n" +
+	"\x06thread\x18\x01 \x01(\v2\x13.teletype.v1.ThreadR\x06thread\"\xa3\x01\n" +
 	"\x14ForwardThreadRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1e\n" +
 	"\n" +
@@ -1371,7 +1424,8 @@ const file_teletype_v1_thread_proto_rawDesc = "" +
 	"specialist\x12\x17\n" +
 	"\anode_id\x18\x03 \x01(\tR\x06nodeId\x12\x12\n" +
 	"\x04note\x18\x04 \x01(\tR\x04note\x12\x12\n" +
-	"\x04from\x18\x05 \x01(\tR\x04from\"D\n" +
+	"\x04from\x18\x05 \x01(\tR\x04from\x12\x1a\n" +
+	"\breassign\x18\x06 \x01(\bR\breassign\"D\n" +
 	"\x15ForwardThreadResponse\x12+\n" +
 	"\x06thread\x18\x01 \x01(\v2\x13.teletype.v1.ThreadR\x06thread\"\x93\x01\n" +
 	"\x15SetThreadStateRequest\x12\x0e\n" +
@@ -1382,13 +1436,14 @@ const file_teletype_v1_thread_proto_rawDesc = "" +
 	"\x05_readB\a\n" +
 	"\x05_doneB\t\n" +
 	"\a_pinned\"\x18\n" +
-	"\x16SetThreadStateResponse*[\n" +
+	"\x16SetThreadStateResponse*j\n" +
 	"\x03Box\x12\x13\n" +
 	"\x0fBOX_UNSPECIFIED\x10\x00\x12\r\n" +
 	"\tBOX_INBOX\x10\x01\x12\x11\n" +
 	"\rBOX_NEEDS_YOU\x10\x02\x12\x0f\n" +
 	"\vBOX_WORKING\x10\x03\x12\f\n" +
-	"\bBOX_DONE\x10\x042\x8b\x04\n" +
+	"\bBOX_DONE\x10\x04\x12\r\n" +
+	"\tBOX_BOARD\x10\x052\x8b\x04\n" +
 	"\rThreadService\x12U\n" +
 	"\vListThreads\x12\x1f.teletype.v1.ListThreadsRequest\x1a .teletype.v1.ListThreadsResponse\"\x03\x90\x02\x01\x12O\n" +
 	"\tGetThread\x12\x1d.teletype.v1.GetThreadRequest\x1a\x1e.teletype.v1.GetThreadResponse\"\x03\x90\x02\x01\x12M\n" +
@@ -1440,34 +1495,35 @@ var file_teletype_v1_thread_proto_depIdxs = []int32{
 	18, // 2: teletype.v1.Thread.created_at:type_name -> google.protobuf.Timestamp
 	18, // 3: teletype.v1.Thread.updated_at:type_name -> google.protobuf.Timestamp
 	19, // 4: teletype.v1.Thread.session:type_name -> teletype.v1.Session
-	18, // 5: teletype.v1.ThreadMessage.time:type_name -> google.protobuf.Timestamp
-	18, // 6: teletype.v1.ThreadAssignment.time:type_name -> google.protobuf.Timestamp
-	0,  // 7: teletype.v1.ListThreadsRequest.box:type_name -> teletype.v1.Box
-	2,  // 8: teletype.v1.ListThreadsResponse.threads:type_name -> teletype.v1.Thread
-	5,  // 9: teletype.v1.ListThreadsResponse.counts:type_name -> teletype.v1.BoxCounts
-	2,  // 10: teletype.v1.GetThreadResponse.thread:type_name -> teletype.v1.Thread
-	3,  // 11: teletype.v1.GetThreadResponse.messages:type_name -> teletype.v1.ThreadMessage
-	4,  // 12: teletype.v1.GetThreadResponse.assignments:type_name -> teletype.v1.ThreadAssignment
-	2,  // 13: teletype.v1.SendThreadResponse.thread:type_name -> teletype.v1.Thread
-	2,  // 14: teletype.v1.ReplyThreadResponse.thread:type_name -> teletype.v1.Thread
-	2,  // 15: teletype.v1.ForwardThreadResponse.thread:type_name -> teletype.v1.Thread
-	6,  // 16: teletype.v1.ThreadService.ListThreads:input_type -> teletype.v1.ListThreadsRequest
-	8,  // 17: teletype.v1.ThreadService.GetThread:input_type -> teletype.v1.GetThreadRequest
-	10, // 18: teletype.v1.ThreadService.SendThread:input_type -> teletype.v1.SendThreadRequest
-	12, // 19: teletype.v1.ThreadService.ReplyThread:input_type -> teletype.v1.ReplyThreadRequest
-	14, // 20: teletype.v1.ThreadService.ForwardThread:input_type -> teletype.v1.ForwardThreadRequest
-	16, // 21: teletype.v1.ThreadService.SetThreadState:input_type -> teletype.v1.SetThreadStateRequest
-	7,  // 22: teletype.v1.ThreadService.ListThreads:output_type -> teletype.v1.ListThreadsResponse
-	9,  // 23: teletype.v1.ThreadService.GetThread:output_type -> teletype.v1.GetThreadResponse
-	11, // 24: teletype.v1.ThreadService.SendThread:output_type -> teletype.v1.SendThreadResponse
-	13, // 25: teletype.v1.ThreadService.ReplyThread:output_type -> teletype.v1.ReplyThreadResponse
-	15, // 26: teletype.v1.ThreadService.ForwardThread:output_type -> teletype.v1.ForwardThreadResponse
-	17, // 27: teletype.v1.ThreadService.SetThreadState:output_type -> teletype.v1.SetThreadStateResponse
-	22, // [22:28] is the sub-list for method output_type
-	16, // [16:22] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	4,  // 5: teletype.v1.Thread.assigned:type_name -> teletype.v1.ThreadAssignment
+	18, // 6: teletype.v1.ThreadMessage.time:type_name -> google.protobuf.Timestamp
+	18, // 7: teletype.v1.ThreadAssignment.time:type_name -> google.protobuf.Timestamp
+	0,  // 8: teletype.v1.ListThreadsRequest.box:type_name -> teletype.v1.Box
+	2,  // 9: teletype.v1.ListThreadsResponse.threads:type_name -> teletype.v1.Thread
+	5,  // 10: teletype.v1.ListThreadsResponse.counts:type_name -> teletype.v1.BoxCounts
+	2,  // 11: teletype.v1.GetThreadResponse.thread:type_name -> teletype.v1.Thread
+	3,  // 12: teletype.v1.GetThreadResponse.messages:type_name -> teletype.v1.ThreadMessage
+	4,  // 13: teletype.v1.GetThreadResponse.assignments:type_name -> teletype.v1.ThreadAssignment
+	2,  // 14: teletype.v1.SendThreadResponse.thread:type_name -> teletype.v1.Thread
+	2,  // 15: teletype.v1.ReplyThreadResponse.thread:type_name -> teletype.v1.Thread
+	2,  // 16: teletype.v1.ForwardThreadResponse.thread:type_name -> teletype.v1.Thread
+	6,  // 17: teletype.v1.ThreadService.ListThreads:input_type -> teletype.v1.ListThreadsRequest
+	8,  // 18: teletype.v1.ThreadService.GetThread:input_type -> teletype.v1.GetThreadRequest
+	10, // 19: teletype.v1.ThreadService.SendThread:input_type -> teletype.v1.SendThreadRequest
+	12, // 20: teletype.v1.ThreadService.ReplyThread:input_type -> teletype.v1.ReplyThreadRequest
+	14, // 21: teletype.v1.ThreadService.ForwardThread:input_type -> teletype.v1.ForwardThreadRequest
+	16, // 22: teletype.v1.ThreadService.SetThreadState:input_type -> teletype.v1.SetThreadStateRequest
+	7,  // 23: teletype.v1.ThreadService.ListThreads:output_type -> teletype.v1.ListThreadsResponse
+	9,  // 24: teletype.v1.ThreadService.GetThread:output_type -> teletype.v1.GetThreadResponse
+	11, // 25: teletype.v1.ThreadService.SendThread:output_type -> teletype.v1.SendThreadResponse
+	13, // 26: teletype.v1.ThreadService.ReplyThread:output_type -> teletype.v1.ReplyThreadResponse
+	15, // 27: teletype.v1.ThreadService.ForwardThread:output_type -> teletype.v1.ForwardThreadResponse
+	17, // 28: teletype.v1.ThreadService.SetThreadState:output_type -> teletype.v1.SetThreadStateResponse
+	23, // [23:29] is the sub-list for method output_type
+	17, // [17:23] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_teletype_v1_thread_proto_init() }

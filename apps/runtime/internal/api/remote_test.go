@@ -40,6 +40,13 @@ func (echoModel) Stream(_ context.Context, req llm.Request, onEvent func(llm.Eve
 			return &llm.Response{Message: llm.Message{Role: llm.RoleAssistant, Blocks: []llm.Block{{Type: llm.BlockText, Text: "done: " + strings.TrimSpace(b.Text)}}}, Stop: llm.StopEndTurn}, nil
 		}
 	}
+	// "post X" posts X to the board.
+	if task, ok := strings.CutPrefix(last.Text(), "post "); ok {
+		input, _ := json.Marshal(map[string]string{"to": "board", "task": task})
+		return &llm.Response{Message: llm.Message{Role: llm.RoleAssistant, Blocks: []llm.Block{
+			{Type: llm.BlockToolUse, ID: "p1", Name: "delegate", Input: input},
+		}}, Stop: llm.StopToolUse}, nil
+	}
 	// "delegate X" hands X to @gpu.
 	if task, ok := strings.CutPrefix(last.Text(), "delegate "); ok {
 		input, _ := json.Marshal(map[string]string{"to": "gpu", "task": task})
@@ -59,6 +66,8 @@ type meshNode struct {
 	agents *agent.Manager
 	api    teletypev1connect.AgentServiceClient
 	inbox  teletypev1connect.ThreadServiceClient
+	// threads is the node's thread service, for driving the board's dispatcher.
+	threads *ThreadService
 	// url is the node's local API (with the MCP bridge at MCPPath).
 	url string
 }
@@ -78,6 +87,11 @@ type meshOpts struct {
 	runbooks bool
 	// harness runs sessions on external harnesses (Claude Code).
 	harness *harness.Host
+	// maxRunning refuses board work while this many sessions are working.
+	maxRunning int
+	// routerModel helps pick who takes board posts; router is an extra provider for it.
+	routerModel string
+	router      llm.Provider
 }
 
 func startMeshNodeWith(t *testing.T, o meshOpts) *meshNode {
@@ -110,11 +124,19 @@ func startMeshNodeWith(t *testing.T, o meshOpts) *meshNode {
 	}
 	reg := llm.NewRegistry()
 	reg.Add(o.model)
+	if o.router != nil {
+		reg.Add(o.router)
+	}
 	self := specialist.Node{ID: ident.ID(), Name: name, Capabilities: caps}
 	// The API server starts first: harnesses reach the MCP bridge on its address.
 	mux := http.NewServeMux()
 	srv := httptest.NewServer(mux)
+	var threads *ThreadService
 	agents, err := agent.NewManager(agent.Config{
+		RouterModel: o.routerModel,
+		PostBoard: func(ctx context.Context, p agent.BoardPost) (string, error) {
+			return threads.PostBoard(ctx, p)
+		},
 		Store: sessions, KB: store, Providers: reg, DefaultModel: "fake:m", WorkDir: dir, NodeName: name,
 		OnAppend: peers.NotifyPeers, Self: self, Log: log,
 		Remote: &PeerSessions{Peers: peers, Store: sessions}, DisableAutoRunbooks: !o.runbooks,
@@ -136,7 +158,7 @@ func startMeshNodeWith(t *testing.T, o meshOpts) *meshNode {
 	if err != nil {
 		t.Fatal(err)
 	}
-	peers.Handle(teletypev1connect.NewAgentServiceHandler(&AgentService{Agents: agents, Self: ident.ID(), SelfName: name, ForPeers: true, RefuseRemote: refuse}))
+	peers.Handle(teletypev1connect.NewAgentServiceHandler(&AgentService{Agents: agents, Self: ident.ID(), SelfName: name, ForPeers: true, RefuseRemote: refuse, MaxRunning: o.maxRunning}))
 	if err := peers.Listen(); err != nil {
 		t.Fatal(err)
 	}
@@ -144,19 +166,23 @@ func startMeshNodeWith(t *testing.T, o meshOpts) *meshNode {
 	done := make(chan struct{})
 	go func() { _ = peers.Run(ctx); close(done) }()
 
-	agentSvc := &AgentService{Agents: agents, Self: ident.ID(), SelfName: name, Peers: peers}
+	agentSvc := &AgentService{Agents: agents, Self: ident.ID(), SelfName: name, Peers: peers, MaxRunning: o.maxRunning}
 	mux.Handle(teletypev1connect.NewAgentServiceHandler(agentSvc))
-	mux.Handle(teletypev1connect.NewThreadServiceHandler(&ThreadService{Agents: agentSvc, KB: store, OnAppend: peers.NotifyPeers}))
+	threads = &ThreadService{Agents: agentSvc, KB: store, OnAppend: peers.NotifyPeers, Log: log}
+	mux.Handle(teletypev1connect.NewThreadServiceHandler(threads))
+	boardDone := make(chan struct{})
+	go func() { threads.RunBoard(ctx); close(boardDone) }()
 	mux.Handle(MCPPath, NewMCP(agents))
 	t.Cleanup(func() {
 		srv.Close()
 		agents.Close()
 		cancel()
 		<-done
+		<-boardDone
 		sessions.Close()
 		store.Close()
 	})
-	return &meshNode{id: ident.ID(), kb: store, peers: peers, agents: agents, api: teletypev1connect.NewAgentServiceClient(srv.Client(), srv.URL), inbox: teletypev1connect.NewThreadServiceClient(srv.Client(), srv.URL), url: srv.URL}
+	return &meshNode{id: ident.ID(), kb: store, peers: peers, agents: agents, api: teletypev1connect.NewAgentServiceClient(srv.Client(), srv.URL), inbox: teletypev1connect.NewThreadServiceClient(srv.Client(), srv.URL), threads: threads, url: srv.URL}
 }
 
 func waitUntil(t *testing.T, what string, cond func() bool) {

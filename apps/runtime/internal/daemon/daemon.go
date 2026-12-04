@@ -163,6 +163,21 @@ func RunWith(ctx context.Context, cfg *config.Config, log *slog.Logger, opts Opt
 		notifier := &push.Notifier{Registry: surfaces, URL: cfg.PushURL, Log: log.With("component", "push")}
 		onAsk = notifier.Approvals(ident.ID().String(), cfg.Name)
 	}
+	// The thread service is made after the agents, which post to its board.
+	var threadSvc *api.ThreadService
+	postBoard := func(ctx context.Context, p agent.BoardPost) (string, error) {
+		if threadSvc == nil {
+			return "", errors.New("the board isn't ready yet")
+		}
+		return threadSvc.PostBoard(ctx, p)
+	}
+	maxRunning := cfg.MaxRunningSessions
+	switch {
+	case maxRunning == 0:
+		maxRunning = 4
+	case maxRunning < 0:
+		maxRunning = 0
+	}
 	agents, err := agent.NewManager(agent.Config{
 		Store:               sessions,
 		KB:                  store,
@@ -184,6 +199,7 @@ func RunWith(ctx context.Context, cfg *config.Config, log *slog.Logger, opts Opt
 		DisableAutoRunbooks: cfg.DisableAutoRunbooks,
 		Harness:             harnesses,
 		BridgeURL:           "http://" + ln.Addr().String() + api.MCPPath,
+		PostBoard:           postBoard,
 		Log:                 log.With("component", "agent"),
 	})
 	if err != nil {
@@ -194,7 +210,7 @@ func RunWith(ctx context.Context, cfg *config.Config, log *slog.Logger, opts Opt
 	// Other nodes reach this node's agent API over the peer link (members only).
 	peers.Handle(teletypev1connect.NewAgentServiceHandler(&api.AgentService{
 		Agents: agents, Self: ident.ID(), SelfName: cfg.Name,
-		ForPeers: true, RefuseRemote: cfg.DisableRemoteSessions,
+		ForPeers: true, RefuseRemote: cfg.DisableRemoteSessions, MaxRunning: maxRunning,
 	}))
 	if err := peers.Listen(); err != nil {
 		return err
@@ -235,7 +251,7 @@ func RunWith(ctx context.Context, cfg *config.Config, log *slog.Logger, opts Opt
 	}
 	go backups.Run(ctx)
 	networkSvc := &api.NetworkService{Peers: peers, State: state, Backups: backups}
-	agentSvc := &api.AgentService{Agents: agents, Self: ident.ID(), SelfName: cfg.Name, Peers: peers}
+	agentSvc := &api.AgentService{Agents: agents, Self: ident.ID(), SelfName: cfg.Name, Peers: peers, MaxRunning: maxRunning}
 	surfaceSvc := &api.SurfaceService{
 		Registry:      surfaces,
 		Self:          ident.ID(),
@@ -245,7 +261,8 @@ func RunWith(ctx context.Context, cfg *config.Config, log *slog.Logger, opts Opt
 		Relays:        peers.AdvertisedRelays,
 		EnsureNetwork: peers.EnsureNetwork,
 	}
-	threadSvc := &api.ThreadService{Agents: agentSvc, KB: store, OnAppend: peers.NotifyPeers}
+	threadSvc = &api.ThreadService{Agents: agentSvc, KB: store, OnAppend: peers.NotifyPeers, Log: log.With("component", "board")}
+	go threadSvc.RunBoard(ctx)
 	surfaceLinks.Handler = api.NewSurfaceHandler(nodeSvc, knowledgeSvc, networkSvc, agentSvc, threadSvc, surfaceSvc)
 	handler := api.NewHandler(nodeSvc, knowledgeSvc, networkSvc, agentSvc, threadSvc, surfaceSvc, webui.Handler())
 	srv := &http.Server{

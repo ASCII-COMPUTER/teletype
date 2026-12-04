@@ -49,7 +49,7 @@ export default function Compose() {
       .catch((e: unknown) => setError(errorText(e)));
   }, [fleet]);
 
-  const { specialist, node } = parseTo(to);
+  const { specialist, node, general, board } = parseTo(to);
   const picked = specialists.find((s) => s.id === specialist);
 
   const send = async () => {
@@ -57,7 +57,9 @@ export default function Compose() {
     setError(undefined);
     try {
       const { inbox, via } = await inboxOn(fleet, undefined);
-      const res = await inbox.sendThread({ text: text.trim(), specialist, nodeId: node, from: deviceName || "phone" });
+      // "General" alone is the general agent on the node this phone talks to.
+      const nodeId = node || (general && !specialist ? via : "");
+      const res = await inbox.sendThread({ text: text.trim(), specialist, nodeId, from: deviceName || "phone" });
       const th = res.thread;
       if (!th) throw new Error("the node didn't return the thread");
       router.replace({ pathname: "/thread/[id]", params: { id: th.id, node: via } });
@@ -72,7 +74,8 @@ export default function Compose() {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Section title="To">
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            <Chip label="General" avatar="G" on={!to} onPress={() => setTo("")} />
+            <Chip label="Board" avatar="B" on={board} onPress={() => setTo("")} />
+            <Chip label="General" avatar="G" on={general && !specialist && !node} onPress={() => setTo("general")} />
             {specialists.map((s) => (
               <Chip key={s.id} label={`@${s.id}`} avatar={initials(s.id)} on={specialist === s.id && !node} onPress={() => setTo(`@${s.id}`)} />
             ))}
@@ -91,7 +94,9 @@ export default function Compose() {
               ? `${picked.name || "@" + picked.id}${picked.runsOn.length ? ` · runs on ${picked.runsOn.join(" or ")}` : ""}${picked.description ? `: ${picked.description}` : ""}`
               : node
                 ? `The general agent on ${node}.`
-                : "The general agent on the node this phone talks to."}
+                : board
+                  ? "Nobody in particular: it goes on the board, and the best free agent picks it up."
+                  : "The general agent on the node this phone talks to."}
           </Muted>
         </Section>
         <TextInput
@@ -105,7 +110,9 @@ export default function Compose() {
         />
         <Button title="Send" onPress={() => void send()} busy={busy} disabled={!text.trim()} style={{ marginTop: 10 }} />
         {error && <ErrorText>{error}</ErrorText>}
-        <Muted style={{ marginTop: 10 }}>It goes to Working while the agent is on it; the reply lands in your inbox.</Muted>
+        <Muted style={{ marginTop: 10 }}>
+          {board ? "It waits on the Board until an agent picks it up" : "It goes to Working while the agent is on it"}; the reply lands in your inbox.
+        </Muted>
       </ScrollView>
     </KeyboardAvoidingView>
   );

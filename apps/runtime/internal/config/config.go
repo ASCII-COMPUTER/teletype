@@ -58,9 +58,13 @@ type Config struct {
 	// Capabilities adds to the capabilities this node detects (os:..., arch:..., and
 	// commands like docker or git on the PATH). Specialists list what they require.
 	Capabilities []string `json:"capabilities,omitempty"`
-	// RouterModel, if set, picks a specialist for new sessions that don't @mention one
-	// (a small, fast model is enough).
+	// RouterModel, if set, picks a specialist for new sessions that don't @mention one,
+	// and helps pick who takes board posts (a small, fast model is enough).
 	RouterModel string `json:"router_model,omitempty"`
+	// MaxRunningSessions is how many sessions may be working before this node refuses
+	// board work (default 4; -1 for no limit). Work addressed to the node or its
+	// specialists always starts.
+	MaxRunningSessions int `json:"max_running_sessions,omitempty"`
 	// RunbookModel distills runbooks from sessions (default: the session's model).
 	RunbookModel string `json:"runbook_model,omitempty"`
 	// DisableAutoRunbooks stops distilling runbooks after turns that changed something

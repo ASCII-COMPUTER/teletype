@@ -46,12 +46,6 @@ export function duration(ms: number): string {
 // --- Icons and avatars ---
 
 const ICONS = {
-  needs: (
-    <>
-      <path d="M12 3.5l9 15.5H3z" />
-      <path d="M12 10v4M12 16.8v.2" />
-    </>
-  ),
   inbox: (
     <>
       <path d="M3 13l3-8h12l3 8v6H3z" />
@@ -65,6 +59,12 @@ const ICONS = {
     </>
   ),
   done: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  board: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+      <path d="M8 9h8M8 13h5" />
+    </>
+  ),
   agents: (
     <>
       <circle cx="9" cy="8.5" r="3.5" />
@@ -118,6 +118,7 @@ export function Icon({ name }: { name: IconName }) {
 export function initials(name: string): string {
   const s = name.replace(/^@/, "").trim();
   if (!s || s.toLowerCase() === "general") return "G";
+  if (s.toLowerCase() === "board") return "B";
   const parts = s.split(/[-_\s.]+/).filter(Boolean);
   return (parts.length > 1 ? parts[0]![0]! + parts[1]![0]! : s.slice(0, 2)).toUpperCase();
 }

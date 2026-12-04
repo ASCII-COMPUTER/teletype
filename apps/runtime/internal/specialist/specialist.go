@@ -89,6 +89,9 @@ func (s *Spec) Validate() error {
 	if !idPattern.MatchString(s.ID) {
 		return fmt.Errorf("id %q: use 1-32 lowercase letters, digits and dashes, starting with a letter", s.ID)
 	}
+	if s.ID == "board" {
+		return errors.New(`"board" is reserved: it's where work with no addressee goes`)
+	}
 	switch {
 	case utf8.RuneCountInString(s.Name) > 64:
 		return errors.New("name is longer than 64 characters")

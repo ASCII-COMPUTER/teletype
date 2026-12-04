@@ -5,7 +5,7 @@ import { Box, EventKind, type GetThreadResponse, type Session, type SessionEvent
 
 import { type Item, isPending, pendingCalls, timeline } from "../../src/sessions.ts";
 import { errorText, inboxOn, usePaired } from "../../src/teletype.tsx";
-import { agentOf, initials, logEvents, type Row, splitTurns, stripSummary, threadRows } from "../../src/threads.ts";
+import { agentOf, initials, logEvents, type Row, splitTurns, stripSummary, threadRows, whoLabel } from "../../src/threads.ts";
 import { Avatar, ErrorText, EventView, Muted, styles, ToolCallCard, useTheme } from "../../src/ui.tsx";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -99,10 +99,11 @@ function WorkLog({
   );
 }
 
-function MessageView({ m }: { m: ThreadMessage }) {
+/** A message; poster names the agent that posted the thread to the board, for its first message. */
+function MessageView({ m, poster }: { m: ThreadMessage; poster?: string }) {
   const t = useTheme();
-  const me = m.role === "user";
-  const who = me ? "You" : m.specialist ? `@${m.specialist}` : "General";
+  const me = m.role === "user" && !poster;
+  const who = poster ? poster : me ? "You" : m.specialist ? `@${m.specialist}` : "General";
   const bad = m.outcome === "error";
   const body = me ? m.body : stripSummary(m.body, m.summary);
   return (
@@ -112,7 +113,7 @@ function MessageView({ m }: { m: ThreadMessage }) {
         <Text style={{ color: t.muted, fontSize: 12.5 }}>
           <Text style={{ color: t.text, fontWeight: "600" }}>{who}</Text>
           {"  "}
-          {me ? (m.from ? `from ${m.from} · ` : "") : m.nodeName ? `${m.nodeName} · ` : ""}
+          {poster ? "posted to the board · " : me ? (m.from ? `from ${m.from} · ` : "") : m.nodeName ? `${m.nodeName} · ` : ""}
           {when(m)}
         </Text>
         {!me && m.summary ? (
@@ -271,8 +272,11 @@ export default function ThreadScreen() {
 
   const data: (Row | { type: "live" })[] = [...rows, { type: "live" }];
   const { agent, node } = thread ? agentOf(thread) : { agent: "", node: "" };
-  const who = agent === "general" ? "General" : agent;
+  const who = whoLabel(agent);
   const model = session?.model || thread?.session?.model || "";
+  const onBoard = thread?.box === Box.BOARD;
+  const firstMessage = detail?.messages[0];
+  const picks = (detail?.assignments ?? []).filter((a) => a.by === "board");
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={90}>
@@ -289,7 +293,7 @@ export default function ThreadScreen() {
       />
       {thread && (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, paddingHorizontal: 16, paddingBottom: 10, borderBottomWidth: 1, borderColor: t.border }}>
-          {[who, node && `on ${node}`, model === "claude-code" ? "Claude Code" : model === "codex" ? "Codex" : model, !thread.live && currentId ? "last known state" : ""]
+          {[who, node && `on ${node}`, thread.to?.board ? "from the board" : "", model === "claude-code" ? "Claude Code" : model === "codex" ? "Codex" : model, !thread.live && currentId ? "last known state" : ""]
             .filter(Boolean)
             .map((c) => (
               <Text key={c} style={{ color: t.mid, fontSize: 12, borderWidth: 1, borderColor: t.border2, borderRadius: 7, paddingHorizontal: 8, paddingVertical: 1 }}>
@@ -306,7 +310,28 @@ export default function ThreadScreen() {
         keyExtractor={(r, i) => `${r.type}:${i}`}
         onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}
         renderItem={({ item: r }) => {
-          if (r.type === "message") return <MessageView m={r.m} />;
+          if (r.type === "message") {
+            const first = r.m === firstMessage;
+            return (
+              <>
+                <MessageView m={r.m} poster={first && thread?.postedBySession ? thread.from : undefined} />
+                {first &&
+                  picks.map((a) => (
+                    <Text key={a.sessionId} style={{ color: t.muted, fontSize: 12.5, marginLeft: 44, marginBottom: 4 }}>
+                      The board picked{" "}
+                      <Text style={{ color: t.mid }}>
+                        {a.specialist ? `@${a.specialist}` : "the general agent"}
+                        {a.nodeName ? ` on ${a.nodeName}` : ""}
+                      </Text>
+                      {a.reason ? `: ${a.reason}` : ""}
+                    </Text>
+                  ))}
+                {first && onBoard ? (
+                  <Text style={{ color: t.text, fontSize: 13, marginLeft: 44, marginVertical: 6 }}>{thread?.summary || "On the board"}</Text>
+                ) : null}
+              </>
+            );
+          }
           if (r.type === "log") return <WorkLog events={r.events} who={who} pending={pending} onAnswer={respond} />;
           return (
             <>
@@ -324,7 +349,7 @@ export default function ThreadScreen() {
           style={{ color: t.text, fontSize: 15, maxHeight: 120, minHeight: 36, paddingVertical: 2, textAlignVertical: "top" }}
           value={text}
           onChangeText={setText}
-          placeholder={working ? `${who || "The agent"} is working…` : `Reply to ${who || "the agent"}…`}
+          placeholder={working ? `${who || "The agent"} is working…` : onBoard ? "Add to it before an agent picks it up…" : `Reply to ${who || "the agent"}…`}
           placeholderTextColor={t.muted}
           editable={!working}
           multiline
