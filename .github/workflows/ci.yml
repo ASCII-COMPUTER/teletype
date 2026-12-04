@@ -17,8 +17,8 @@ jobs:
     name: Go
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v2
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
       - name: gofmt
         run: |
           unformatted="$(gofmt -l apps/runtime/internal apps/runtime/cmd)"
@@ -35,8 +35,8 @@ jobs:
     name: Generated code is current
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v2
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
       - run: pnpm install --frozen-lockfile
       - run: buf lint && buf generate
       - run: git diff --exit-code -- apps/runtime/gen packages/proto
@@ -45,8 +45,8 @@ jobs:
     name: TypeScript
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v2
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
       - run: pnpm install --frozen-lockfile
       - run: pnpm -r run typecheck
       - run: pnpm -r run test
@@ -58,8 +58,8 @@ jobs:
     name: Desktop (Rust)
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v2
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
