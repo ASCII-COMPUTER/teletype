@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { ConnectError } from "@connectrpc/connect";
 import type { GetNetworkResponse, Member } from "@teletype/proto";
 import { networkClient, shortId } from "./api.ts";
+import { Backups } from "./Backups.tsx";
 import { RelayPlan } from "./RelayPlan.tsx";
 
 function errorText(err: unknown): string {
@@ -92,6 +93,7 @@ export function NetworkPanel({ network, onChange }: { network?: GetNetworkRespon
             </p>
           )}
           {network.relayUrl && <RelayPlan relayUrl={network.relayUrl} />}
+          {network.relayUrl && <Backups relayUrl={network.relayUrl} />}
           <ul className="members">
             {network.members.map((m) => {
               const st = memberStatus(m);

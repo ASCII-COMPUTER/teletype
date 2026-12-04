@@ -34,7 +34,7 @@ teletype/
 │   ├── runtime/        Go: the `teletype` binary (daemon + CLI)
 │   ├── relay/          TS: Cloudflare Worker + Durable Object WebSocket relay
 │   ├── web/            TS: React web UI (also embedded into the runtime)
-│   ├── cloud/          TS: control plane (Worker + D1): membership, relay seats, entitlements
+│   ├── cloud/          TS: control plane (Worker + D1 + R2): membership, relay seats, billing, backups
 │   ├── harness-host/   TS: runs sessions on external harnesses (Claude Agent SDK, codex app-server)
 │   ├── desktop/        Rust/TS: Tauri app around apps/web (keychain, tray, notifications)
 │   └── mobile/         TS: Expo app (pair by QR, sessions, push approvals)
@@ -65,6 +65,8 @@ teletype
 ├── kbwire/     KB <-> protobuf conversion, remote KB adapter
 ├── network/    membership (derived from the KB), invites, network state
 ├── peer/       pinned-key TLS, PeerService, pairing, sync manager
+├── cloud/      client for the hosted control plane: membership registrar, plan, billing, backups
+├── backup/     recovery codes, sealed KB snapshots, automatic backups, restore
 ├── api/        Connect RPC for local surfaces (node, knowledge, network, agents, surfaces), /mcp
 ├── surface/    the surface link: Noise channel, HTTP framing, pairing, the device registry
 ├── agent/      sessions, native loop, specialists, delegation, runbooks, the MCP bridge
@@ -580,7 +582,7 @@ so a node that never did the job can follow how another node did it.
 |---|---|
 | Relay | Workers + **one Durable Object per network**; WebSocket Hibernation API so idle sockets incur no duration charges |
 | Control plane | Workers + D1 (`apps/cloud`): network membership, relay seats, entitlements |
-| Backups | R2: encrypted KB replica / backups (no egress charge) *(planned)* |
+| Backups | R2 (no egress charge): KB snapshots sealed on the node; the cloud holds ciphertext only |
 
 The relay core is plain TypeScript with two thin adapters: Durable Objects (hosted) and
 Bun/Docker (self-hosted). The relay protocol is defined in `proto/` and is open.
@@ -655,6 +657,44 @@ exists only in the cloud code, and it's off unless `POLAR_TOKEN`, `POLAR_PRODUCT
 Fewer seats than are in use never disconnects anyone. Existing seats stay until they
 lapse or are released; only new nodes are refused.
 
+**Backups.** Every network on the hosted relay may keep encrypted backups of its
+knowledge base, free, within a quota (by default the newest 14 snapshots, 100 MB in
+all, 25 MB each, at most one per 10 minutes; `BACKUP_*` in `apps/cloud/wrangler.jsonc`).
+
+- **The recovery code is the key.** `teletype backup enable` makes a random 256-bit key
+  and shows it once as a recovery code (`tt-backup-` and 55 base32 characters in groups
+  of five, the last two bytes a checksum, so typos are caught). HKDF-SHA256 derives three
+  things from it: the **vault ID** (where the backups are), a **restore token** (the
+  cloud keeps only its SHA-256), and the **AES-256-GCM key** that seals snapshots. The
+  cloud never has the key. Nodes keep it in `backup.key` in the data directory, never in
+  the KB (agents read the KB). Another member joins with `teletype backup enable --code
+  CODE` and uploads too. A second, different code needs `--replace`, which deletes the
+  backups made under the old one.
+- **Snapshots** are every KB entry the node has (all members' logs), as a protobuf
+  `BackupSnapshot`, gzipped, then sealed: `"TTBK"`, a version byte, a random 12-byte
+  nonce, and the ciphertext, with the header and vault ID as associated data. A node with
+  the key checks hourly and uploads when the newest backup (by any node) is a day old and
+  the KB changed since. A version-vector digest in the clear says what a backup holds, so
+  unchanged ones aren't re-sent. `teletype backup now` skips the wait. Uploads are signed
+  like other cloud requests. The body is a length-prefixed JSON header (vault ID, entry
+  count, digest) followed by the sealed snapshot, and the signature covers both. The
+  cloud stores it in R2 at `vaults/<vault>/<name>`, indexes it in D1, and prunes the
+  oldest beyond the quota (always keeping the newest).
+- **Restore** (`teletype restore CODE [--relay URL]`) needs no member node, so it works
+  when every machine is gone. With the code's token, the node lists and downloads every
+  backup (`GET /v1/cloud/vaults/<vault>/backups[/<name>]`), opens each, and ingests the
+  union of their entries, so a snapshot from a node that was behind loses nothing.
+  Entries are signed and hash-chained, so a backup can only give back what their authors
+  wrote. The cloud could withhold backups, but it can't alter one. A node can restore
+  its own network's backups, or any backups when it isn't in a network yet. A restored
+  machine is a new node with the old knowledge: it founds a new network when it next
+  invites, and nodes and devices join it again. Node keys never leave their machines.
+- **Turning off** (`teletype backup disable --yes`) deletes the vault and every backup;
+  the code stops working.
+
+What the cloud learns: that a network has backups, their sizes and times, entry counts,
+and which member uploaded each. It doesn't learn their contents.
+
 ## 8. Milestones
 
 0. ✅ **Foundations:** monorepo, toolchain, identity, KB log, node API, web UI shell, relay skeleton.
@@ -679,7 +719,7 @@ lapse or are released; only new nodes are refused.
 6. **Cloud:**
    - ✅ Part 1: the control plane (`apps/cloud`): the network as the account, membership proved by signed KB entries, relay seats (2 free), the relay asking before it accepts a node, `teletype plan`.
    - ✅ Part 2: billing with Polar: paid relay seats (checkout, or a change to the subscription), webhooks into entitlements, the customer portal, `teletype plan buy|billing`.
-   - Part 3: encrypted backups to R2.
+   - ✅ Part 3: encrypted backups to R2: a recovery code that alone restores, sealed snapshots on every node with the key, a free quota, `teletype backup|restore`.
 
 ✅ **First end-to-end demo:** a node that just joined the network can correctly answer "how is
 project X deployed?" using knowledge another node recorded while deploying it.

@@ -55,6 +55,21 @@ const (
 	// NetworkServiceGetBillingPortalProcedure is the fully-qualified name of the NetworkService's
 	// GetBillingPortal RPC.
 	NetworkServiceGetBillingPortalProcedure = "/teletype.v1.NetworkService/GetBillingPortal"
+	// NetworkServiceGetBackupsProcedure is the fully-qualified name of the NetworkService's GetBackups
+	// RPC.
+	NetworkServiceGetBackupsProcedure = "/teletype.v1.NetworkService/GetBackups"
+	// NetworkServiceEnableBackupsProcedure is the fully-qualified name of the NetworkService's
+	// EnableBackups RPC.
+	NetworkServiceEnableBackupsProcedure = "/teletype.v1.NetworkService/EnableBackups"
+	// NetworkServiceDisableBackupsProcedure is the fully-qualified name of the NetworkService's
+	// DisableBackups RPC.
+	NetworkServiceDisableBackupsProcedure = "/teletype.v1.NetworkService/DisableBackups"
+	// NetworkServiceBackUpNowProcedure is the fully-qualified name of the NetworkService's BackUpNow
+	// RPC.
+	NetworkServiceBackUpNowProcedure = "/teletype.v1.NetworkService/BackUpNow"
+	// NetworkServiceRestoreBackupProcedure is the fully-qualified name of the NetworkService's
+	// RestoreBackup RPC.
+	NetworkServiceRestoreBackupProcedure = "/teletype.v1.NetworkService/RestoreBackup"
 )
 
 // NetworkServiceClient is a client for the teletype.v1.NetworkService service.
@@ -79,6 +94,18 @@ type NetworkServiceClient interface {
 	// GetBillingPortal returns a link to the network's billing portal: invoices, payment
 	// method, cancelling.
 	GetBillingPortal(context.Context, *connect.Request[v1.GetBillingPortalRequest]) (*connect.Response[v1.GetBillingPortalResponse], error)
+	// GetBackups reports the network's encrypted backups on the relay's control plane.
+	GetBackups(context.Context, *connect.Request[v1.GetBackupsRequest]) (*connect.Response[v1.GetBackupsResponse], error)
+	// EnableBackups turns backups on: with no recovery code, it makes one (returned once,
+	// never stored by the cloud); with one, this node joins the network's backups.
+	EnableBackups(context.Context, *connect.Request[v1.EnableBackupsRequest]) (*connect.Response[v1.EnableBackupsResponse], error)
+	// DisableBackups turns backups off for the whole network and deletes them.
+	DisableBackups(context.Context, *connect.Request[v1.DisableBackupsRequest]) (*connect.Response[v1.DisableBackupsResponse], error)
+	// BackUpNow takes and uploads a snapshot now.
+	BackUpNow(context.Context, *connect.Request[v1.BackUpNowRequest]) (*connect.Response[v1.BackUpNowResponse], error)
+	// RestoreBackup downloads the backups a recovery code opens and adds their entries
+	// to this node's knowledge base. Needs no member node: the code is enough.
+	RestoreBackup(context.Context, *connect.Request[v1.RestoreBackupRequest]) (*connect.Response[v1.RestoreBackupResponse], error)
 }
 
 // NewNetworkServiceClient constructs a client for the teletype.v1.NetworkService service. By
@@ -142,6 +169,37 @@ func NewNetworkServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(networkServiceMethods.ByName("GetBillingPortal")),
 			connect.WithClientOptions(opts...),
 		),
+		getBackups: connect.NewClient[v1.GetBackupsRequest, v1.GetBackupsResponse](
+			httpClient,
+			baseURL+NetworkServiceGetBackupsProcedure,
+			connect.WithSchema(networkServiceMethods.ByName("GetBackups")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		enableBackups: connect.NewClient[v1.EnableBackupsRequest, v1.EnableBackupsResponse](
+			httpClient,
+			baseURL+NetworkServiceEnableBackupsProcedure,
+			connect.WithSchema(networkServiceMethods.ByName("EnableBackups")),
+			connect.WithClientOptions(opts...),
+		),
+		disableBackups: connect.NewClient[v1.DisableBackupsRequest, v1.DisableBackupsResponse](
+			httpClient,
+			baseURL+NetworkServiceDisableBackupsProcedure,
+			connect.WithSchema(networkServiceMethods.ByName("DisableBackups")),
+			connect.WithClientOptions(opts...),
+		),
+		backUpNow: connect.NewClient[v1.BackUpNowRequest, v1.BackUpNowResponse](
+			httpClient,
+			baseURL+NetworkServiceBackUpNowProcedure,
+			connect.WithSchema(networkServiceMethods.ByName("BackUpNow")),
+			connect.WithClientOptions(opts...),
+		),
+		restoreBackup: connect.NewClient[v1.RestoreBackupRequest, v1.RestoreBackupResponse](
+			httpClient,
+			baseURL+NetworkServiceRestoreBackupProcedure,
+			connect.WithSchema(networkServiceMethods.ByName("RestoreBackup")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -155,6 +213,11 @@ type networkServiceClient struct {
 	releaseRelaySeat *connect.Client[v1.ReleaseRelaySeatRequest, v1.ReleaseRelaySeatResponse]
 	buyRelaySeats    *connect.Client[v1.BuyRelaySeatsRequest, v1.BuyRelaySeatsResponse]
 	getBillingPortal *connect.Client[v1.GetBillingPortalRequest, v1.GetBillingPortalResponse]
+	getBackups       *connect.Client[v1.GetBackupsRequest, v1.GetBackupsResponse]
+	enableBackups    *connect.Client[v1.EnableBackupsRequest, v1.EnableBackupsResponse]
+	disableBackups   *connect.Client[v1.DisableBackupsRequest, v1.DisableBackupsResponse]
+	backUpNow        *connect.Client[v1.BackUpNowRequest, v1.BackUpNowResponse]
+	restoreBackup    *connect.Client[v1.RestoreBackupRequest, v1.RestoreBackupResponse]
 }
 
 // GetNetwork calls teletype.v1.NetworkService.GetNetwork.
@@ -197,6 +260,31 @@ func (c *networkServiceClient) GetBillingPortal(ctx context.Context, req *connec
 	return c.getBillingPortal.CallUnary(ctx, req)
 }
 
+// GetBackups calls teletype.v1.NetworkService.GetBackups.
+func (c *networkServiceClient) GetBackups(ctx context.Context, req *connect.Request[v1.GetBackupsRequest]) (*connect.Response[v1.GetBackupsResponse], error) {
+	return c.getBackups.CallUnary(ctx, req)
+}
+
+// EnableBackups calls teletype.v1.NetworkService.EnableBackups.
+func (c *networkServiceClient) EnableBackups(ctx context.Context, req *connect.Request[v1.EnableBackupsRequest]) (*connect.Response[v1.EnableBackupsResponse], error) {
+	return c.enableBackups.CallUnary(ctx, req)
+}
+
+// DisableBackups calls teletype.v1.NetworkService.DisableBackups.
+func (c *networkServiceClient) DisableBackups(ctx context.Context, req *connect.Request[v1.DisableBackupsRequest]) (*connect.Response[v1.DisableBackupsResponse], error) {
+	return c.disableBackups.CallUnary(ctx, req)
+}
+
+// BackUpNow calls teletype.v1.NetworkService.BackUpNow.
+func (c *networkServiceClient) BackUpNow(ctx context.Context, req *connect.Request[v1.BackUpNowRequest]) (*connect.Response[v1.BackUpNowResponse], error) {
+	return c.backUpNow.CallUnary(ctx, req)
+}
+
+// RestoreBackup calls teletype.v1.NetworkService.RestoreBackup.
+func (c *networkServiceClient) RestoreBackup(ctx context.Context, req *connect.Request[v1.RestoreBackupRequest]) (*connect.Response[v1.RestoreBackupResponse], error) {
+	return c.restoreBackup.CallUnary(ctx, req)
+}
+
 // NetworkServiceHandler is an implementation of the teletype.v1.NetworkService service.
 type NetworkServiceHandler interface {
 	GetNetwork(context.Context, *connect.Request[v1.GetNetworkRequest]) (*connect.Response[v1.GetNetworkResponse], error)
@@ -219,6 +307,18 @@ type NetworkServiceHandler interface {
 	// GetBillingPortal returns a link to the network's billing portal: invoices, payment
 	// method, cancelling.
 	GetBillingPortal(context.Context, *connect.Request[v1.GetBillingPortalRequest]) (*connect.Response[v1.GetBillingPortalResponse], error)
+	// GetBackups reports the network's encrypted backups on the relay's control plane.
+	GetBackups(context.Context, *connect.Request[v1.GetBackupsRequest]) (*connect.Response[v1.GetBackupsResponse], error)
+	// EnableBackups turns backups on: with no recovery code, it makes one (returned once,
+	// never stored by the cloud); with one, this node joins the network's backups.
+	EnableBackups(context.Context, *connect.Request[v1.EnableBackupsRequest]) (*connect.Response[v1.EnableBackupsResponse], error)
+	// DisableBackups turns backups off for the whole network and deletes them.
+	DisableBackups(context.Context, *connect.Request[v1.DisableBackupsRequest]) (*connect.Response[v1.DisableBackupsResponse], error)
+	// BackUpNow takes and uploads a snapshot now.
+	BackUpNow(context.Context, *connect.Request[v1.BackUpNowRequest]) (*connect.Response[v1.BackUpNowResponse], error)
+	// RestoreBackup downloads the backups a recovery code opens and adds their entries
+	// to this node's knowledge base. Needs no member node: the code is enough.
+	RestoreBackup(context.Context, *connect.Request[v1.RestoreBackupRequest]) (*connect.Response[v1.RestoreBackupResponse], error)
 }
 
 // NewNetworkServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -278,6 +378,37 @@ func NewNetworkServiceHandler(svc NetworkServiceHandler, opts ...connect.Handler
 		connect.WithSchema(networkServiceMethods.ByName("GetBillingPortal")),
 		connect.WithHandlerOptions(opts...),
 	)
+	networkServiceGetBackupsHandler := connect.NewUnaryHandler(
+		NetworkServiceGetBackupsProcedure,
+		svc.GetBackups,
+		connect.WithSchema(networkServiceMethods.ByName("GetBackups")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	networkServiceEnableBackupsHandler := connect.NewUnaryHandler(
+		NetworkServiceEnableBackupsProcedure,
+		svc.EnableBackups,
+		connect.WithSchema(networkServiceMethods.ByName("EnableBackups")),
+		connect.WithHandlerOptions(opts...),
+	)
+	networkServiceDisableBackupsHandler := connect.NewUnaryHandler(
+		NetworkServiceDisableBackupsProcedure,
+		svc.DisableBackups,
+		connect.WithSchema(networkServiceMethods.ByName("DisableBackups")),
+		connect.WithHandlerOptions(opts...),
+	)
+	networkServiceBackUpNowHandler := connect.NewUnaryHandler(
+		NetworkServiceBackUpNowProcedure,
+		svc.BackUpNow,
+		connect.WithSchema(networkServiceMethods.ByName("BackUpNow")),
+		connect.WithHandlerOptions(opts...),
+	)
+	networkServiceRestoreBackupHandler := connect.NewUnaryHandler(
+		NetworkServiceRestoreBackupProcedure,
+		svc.RestoreBackup,
+		connect.WithSchema(networkServiceMethods.ByName("RestoreBackup")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/teletype.v1.NetworkService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case NetworkServiceGetNetworkProcedure:
@@ -296,6 +427,16 @@ func NewNetworkServiceHandler(svc NetworkServiceHandler, opts ...connect.Handler
 			networkServiceBuyRelaySeatsHandler.ServeHTTP(w, r)
 		case NetworkServiceGetBillingPortalProcedure:
 			networkServiceGetBillingPortalHandler.ServeHTTP(w, r)
+		case NetworkServiceGetBackupsProcedure:
+			networkServiceGetBackupsHandler.ServeHTTP(w, r)
+		case NetworkServiceEnableBackupsProcedure:
+			networkServiceEnableBackupsHandler.ServeHTTP(w, r)
+		case NetworkServiceDisableBackupsProcedure:
+			networkServiceDisableBackupsHandler.ServeHTTP(w, r)
+		case NetworkServiceBackUpNowProcedure:
+			networkServiceBackUpNowHandler.ServeHTTP(w, r)
+		case NetworkServiceRestoreBackupProcedure:
+			networkServiceRestoreBackupHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -335,4 +476,24 @@ func (UnimplementedNetworkServiceHandler) BuyRelaySeats(context.Context, *connec
 
 func (UnimplementedNetworkServiceHandler) GetBillingPortal(context.Context, *connect.Request[v1.GetBillingPortalRequest]) (*connect.Response[v1.GetBillingPortalResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("teletype.v1.NetworkService.GetBillingPortal is not implemented"))
+}
+
+func (UnimplementedNetworkServiceHandler) GetBackups(context.Context, *connect.Request[v1.GetBackupsRequest]) (*connect.Response[v1.GetBackupsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("teletype.v1.NetworkService.GetBackups is not implemented"))
+}
+
+func (UnimplementedNetworkServiceHandler) EnableBackups(context.Context, *connect.Request[v1.EnableBackupsRequest]) (*connect.Response[v1.EnableBackupsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("teletype.v1.NetworkService.EnableBackups is not implemented"))
+}
+
+func (UnimplementedNetworkServiceHandler) DisableBackups(context.Context, *connect.Request[v1.DisableBackupsRequest]) (*connect.Response[v1.DisableBackupsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("teletype.v1.NetworkService.DisableBackups is not implemented"))
+}
+
+func (UnimplementedNetworkServiceHandler) BackUpNow(context.Context, *connect.Request[v1.BackUpNowRequest]) (*connect.Response[v1.BackUpNowResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("teletype.v1.NetworkService.BackUpNow is not implemented"))
+}
+
+func (UnimplementedNetworkServiceHandler) RestoreBackup(context.Context, *connect.Request[v1.RestoreBackupRequest]) (*connect.Response[v1.RestoreBackupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("teletype.v1.NetworkService.RestoreBackup is not implemented"))
 }

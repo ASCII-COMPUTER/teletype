@@ -24,6 +24,23 @@ export interface Entitlement {
   updatedAt: number;
 }
 
+export interface VaultRow {
+  networkId: string;
+  vaultId: string;
+  /** Hex SHA-256 of the restore token. */
+  authHash: string;
+  createdAt: number;
+}
+
+export interface BackupRow {
+  name: string;
+  size: number;
+  createdAt: number;
+  node: string;
+  entries: number;
+  digest: string;
+}
+
 export interface Store {
   network(id: string): Promise<NetworkRow | null>;
   /** Creates the network unless it exists. */
@@ -37,6 +54,38 @@ export interface Store {
   deleteSeats(networkId: string, nodes: string[]): Promise<void>;
   entitlement(networkId: string): Promise<Entitlement | null>;
   putEntitlement(networkId: string, e: Entitlement): Promise<void>;
+  vault(networkId: string): Promise<VaultRow | null>;
+  vaultById(vaultId: string): Promise<VaultRow | null>;
+  /** Sets the network's vault, replacing any other (and its backup rows). */
+  putVault(row: VaultRow): Promise<void>;
+  /** Removes the network's vault and its backup rows. */
+  deleteVault(networkId: string): Promise<void>;
+  /** Newest first. */
+  backups(vaultId: string): Promise<BackupRow[]>;
+  putBackup(vaultId: string, row: BackupRow): Promise<void>;
+  deleteBackups(vaultId: string, names: string[]): Promise<void>;
+}
+
+/** Where backup objects live: R2 in production. */
+export interface Blobs {
+  put(key: string, data: Uint8Array): Promise<void>;
+  /** The object's bytes as a stream, or null. */
+  get(key: string): Promise<ReadableStream<Uint8Array> | null>;
+  delete(keys: string[]): Promise<void>;
+}
+
+export class MemoryBlobs implements Blobs {
+  objects = new Map<string, Uint8Array>();
+  async put(key: string, data: Uint8Array) {
+    this.objects.set(key, data.slice());
+  }
+  async get(key: string) {
+    const b = this.objects.get(key);
+    return b ? new Blob([b]).stream() : null;
+  }
+  async delete(keys: string[]) {
+    for (const k of keys) this.objects.delete(k);
+  }
 }
 
 export class MemoryStore implements Store {
@@ -83,5 +132,38 @@ export class MemoryStore implements Store {
   }
   async putEntitlement(networkId: string, e: Entitlement) {
     this.entitlements.set(networkId, { ...e });
+  }
+  vaults = new Map<string, VaultRow>();
+  backupsBy = new Map<string, Map<string, BackupRow>>();
+  async vault(networkId: string) {
+    const v = this.vaults.get(networkId);
+    return v ? { ...v } : null;
+  }
+  async vaultById(vaultId: string) {
+    const v = [...this.vaults.values()].find((x) => x.vaultId === vaultId);
+    return v ? { ...v } : null;
+  }
+  async putVault(row: VaultRow) {
+    const old = this.vaults.get(row.networkId);
+    if (old && old.vaultId !== row.vaultId) this.backupsBy.delete(old.vaultId);
+    this.vaults.set(row.networkId, { ...row });
+  }
+  async deleteVault(networkId: string) {
+    const old = this.vaults.get(networkId);
+    if (old) this.backupsBy.delete(old.vaultId);
+    this.vaults.delete(networkId);
+  }
+  async backups(vaultId: string) {
+    return [...(this.backupsBy.get(vaultId)?.values() ?? [])]
+      .map((b) => ({ ...b }))
+      .sort((a, b) => b.createdAt - a.createdAt || (a.name < b.name ? 1 : -1));
+  }
+  async putBackup(vaultId: string, row: BackupRow) {
+    const m = this.backupsBy.get(vaultId) ?? new Map<string, BackupRow>();
+    m.set(row.name, { ...row });
+    this.backupsBy.set(vaultId, m);
+  }
+  async deleteBackups(vaultId: string, names: string[]) {
+    for (const n of names) this.backupsBy.get(vaultId)?.delete(n);
   }
 }

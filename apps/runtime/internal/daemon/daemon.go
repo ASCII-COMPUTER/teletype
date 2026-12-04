@@ -10,12 +10,15 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"slices"
 	"time"
 
 	"github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1/teletypev1connect"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/agent"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/api"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/backup"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/cloud"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/config"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/harness"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/identity"
@@ -180,7 +183,19 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 
 	nodeSvc := &api.NodeService{ID: ident.ID(), Name: cfg.Name, StartedAt: time.Now()}
 	knowledgeSvc := &api.KnowledgeService{Store: store, OnAppend: peers.NotifyPeers}
-	networkSvc := &api.NetworkService{Peers: peers, State: state}
+	// Encrypted backups of the KB on the hosted relay's control plane, when turned on.
+	backups := &backup.Service{
+		KeyPath:   filepath.Join(cfg.DataDir, backup.KeyFile),
+		Store:     store,
+		NetworkID: state.ID,
+		Cloud: func() *cloud.Client {
+			c, _ := peers.Cloud()
+			return c
+		},
+		Log: log.With("component", "backup"),
+	}
+	go backups.Run(ctx)
+	networkSvc := &api.NetworkService{Peers: peers, State: state, Backups: backups}
 	agentSvc := &api.AgentService{Agents: agents, Self: ident.ID(), SelfName: cfg.Name, Peers: peers}
 	surfaceSvc := &api.SurfaceService{
 		Registry:      surfaces,

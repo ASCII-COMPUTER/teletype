@@ -338,3 +338,8 @@ button.small { padding: 4px 10px; font-size: 0.8rem; flex: none; }
 .relay-plan { margin-top: 4px; }
 .relay-billing { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
 .relay-billing input { width: 5em; }
+.backups { margin-top: 2px; }
+.backups .relay-billing input { width: auto; flex: 1; }
+.recovery-code { display: grid; gap: 8px; padding: 10px; margin: 6px 0; border: 1px solid var(--border); border-radius: 6px; }
+.recovery-code code { font-size: 13px; user-select: all; }
+.recovery-code .row { display: flex; gap: 10px; align-items: center; }

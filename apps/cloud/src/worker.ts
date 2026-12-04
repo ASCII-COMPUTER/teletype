@@ -1,7 +1,8 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 
 import { type Admission, Cloud } from "./api.ts";
-import { D1Store } from "./d1.ts";
+import type { BackupConfig } from "./backups.ts";
+import { D1Store, R2Blobs } from "./d1.ts";
 import { Polar } from "./polar.ts";
 
 export interface Env {
@@ -14,6 +15,12 @@ export interface Env {
   POLAR_PRODUCT_ID?: string;
   POLAR_WEBHOOK_SECRET?: string;
   POLAR_SUCCESS_URL?: string;
+  /** Encrypted backups: on when the bucket is bound. */
+  BACKUPS?: R2Bucket;
+  BACKUP_KEEP?: string;
+  BACKUP_QUOTA_MB?: string;
+  BACKUP_MAX_MB?: string;
+  BACKUP_MIN_INTERVAL_MINUTES?: string;
 }
 
 // Not exported: every export of a Worker's main module must be an entrypoint.
@@ -30,12 +37,27 @@ function polar(env: Env): Polar | undefined {
   });
 }
 
+const num = (v: string | undefined, d: number) => (v !== undefined && /^\d+$/.test(v) ? Number(v) : d);
+
+function backups(env: Env): BackupConfig | undefined {
+  if (!env.BACKUPS) return undefined;
+  const mb = 1_000_000;
+  return {
+    blobs: new R2Blobs(env.BACKUPS),
+    keep: Math.max(1, num(env.BACKUP_KEEP, 14)),
+    quotaBytes: num(env.BACKUP_QUOTA_MB, 100) * mb,
+    // A Worker buffers an upload to check its signature; keep that well under its memory.
+    maxBytes: Math.min(num(env.BACKUP_MAX_MB, 25), 50) * mb,
+    minIntervalSeconds: num(env.BACKUP_MIN_INTERVAL_MINUTES, 10) * 60,
+  };
+}
+
 function cloud(env: Env): Cloud {
-  const num = (v: string | undefined, d: number) => (v !== undefined && /^\d+$/.test(v) ? Number(v) : d);
   return new Cloud(new D1Store(env.DB), {
     freeRelayNodes: num(env.FREE_RELAY_NODES, 2),
     seatIdleDays: num(env.SEAT_IDLE_DAYS, 30),
     polar: polar(env),
+    backups: backups(env),
   });
 }
 

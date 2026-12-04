@@ -1,7 +1,7 @@
 // The Store on D1 (schema in migrations/).
 
 import type { Fact, FactKind } from "./membership.ts";
-import type { Entitlement, NetworkRow, SeatRow, Store } from "./store.ts";
+import type { BackupRow, Blobs, Entitlement, NetworkRow, SeatRow, Store, VaultRow } from "./store.ts";
 
 export class D1Store implements Store {
   private readonly db: D1Database;
@@ -91,5 +91,91 @@ export class D1Store implements Store {
       )
       .bind(networkId, e.plan, e.status, e.relayNodes, e.source ?? null, e.ref ?? null, e.updatedAt)
       .run();
+  }
+
+  private static vaultRow(r: { network_id: string; vault_id: string; auth_hash: string; created_at: number } | null): VaultRow | null {
+    return r ? { networkId: r.network_id, vaultId: r.vault_id, authHash: r.auth_hash, createdAt: r.created_at } : null;
+  }
+
+  async vault(networkId: string): Promise<VaultRow | null> {
+    return D1Store.vaultRow(
+      await this.db
+        .prepare("SELECT network_id, vault_id, auth_hash, created_at FROM vaults WHERE network_id = ?")
+        .bind(networkId)
+        .first(),
+    );
+  }
+
+  async vaultById(vaultId: string): Promise<VaultRow | null> {
+    return D1Store.vaultRow(
+      await this.db
+        .prepare("SELECT network_id, vault_id, auth_hash, created_at FROM vaults WHERE vault_id = ?")
+        .bind(vaultId)
+        .first(),
+    );
+  }
+
+  async putVault(row: VaultRow): Promise<void> {
+    await this.db.batch([
+      this.db
+        .prepare("DELETE FROM backups WHERE vault_id IN (SELECT vault_id FROM vaults WHERE network_id = ? AND vault_id <> ?)")
+        .bind(row.networkId, row.vaultId),
+      this.db
+        .prepare(
+          "INSERT INTO vaults (network_id, vault_id, auth_hash, created_at) VALUES (?, ?, ?, ?) " +
+            "ON CONFLICT (network_id) DO UPDATE SET vault_id = excluded.vault_id, auth_hash = excluded.auth_hash, created_at = excluded.created_at",
+        )
+        .bind(row.networkId, row.vaultId, row.authHash, row.createdAt),
+    ]);
+  }
+
+  async deleteVault(networkId: string): Promise<void> {
+    await this.db.batch([
+      this.db.prepare("DELETE FROM backups WHERE vault_id IN (SELECT vault_id FROM vaults WHERE network_id = ?)").bind(networkId),
+      this.db.prepare("DELETE FROM vaults WHERE network_id = ?").bind(networkId),
+    ]);
+  }
+
+  async backups(vaultId: string): Promise<BackupRow[]> {
+    const { results } = await this.db
+      .prepare("SELECT name, size, created_at, node_id, entries, digest FROM backups WHERE vault_id = ? ORDER BY created_at DESC, name DESC")
+      .bind(vaultId)
+      .all<{ name: string; size: number; created_at: number; node_id: string; entries: number; digest: string }>();
+    return results.map((r) => ({ name: r.name, size: r.size, createdAt: r.created_at, node: r.node_id, entries: r.entries, digest: r.digest }));
+  }
+
+  async putBackup(vaultId: string, row: BackupRow): Promise<void> {
+    await this.db
+      .prepare("INSERT OR REPLACE INTO backups (vault_id, name, size, created_at, node_id, entries, digest) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .bind(vaultId, row.name, row.size, row.createdAt, row.node, row.entries, row.digest)
+      .run();
+  }
+
+  async deleteBackups(vaultId: string, names: string[]): Promise<void> {
+    if (names.length === 0) return;
+    const stmt = this.db.prepare("DELETE FROM backups WHERE vault_id = ? AND name = ?");
+    await this.db.batch(names.map((n) => stmt.bind(vaultId, n)));
+  }
+}
+
+/** Blobs in an R2 bucket. */
+export class R2Blobs implements Blobs {
+  private readonly bucket: R2Bucket;
+
+  constructor(bucket: R2Bucket) {
+    this.bucket = bucket;
+  }
+
+  async put(key: string, data: Uint8Array): Promise<void> {
+    await this.bucket.put(key, data);
+  }
+
+  async get(key: string): Promise<ReadableStream<Uint8Array> | null> {
+    const obj = await this.bucket.get(key);
+    return obj ? (obj.body as ReadableStream<Uint8Array>) : null;
+  }
+
+  async delete(keys: string[]): Promise<void> {
+    for (let i = 0; i < keys.length; i += 1000) await this.bucket.delete(keys.slice(i, i + 1000));
   }
 }

@@ -31,7 +31,10 @@ type Registrar struct {
 
 	kick chan struct{}
 
-	mu       sync.Mutex
+	mu sync.Mutex
+	// force asks the next pass to send even if nothing changed. It is separate from
+	// digest so a Force during a registration in flight isn't undone when it finishes.
+	force    bool
 	digest   string
 	at       time.Time
 	lastErr  error
@@ -59,7 +62,7 @@ func (r *Registrar) Kick() {
 // cloud doesn't know this node).
 func (r *Registrar) Force() {
 	r.mu.Lock()
-	r.digest = ""
+	r.force = true
 	r.mu.Unlock()
 	r.Kick()
 }
@@ -134,7 +137,9 @@ func (r *Registrar) once(ctx context.Context, interval time.Duration) error {
 	}
 	digest := Digest(entries)
 	r.mu.Lock()
-	fresh := r.digest == digest && time.Since(r.at) < interval
+	fresh := !r.force && r.digest == digest && time.Since(r.at) < interval
+	forced := r.force
+	r.force = false
 	r.mu.Unlock()
 	if fresh {
 		return nil
@@ -153,6 +158,8 @@ func (r *Registrar) once(ctx context.Context, interval time.Duration) error {
 	r.noCloud = false
 	if err != nil {
 		r.lastErr = err
+		// Try again next time even if nothing changes.
+		r.force = r.force || forced
 		return err
 	}
 	r.digest, r.at, r.lastErr, r.lastSeen = digest, time.Now(), nil, reg

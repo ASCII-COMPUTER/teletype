@@ -12,6 +12,7 @@ import (
 
 	teletypev1 "github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1"
 	"github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1/teletypev1connect"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/backup"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/cloud"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/identity"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/network"
@@ -22,6 +23,8 @@ import (
 type NetworkService struct {
 	Peers *peer.Manager
 	State *network.State
+	// Backups may be nil (backups are then unavailable).
+	Backups *backup.Service
 }
 
 var _ teletypev1connect.NetworkServiceHandler = (*NetworkService)(nil)
@@ -242,4 +245,141 @@ func billingError(err error, reg *cloud.Registrar) error {
 		return connect.NewError(connect.CodeInvalidArgument, ce)
 	}
 	return connect.NewError(connect.CodeUnavailable, ce)
+}
+
+// GetBackups reports the network's encrypted backups.
+func (s *NetworkService) GetBackups(ctx context.Context, _ *connect.Request[teletypev1.GetBackupsRequest]) (*connect.Response[teletypev1.GetBackupsResponse], error) {
+	if s.Backups == nil {
+		return connect.NewResponse(&teletypev1.GetBackupsResponse{}), nil
+	}
+	st, err := s.Backups.Status(ctx)
+	if err != nil {
+		return nil, s.backupError(err)
+	}
+	res := &teletypev1.GetBackupsResponse{Available: st.Available, ThisNode: st.ThisNode}
+	if st.LastErr != nil {
+		res.LastError = st.LastErr.Error()
+	}
+	if c := st.Cloud; c != nil {
+		res.Enabled = c.VaultID != ""
+		res.Keep = uint32(max(c.Keep, 0))
+		res.QuotaBytes = uint64(max(c.QuotaBytes, 0))
+		res.UsedBytes = uint64(max(c.UsedBytes, 0))
+		names := s.memberNames(ctx)
+		for _, b := range c.Backups {
+			res.Backups = append(res.Backups, backupToProto(b, names))
+		}
+	}
+	return connect.NewResponse(res), nil
+}
+
+// EnableBackups turns backups on, making a recovery code or joining with one.
+func (s *NetworkService) EnableBackups(ctx context.Context, req *connect.Request[teletypev1.EnableBackupsRequest]) (*connect.Response[teletypev1.EnableBackupsResponse], error) {
+	if s.Backups == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("backups aren't available on this node"))
+	}
+	code, err := s.Backups.Enable(ctx, req.Msg.GetRecoveryCode(), req.Msg.GetReplace())
+	if err != nil {
+		return nil, s.backupError(err)
+	}
+	return connect.NewResponse(&teletypev1.EnableBackupsResponse{RecoveryCode: code}), nil
+}
+
+// DisableBackups turns backups off for the network and deletes them.
+func (s *NetworkService) DisableBackups(ctx context.Context, _ *connect.Request[teletypev1.DisableBackupsRequest]) (*connect.Response[teletypev1.DisableBackupsResponse], error) {
+	if s.Backups == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("backups aren't available on this node"))
+	}
+	if err := s.Backups.Disable(ctx); err != nil {
+		return nil, s.backupError(err)
+	}
+	return connect.NewResponse(&teletypev1.DisableBackupsResponse{}), nil
+}
+
+// BackUpNow takes and uploads a snapshot.
+func (s *NetworkService) BackUpNow(ctx context.Context, _ *connect.Request[teletypev1.BackUpNowRequest]) (*connect.Response[teletypev1.BackUpNowResponse], error) {
+	if s.Backups == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("backups aren't available on this node"))
+	}
+	info, err := s.Backups.BackUpNow(ctx)
+	if err != nil {
+		return nil, s.backupError(err)
+	}
+	return connect.NewResponse(&teletypev1.BackUpNowResponse{Backup: backupToProto(*info, s.memberNames(ctx))}), nil
+}
+
+// RestoreBackup adds the entries of the backups a recovery code opens to this node's KB.
+func (s *NetworkService) RestoreBackup(ctx context.Context, req *connect.Request[teletypev1.RestoreBackupRequest]) (*connect.Response[teletypev1.RestoreBackupResponse], error) {
+	if s.Backups == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("backups aren't available on this node"))
+	}
+	relay := req.Msg.GetRelayUrl()
+	if relay == "" {
+		relay = s.Peers.RelayURL()
+	}
+	if relay == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("which relay has the backups? This node has none set; pass its URL"))
+	}
+	res, err := backup.Restore(ctx, s.Backups.Store, relay, req.Msg.GetRecoveryCode(), s.State.ID())
+	if err != nil {
+		return nil, s.backupError(err)
+	}
+	if res.New > 0 {
+		s.Peers.NotifyPeers()
+	}
+	return connect.NewResponse(&teletypev1.RestoreBackupResponse{
+		Snapshots:  uint32(res.Snapshots),
+		Entries:    uint64(max(res.Entries, 0)),
+		NewEntries: uint64(max(res.New, 0)),
+		NetworkId:  res.NetworkID,
+	}), nil
+}
+
+func (s *NetworkService) memberNames(ctx context.Context) map[string]string {
+	names := map[string]string{}
+	if mem, err := s.Peers.Membership(ctx); err == nil {
+		for id, m := range mem.Members {
+			names[id.String()] = m.Name
+		}
+	}
+	return names
+}
+
+func backupToProto(b cloud.BackupInfo, names map[string]string) *teletypev1.Backup {
+	return &teletypev1.Backup{
+		Name:      b.Name,
+		CreatedAt: timestamppb.New(time.Unix(b.CreatedAt, 0)),
+		Size:      uint64(max(b.Size, 0)),
+		NodeId:    b.Node,
+		NodeName:  names[b.Node],
+		Entries:   uint64(max(b.Entries, 0)),
+	}
+}
+
+// backupError turns backup errors into API errors.
+func (s *NetworkService) backupError(err error) error {
+	switch {
+	case errors.Is(err, backup.ErrBadCode):
+		return connect.NewError(connect.CodeInvalidArgument, err)
+	case errors.Is(err, backup.ErrNoRelay), errors.Is(err, backup.ErrNoNet), errors.Is(err, backup.ErrNoCloud),
+		errors.Is(err, backup.ErrOff), errors.Is(err, backup.ErrOtherNetwork), errors.Is(err, backup.ErrNotOurs):
+		return connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	var ce *cloud.Error
+	if errors.As(err, &ce) {
+		switch ce.Code {
+		case "vault_exists", "vault_taken", "vault_mismatch", "no_vault", "too_large":
+			return connect.NewError(connect.CodeFailedPrecondition, ce)
+		case "too_soon":
+			return connect.NewError(connect.CodeResourceExhausted, ce)
+		case "unknown_network", "not_a_member":
+			_, reg := s.Peers.Cloud()
+			return billingError(err, reg)
+		}
+		if ce.Status == 400 {
+			return connect.NewError(connect.CodeInvalidArgument, ce)
+		}
+		return connect.NewError(connect.CodeUnavailable, ce)
+	}
+	return connect.NewError(connect.CodeUnavailable, err)
 }

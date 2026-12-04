@@ -6,13 +6,15 @@ import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegen
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { Entry } from "./knowledge_pb.ts";
+import { file_teletype_v1_knowledge } from "./knowledge_pb.ts";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file teletype/v1/network.proto.
  */
 export const file_teletype_v1_network: GenFile = /*@__PURE__*/
-  fileDesc("Chl0ZWxldHlwZS92MS9uZXR3b3JrLnByb3RvEgt0ZWxldHlwZS52MSJtCgpQZWVyU3RhdHVzEg4KBm9ubGluZRgBIAEoCBIMCgRhZGRyGAIgASgJEi0KCWxhc3Rfc2VlbhgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKbGFzdF9lcnJvchgEIAEoCSKqAQoGTWVtYmVyEg8KB25vZGVfaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVhZGRycxgDIAMoCRIPCgdpc19zZWxmGAQgASgIEhIKCmlzX2ZvdW5kZXIYBSABKAgSJwoGc3RhdHVzGAYgASgLMhcudGVsZXR5cGUudjEuUGVlclN0YXR1cxIOCgZyZWxheXMYByADKAkSFAoMY2FwYWJpbGl0aWVzGAggAygJIhMKEUdldE5ldHdvcmtSZXF1ZXN0Ip0BChJHZXROZXR3b3JrUmVzcG9uc2USEgoKbmV0d29ya19pZBgBIAEoCRIMCgRzZWxmGAIgASgJEiQKB21lbWJlcnMYAyADKAsyEy50ZWxldHlwZS52MS5NZW1iZXISEQoJcmVsYXlfdXJsGAQgASgJEhcKD3JlbGF5X2Nvbm5lY3RlZBgFIAEoCBITCgtyZWxheV9lcnJvchgGIAEoCSIqChNDcmVhdGVJbnZpdGVSZXF1ZXN0EhMKC3R0bF9zZWNvbmRzGAEgASgNIlQKFENyZWF0ZUludml0ZVJlc3BvbnNlEgwKBGNvZGUYASABKAkSLgoKZXhwaXJlc19hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiIgoSSm9pbk5ldHdvcmtSZXF1ZXN0EgwKBGNvZGUYASABKAkiOgoTSm9pbk5ldHdvcmtSZXNwb25zZRISCgpuZXR3b3JrX2lkGAEgASgJEg8KB2ludml0ZXIYAiABKAkiEAoOU3luY05vd1JlcXVlc3QiMwoPU3luY05vd1Jlc3BvbnNlEhAKCGluZ2VzdGVkGAEgASgNEg4KBmVycm9ycxgCIAMoCSIQCg5HZXRQbGFuUmVxdWVzdCKKAwoPR2V0UGxhblJlc3BvbnNlEg4KBmhvc3RlZBgBIAEoCBIRCglyZWxheV91cmwYAiABKAkSDAoEcGxhbhgDIAEoCRIOCgZzdGF0dXMYBCABKAkSGAoQcmVsYXlfbm9kZXNfZnJlZRgFIAEoDRIYChByZWxheV9ub2Rlc19wYWlkGAYgASgNEhsKE3JlbGF5X25vZGVzX2FsbG93ZWQYByABKA0SGAoQcmVsYXlfbm9kZXNfdXNlZBgIIAEoDRIlCgVzZWF0cxgJIAMoCzIWLnRlbGV0eXBlLnYxLlJlbGF5U2VhdBIWCg5zZWF0X2lkbGVfZGF5cxgKIAEoDRISCgpyZWxheV9yb2xlGAsgASgJEjEKDXJlZ2lzdGVyZWRfYXQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhYKDnJlZ2lzdGVyX2Vycm9yGA0gASgJEhkKEWJpbGxpbmdfYXZhaWxhYmxlGA4gASgIEhIKCnN1YnNjcmliZWQYDyABKAgilAEKCVJlbGF5U2VhdBIPCgdub2RlX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSKQoFc2luY2UYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCWxhc3Rfc2VlbhgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGYWN0aXZlGAUgASgIIioKF1JlbGVhc2VSZWxheVNlYXRSZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkiGgoYUmVsZWFzZVJlbGF5U2VhdFJlc3BvbnNlIioKFEJ1eVJlbGF5U2VhdHNSZXF1ZXN0EhIKCnBhaWRfc2VhdHMYASABKA0iPgoVQnV5UmVsYXlTZWF0c1Jlc3BvbnNlEhQKDGNoZWNrb3V0X3VybBgBIAEoCRIPCgdjaGFuZ2VkGAIgASgIIi0KF0dldEJpbGxpbmdQb3J0YWxSZXF1ZXN0EhIKCnJldHVybl91cmwYASABKAkiJwoYR2V0QmlsbGluZ1BvcnRhbFJlc3BvbnNlEgsKA3VybBgBIAEoCTK2BQoOTmV0d29ya1NlcnZpY2USUgoKR2V0TmV0d29yaxIeLnRlbGV0eXBlLnYxLkdldE5ldHdvcmtSZXF1ZXN0Gh8udGVsZXR5cGUudjEuR2V0TmV0d29ya1Jlc3BvbnNlIgOQAgESUwoMQ3JlYXRlSW52aXRlEiAudGVsZXR5cGUudjEuQ3JlYXRlSW52aXRlUmVxdWVzdBohLnRlbGV0eXBlLnYxLkNyZWF0ZUludml0ZVJlc3BvbnNlElAKC0pvaW5OZXR3b3JrEh8udGVsZXR5cGUudjEuSm9pbk5ldHdvcmtSZXF1ZXN0GiAudGVsZXR5cGUudjEuSm9pbk5ldHdvcmtSZXNwb25zZRJECgdTeW5jTm93EhsudGVsZXR5cGUudjEuU3luY05vd1JlcXVlc3QaHC50ZWxldHlwZS52MS5TeW5jTm93UmVzcG9uc2USSQoHR2V0UGxhbhIbLnRlbGV0eXBlLnYxLkdldFBsYW5SZXF1ZXN0GhwudGVsZXR5cGUudjEuR2V0UGxhblJlc3BvbnNlIgOQAgESXwoQUmVsZWFzZVJlbGF5U2VhdBIkLnRlbGV0eXBlLnYxLlJlbGVhc2VSZWxheVNlYXRSZXF1ZXN0GiUudGVsZXR5cGUudjEuUmVsZWFzZVJlbGF5U2VhdFJlc3BvbnNlElYKDUJ1eVJlbGF5U2VhdHMSIS50ZWxldHlwZS52MS5CdXlSZWxheVNlYXRzUmVxdWVzdBoiLnRlbGV0eXBlLnYxLkJ1eVJlbGF5U2VhdHNSZXNwb25zZRJfChBHZXRCaWxsaW5nUG9ydGFsEiQudGVsZXR5cGUudjEuR2V0QmlsbGluZ1BvcnRhbFJlcXVlc3QaJS50ZWxldHlwZS52MS5HZXRCaWxsaW5nUG9ydGFsUmVzcG9uc2VCTFpKZ2l0aHViLmNvbS9hc2NpaS1jb21wdXRlci90ZWxldHlwZS9hcHBzL3J1bnRpbWUvZ2VuL3RlbGV0eXBlL3YxO3RlbGV0eXBldjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("Chl0ZWxldHlwZS92MS9uZXR3b3JrLnByb3RvEgt0ZWxldHlwZS52MSJtCgpQZWVyU3RhdHVzEg4KBm9ubGluZRgBIAEoCBIMCgRhZGRyGAIgASgJEi0KCWxhc3Rfc2VlbhgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKbGFzdF9lcnJvchgEIAEoCSKqAQoGTWVtYmVyEg8KB25vZGVfaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVhZGRycxgDIAMoCRIPCgdpc19zZWxmGAQgASgIEhIKCmlzX2ZvdW5kZXIYBSABKAgSJwoGc3RhdHVzGAYgASgLMhcudGVsZXR5cGUudjEuUGVlclN0YXR1cxIOCgZyZWxheXMYByADKAkSFAoMY2FwYWJpbGl0aWVzGAggAygJIhMKEUdldE5ldHdvcmtSZXF1ZXN0Ip0BChJHZXROZXR3b3JrUmVzcG9uc2USEgoKbmV0d29ya19pZBgBIAEoCRIMCgRzZWxmGAIgASgJEiQKB21lbWJlcnMYAyADKAsyEy50ZWxldHlwZS52MS5NZW1iZXISEQoJcmVsYXlfdXJsGAQgASgJEhcKD3JlbGF5X2Nvbm5lY3RlZBgFIAEoCBITCgtyZWxheV9lcnJvchgGIAEoCSIqChNDcmVhdGVJbnZpdGVSZXF1ZXN0EhMKC3R0bF9zZWNvbmRzGAEgASgNIlQKFENyZWF0ZUludml0ZVJlc3BvbnNlEgwKBGNvZGUYASABKAkSLgoKZXhwaXJlc19hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiIgoSSm9pbk5ldHdvcmtSZXF1ZXN0EgwKBGNvZGUYASABKAkiOgoTSm9pbk5ldHdvcmtSZXNwb25zZRISCgpuZXR3b3JrX2lkGAEgASgJEg8KB2ludml0ZXIYAiABKAkiEAoOU3luY05vd1JlcXVlc3QiMwoPU3luY05vd1Jlc3BvbnNlEhAKCGluZ2VzdGVkGAEgASgNEg4KBmVycm9ycxgCIAMoCSIQCg5HZXRQbGFuUmVxdWVzdCKKAwoPR2V0UGxhblJlc3BvbnNlEg4KBmhvc3RlZBgBIAEoCBIRCglyZWxheV91cmwYAiABKAkSDAoEcGxhbhgDIAEoCRIOCgZzdGF0dXMYBCABKAkSGAoQcmVsYXlfbm9kZXNfZnJlZRgFIAEoDRIYChByZWxheV9ub2Rlc19wYWlkGAYgASgNEhsKE3JlbGF5X25vZGVzX2FsbG93ZWQYByABKA0SGAoQcmVsYXlfbm9kZXNfdXNlZBgIIAEoDRIlCgVzZWF0cxgJIAMoCzIWLnRlbGV0eXBlLnYxLlJlbGF5U2VhdBIWCg5zZWF0X2lkbGVfZGF5cxgKIAEoDRISCgpyZWxheV9yb2xlGAsgASgJEjEKDXJlZ2lzdGVyZWRfYXQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhYKDnJlZ2lzdGVyX2Vycm9yGA0gASgJEhkKEWJpbGxpbmdfYXZhaWxhYmxlGA4gASgIEhIKCnN1YnNjcmliZWQYDyABKAgilAEKCVJlbGF5U2VhdBIPCgdub2RlX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSKQoFc2luY2UYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCWxhc3Rfc2VlbhgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGYWN0aXZlGAUgASgIIioKF1JlbGVhc2VSZWxheVNlYXRSZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkiGgoYUmVsZWFzZVJlbGF5U2VhdFJlc3BvbnNlIioKFEJ1eVJlbGF5U2VhdHNSZXF1ZXN0EhIKCnBhaWRfc2VhdHMYASABKA0iPgoVQnV5UmVsYXlTZWF0c1Jlc3BvbnNlEhQKDGNoZWNrb3V0X3VybBgBIAEoCRIPCgdjaGFuZ2VkGAIgASgIIi0KF0dldEJpbGxpbmdQb3J0YWxSZXF1ZXN0EhIKCnJldHVybl91cmwYASABKAkiJwoYR2V0QmlsbGluZ1BvcnRhbFJlc3BvbnNlEgsKA3VybBgBIAEoCSITChFHZXRCYWNrdXBzUmVxdWVzdCK8AQoSR2V0QmFja3Vwc1Jlc3BvbnNlEhEKCWF2YWlsYWJsZRgBIAEoCBIPCgdlbmFibGVkGAIgASgIEhEKCXRoaXNfbm9kZRgDIAEoCBIkCgdiYWNrdXBzGAQgAygLMhMudGVsZXR5cGUudjEuQmFja3VwEgwKBGtlZXAYBSABKA0SEwoLcXVvdGFfYnl0ZXMYBiABKAQSEgoKdXNlZF9ieXRlcxgHIAEoBBISCgpsYXN0X2Vycm9yGAggASgJIokBCgZCYWNrdXASDAoEbmFtZRgBIAEoCRIuCgpjcmVhdGVkX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRzaXplGAMgASgEEg8KB25vZGVfaWQYBCABKAkSEQoJbm9kZV9uYW1lGAUgASgJEg8KB2VudHJpZXMYBiABKAQiPgoURW5hYmxlQmFja3Vwc1JlcXVlc3QSFQoNcmVjb3ZlcnlfY29kZRgBIAEoCRIPCgdyZXBsYWNlGAIgASgIIi4KFUVuYWJsZUJhY2t1cHNSZXNwb25zZRIVCg1yZWNvdmVyeV9jb2RlGAEgASgJIhcKFURpc2FibGVCYWNrdXBzUmVxdWVzdCIYChZEaXNhYmxlQmFja3Vwc1Jlc3BvbnNlIhIKEEJhY2tVcE5vd1JlcXVlc3QiOAoRQmFja1VwTm93UmVzcG9uc2USIwoGYmFja3VwGAEgASgLMhMudGVsZXR5cGUudjEuQmFja3VwIkAKFFJlc3RvcmVCYWNrdXBSZXF1ZXN0EhUKDXJlY292ZXJ5X2NvZGUYASABKAkSEQoJcmVsYXlfdXJsGAIgASgJImQKFVJlc3RvcmVCYWNrdXBSZXNwb25zZRIRCglzbmFwc2hvdHMYASABKA0SDwoHZW50cmllcxgCIAEoBBITCgtuZXdfZW50cmllcxgDIAEoBBISCgpuZXR3b3JrX2lkGAQgASgJIooBCg5CYWNrdXBTbmFwc2hvdBISCgpuZXR3b3JrX2lkGAEgASgJEg8KB25vZGVfaWQYAiABKAkSLgoKY3JlYXRlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASIwoHZW50cmllcxgEIAMoCzISLnRlbGV0eXBlLnYxLkVudHJ5MuEICg5OZXR3b3JrU2VydmljZRJSCgpHZXROZXR3b3JrEh4udGVsZXR5cGUudjEuR2V0TmV0d29ya1JlcXVlc3QaHy50ZWxldHlwZS52MS5HZXROZXR3b3JrUmVzcG9uc2UiA5ACARJTCgxDcmVhdGVJbnZpdGUSIC50ZWxldHlwZS52MS5DcmVhdGVJbnZpdGVSZXF1ZXN0GiEudGVsZXR5cGUudjEuQ3JlYXRlSW52aXRlUmVzcG9uc2USUAoLSm9pbk5ldHdvcmsSHy50ZWxldHlwZS52MS5Kb2luTmV0d29ya1JlcXVlc3QaIC50ZWxldHlwZS52MS5Kb2luTmV0d29ya1Jlc3BvbnNlEkQKB1N5bmNOb3cSGy50ZWxldHlwZS52MS5TeW5jTm93UmVxdWVzdBocLnRlbGV0eXBlLnYxLlN5bmNOb3dSZXNwb25zZRJJCgdHZXRQbGFuEhsudGVsZXR5cGUudjEuR2V0UGxhblJlcXVlc3QaHC50ZWxldHlwZS52MS5HZXRQbGFuUmVzcG9uc2UiA5ACARJfChBSZWxlYXNlUmVsYXlTZWF0EiQudGVsZXR5cGUudjEuUmVsZWFzZVJlbGF5U2VhdFJlcXVlc3QaJS50ZWxldHlwZS52MS5SZWxlYXNlUmVsYXlTZWF0UmVzcG9uc2USVgoNQnV5UmVsYXlTZWF0cxIhLnRlbGV0eXBlLnYxLkJ1eVJlbGF5U2VhdHNSZXF1ZXN0GiIudGVsZXR5cGUudjEuQnV5UmVsYXlTZWF0c1Jlc3BvbnNlEl8KEEdldEJpbGxpbmdQb3J0YWwSJC50ZWxldHlwZS52MS5HZXRCaWxsaW5nUG9ydGFsUmVxdWVzdBolLnRlbGV0eXBlLnYxLkdldEJpbGxpbmdQb3J0YWxSZXNwb25zZRJSCgpHZXRCYWNrdXBzEh4udGVsZXR5cGUudjEuR2V0QmFja3Vwc1JlcXVlc3QaHy50ZWxldHlwZS52MS5HZXRCYWNrdXBzUmVzcG9uc2UiA5ACARJWCg1FbmFibGVCYWNrdXBzEiEudGVsZXR5cGUudjEuRW5hYmxlQmFja3Vwc1JlcXVlc3QaIi50ZWxldHlwZS52MS5FbmFibGVCYWNrdXBzUmVzcG9uc2USWQoORGlzYWJsZUJhY2t1cHMSIi50ZWxldHlwZS52MS5EaXNhYmxlQmFja3Vwc1JlcXVlc3QaIy50ZWxldHlwZS52MS5EaXNhYmxlQmFja3Vwc1Jlc3BvbnNlEkoKCUJhY2tVcE5vdxIdLnRlbGV0eXBlLnYxLkJhY2tVcE5vd1JlcXVlc3QaHi50ZWxldHlwZS52MS5CYWNrVXBOb3dSZXNwb25zZRJWCg1SZXN0b3JlQmFja3VwEiEudGVsZXR5cGUudjEuUmVzdG9yZUJhY2t1cFJlcXVlc3QaIi50ZWxldHlwZS52MS5SZXN0b3JlQmFja3VwUmVzcG9uc2VCTFpKZ2l0aHViLmNvbS9hc2NpaS1jb21wdXRlci90ZWxldHlwZS9hcHBzL3J1bnRpbWUvZ2VuL3RlbGV0eXBlL3YxO3RlbGV0eXBldjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_teletype_v1_knowledge]);
 
 /**
  * @generated from message teletype.v1.PeerStatus
@@ -551,6 +553,326 @@ export const GetBillingPortalResponseSchema: GenMessage<GetBillingPortalResponse
   messageDesc(file_teletype_v1_network, 18);
 
 /**
+ * @generated from message teletype.v1.GetBackupsRequest
+ */
+export type GetBackupsRequest = Message<"teletype.v1.GetBackupsRequest"> & {
+};
+
+/**
+ * Describes the message teletype.v1.GetBackupsRequest.
+ * Use `create(GetBackupsRequestSchema)` to create a new message.
+ */
+export const GetBackupsRequestSchema: GenMessage<GetBackupsRequest> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_network, 19);
+
+/**
+ * @generated from message teletype.v1.GetBackupsResponse
+ */
+export type GetBackupsResponse = Message<"teletype.v1.GetBackupsResponse"> & {
+  /**
+   * The relay keeps backups (a hosted relay with backups turned on there).
+   *
+   * @generated from field: bool available = 1;
+   */
+  available: boolean;
+
+  /**
+   * The network has backups (some member turned them on).
+   *
+   * @generated from field: bool enabled = 2;
+   */
+  enabled: boolean;
+
+  /**
+   * This node holds the recovery code's key, so it uploads snapshots.
+   *
+   * @generated from field: bool this_node = 3;
+   */
+  thisNode: boolean;
+
+  /**
+   * Newest first.
+   *
+   * @generated from field: repeated teletype.v1.Backup backups = 4;
+   */
+  backups: Backup[];
+
+  /**
+   * The cloud's limits: snapshots kept, and their total size.
+   *
+   * @generated from field: uint32 keep = 5;
+   */
+  keep: number;
+
+  /**
+   * @generated from field: uint64 quota_bytes = 6;
+   */
+  quotaBytes: bigint;
+
+  /**
+   * @generated from field: uint64 used_bytes = 7;
+   */
+  usedBytes: bigint;
+
+  /**
+   * This node's last automatic backup error, if any.
+   *
+   * @generated from field: string last_error = 8;
+   */
+  lastError: string;
+};
+
+/**
+ * Describes the message teletype.v1.GetBackupsResponse.
+ * Use `create(GetBackupsResponseSchema)` to create a new message.
+ */
+export const GetBackupsResponseSchema: GenMessage<GetBackupsResponse> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_network, 20);
+
+/**
+ * @generated from message teletype.v1.Backup
+ */
+export type Backup = Message<"teletype.v1.Backup"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 2;
+   */
+  createdAt?: Timestamp | undefined;
+
+  /**
+   * Bytes of ciphertext.
+   *
+   * @generated from field: uint64 size = 3;
+   */
+  size: bigint;
+
+  /**
+   * @generated from field: string node_id = 4;
+   */
+  nodeId: string;
+
+  /**
+   * From the network's membership; empty if the node has left.
+   *
+   * @generated from field: string node_name = 5;
+   */
+  nodeName: string;
+
+  /**
+   * @generated from field: uint64 entries = 6;
+   */
+  entries: bigint;
+};
+
+/**
+ * Describes the message teletype.v1.Backup.
+ * Use `create(BackupSchema)` to create a new message.
+ */
+export const BackupSchema: GenMessage<Backup> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_network, 21);
+
+/**
+ * @generated from message teletype.v1.EnableBackupsRequest
+ */
+export type EnableBackupsRequest = Message<"teletype.v1.EnableBackupsRequest"> & {
+  /**
+   * A recovery code from the node that turned backups on ("tt-backup-..."). Empty
+   * makes a new one.
+   *
+   * @generated from field: string recovery_code = 1;
+   */
+  recoveryCode: string;
+
+  /**
+   * Replace the network's backups under another code (deleting them).
+   *
+   * @generated from field: bool replace = 2;
+   */
+  replace: boolean;
+};
+
+/**
+ * Describes the message teletype.v1.EnableBackupsRequest.
+ * Use `create(EnableBackupsRequestSchema)` to create a new message.
+ */
+export const EnableBackupsRequestSchema: GenMessage<EnableBackupsRequest> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_network, 22);
+
+/**
+ * @generated from message teletype.v1.EnableBackupsResponse
+ */
+export type EnableBackupsResponse = Message<"teletype.v1.EnableBackupsResponse"> & {
+  /**
+   * Set when a new code was made: show it once; it's the only way to a restore.
+   *
+   * @generated from field: string recovery_code = 1;
+   */
+  recoveryCode: string;
+};
+
+/**
+ * Describes the message teletype.v1.EnableBackupsResponse.
+ * Use `create(EnableBackupsResponseSchema)` to create a new message.
+ */
+export const EnableBackupsResponseSchema: GenMessage<EnableBackupsResponse> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_network, 23);
+
+/**
+ * @generated from message teletype.v1.DisableBackupsRequest
+ */
+export type DisableBackupsRequest = Message<"teletype.v1.DisableBackupsRequest"> & {
+};
+
+/**
+ * Describes the message teletype.v1.DisableBackupsRequest.
+ * Use `create(DisableBackupsRequestSchema)` to create a new message.
+ */
+export const DisableBackupsRequestSchema: GenMessage<DisableBackupsRequest> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_network, 24);
+
+/**
+ * @generated from message teletype.v1.DisableBackupsResponse
+ */
+export type DisableBackupsResponse = Message<"teletype.v1.DisableBackupsResponse"> & {
+};
+
+/**
+ * Describes the message teletype.v1.DisableBackupsResponse.
+ * Use `create(DisableBackupsResponseSchema)` to create a new message.
+ */
+export const DisableBackupsResponseSchema: GenMessage<DisableBackupsResponse> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_network, 25);
+
+/**
+ * @generated from message teletype.v1.BackUpNowRequest
+ */
+export type BackUpNowRequest = Message<"teletype.v1.BackUpNowRequest"> & {
+};
+
+/**
+ * Describes the message teletype.v1.BackUpNowRequest.
+ * Use `create(BackUpNowRequestSchema)` to create a new message.
+ */
+export const BackUpNowRequestSchema: GenMessage<BackUpNowRequest> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_network, 26);
+
+/**
+ * @generated from message teletype.v1.BackUpNowResponse
+ */
+export type BackUpNowResponse = Message<"teletype.v1.BackUpNowResponse"> & {
+  /**
+   * @generated from field: teletype.v1.Backup backup = 1;
+   */
+  backup?: Backup | undefined;
+};
+
+/**
+ * Describes the message teletype.v1.BackUpNowResponse.
+ * Use `create(BackUpNowResponseSchema)` to create a new message.
+ */
+export const BackUpNowResponseSchema: GenMessage<BackUpNowResponse> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_network, 27);
+
+/**
+ * @generated from message teletype.v1.RestoreBackupRequest
+ */
+export type RestoreBackupRequest = Message<"teletype.v1.RestoreBackupRequest"> & {
+  /**
+   * @generated from field: string recovery_code = 1;
+   */
+  recoveryCode: string;
+
+  /**
+   * The relay holding the backups; default: this node's relay.
+   *
+   * @generated from field: string relay_url = 2;
+   */
+  relayUrl: string;
+};
+
+/**
+ * Describes the message teletype.v1.RestoreBackupRequest.
+ * Use `create(RestoreBackupRequestSchema)` to create a new message.
+ */
+export const RestoreBackupRequestSchema: GenMessage<RestoreBackupRequest> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_network, 28);
+
+/**
+ * @generated from message teletype.v1.RestoreBackupResponse
+ */
+export type RestoreBackupResponse = Message<"teletype.v1.RestoreBackupResponse"> & {
+  /**
+   * Snapshots read, entries in them, and how many were new here.
+   *
+   * @generated from field: uint32 snapshots = 1;
+   */
+  snapshots: number;
+
+  /**
+   * @generated from field: uint64 entries = 2;
+   */
+  entries: bigint;
+
+  /**
+   * @generated from field: uint64 new_entries = 3;
+   */
+  newEntries: bigint;
+
+  /**
+   * The network the backups came from.
+   *
+   * @generated from field: string network_id = 4;
+   */
+  networkId: string;
+};
+
+/**
+ * Describes the message teletype.v1.RestoreBackupResponse.
+ * Use `create(RestoreBackupResponseSchema)` to create a new message.
+ */
+export const RestoreBackupResponseSchema: GenMessage<RestoreBackupResponse> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_network, 29);
+
+/**
+ * BackupSnapshot is what a backup holds, gzipped and sealed with the recovery code's
+ * key: every knowledge base entry the node had.
+ *
+ * @generated from message teletype.v1.BackupSnapshot
+ */
+export type BackupSnapshot = Message<"teletype.v1.BackupSnapshot"> & {
+  /**
+   * @generated from field: string network_id = 1;
+   */
+  networkId: string;
+
+  /**
+   * @generated from field: string node_id = 2;
+   */
+  nodeId: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 3;
+   */
+  createdAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: repeated teletype.v1.Entry entries = 4;
+   */
+  entries: Entry[];
+};
+
+/**
+ * Describes the message teletype.v1.BackupSnapshot.
+ * Use `create(BackupSnapshotSchema)` to create a new message.
+ */
+export const BackupSnapshotSchema: GenMessage<BackupSnapshot> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_network, 30);
+
+/**
  * NetworkService manages this node's network: membership, pairing and peer status.
  * It is served on the local API for surfaces and the CLI.
  *
@@ -639,6 +961,58 @@ export const NetworkService: GenService<{
     methodKind: "unary";
     input: typeof GetBillingPortalRequestSchema;
     output: typeof GetBillingPortalResponseSchema;
+  },
+  /**
+   * GetBackups reports the network's encrypted backups on the relay's control plane.
+   *
+   * @generated from rpc teletype.v1.NetworkService.GetBackups
+   */
+  getBackups: {
+    methodKind: "unary";
+    input: typeof GetBackupsRequestSchema;
+    output: typeof GetBackupsResponseSchema;
+  },
+  /**
+   * EnableBackups turns backups on: with no recovery code, it makes one (returned once,
+   * never stored by the cloud); with one, this node joins the network's backups.
+   *
+   * @generated from rpc teletype.v1.NetworkService.EnableBackups
+   */
+  enableBackups: {
+    methodKind: "unary";
+    input: typeof EnableBackupsRequestSchema;
+    output: typeof EnableBackupsResponseSchema;
+  },
+  /**
+   * DisableBackups turns backups off for the whole network and deletes them.
+   *
+   * @generated from rpc teletype.v1.NetworkService.DisableBackups
+   */
+  disableBackups: {
+    methodKind: "unary";
+    input: typeof DisableBackupsRequestSchema;
+    output: typeof DisableBackupsResponseSchema;
+  },
+  /**
+   * BackUpNow takes and uploads a snapshot now.
+   *
+   * @generated from rpc teletype.v1.NetworkService.BackUpNow
+   */
+  backUpNow: {
+    methodKind: "unary";
+    input: typeof BackUpNowRequestSchema;
+    output: typeof BackUpNowResponseSchema;
+  },
+  /**
+   * RestoreBackup downloads the backups a recovery code opens and adds their entries
+   * to this node's knowledge base. Needs no member node: the code is enough.
+   *
+   * @generated from rpc teletype.v1.NetworkService.RestoreBackup
+   */
+  restoreBackup: {
+    methodKind: "unary";
+    input: typeof RestoreBackupRequestSchema;
+    output: typeof RestoreBackupResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_teletype_v1_network, 0);

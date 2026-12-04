@@ -10,7 +10,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design.
 
 > **Status:** early development. Nodes share a knowledge base, run agent sessions (native,
 > Claude Code, Codex) and delegate across the network; phones and the desktop app pair and
-> approve tool calls.
+> approve tool calls; the hosted relay sells seats and keeps encrypted backups.
 
 ## Repository
 
@@ -19,7 +19,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design.
 | `apps/runtime` | Go: the `teletype` binary (daemon + CLI) |
 | `apps/web` | React web UI, embedded into the runtime |
 | `apps/relay` | Cloudflare Worker + Durable Object WebSocket relay |
-| `apps/cloud` | The hosted control plane (Worker + D1): network membership and relay seats |
+| `apps/cloud` | The hosted control plane (Worker + D1 + R2): network membership, relay seats, billing, encrypted backups |
 | `apps/mobile` | The phone app (Expo): pair by QR, follow sessions, approve tool calls, push notifications |
 | `apps/desktop` | The desktop app (Tauri) around the web UI: pairs with the network, key in the system keychain, tray, approval notifications |
 | `apps/harness-host` | Runs sessions on Claude Code (Agent SDK) and Codex (`codex app-server`) for the runtime |
@@ -198,7 +198,7 @@ teletype plan buy 3                                    # 3 paid seats: a checkou
 teletype plan billing                                  # invoices, payment method, cancelling
 ```
 
-`dev:relay` runs the relay with its control plane (`apps/cloud`, on a local D1), as
+`dev:relay` runs the relay with its control plane (`apps/cloud`, on a local D1 and R2), as
 hosted: two nodes per network may use it for free, paired phones and browsers don't
 count, and a third node is refused until a seat is freed or paid for. To run a relay of
 your own with no limits, remove the `CLOUD` service binding from
@@ -216,6 +216,24 @@ To set it up (use Polar's sandbox first):
    POLAR_WEBHOOK_SECRET`, and set `POLAR_PRODUCT_ID` in `wrangler.jsonc` (with
    `POLAR_API=https://sandbox-api.polar.sh/v1` for the sandbox; `POLAR_SUCCESS_URL` is
    optional). Locally, put them in `apps/cloud/.dev.vars`.
+
+The hosted relay also keeps **encrypted backups** of the knowledge base, free within a
+quota. They're sealed on the node with a key that only you hold, as a recovery code:
+
+```sh
+teletype backup enable                 # prints the recovery code once: save it somewhere safe
+teletype backup                        # status and recent backups (daily, when the KB changed)
+teletype backup now
+teletype backup enable --code CODE     # on another node: it uploads too
+teletype restore CODE                  # on any machine, even if every node is gone
+teletype backup disable --yes          # deletes the network's backups
+```
+
+A restore needs only the code, and the relay (`--relay URL` on a node that has none
+set). It brings back the knowledge, specialists, memory and runbooks onto that machine as
+a new node. Invite your other machines and pair your phones again from there. Lose the
+code and the backups can't be opened; nobody can recover it. The web UI's Network panel
+shows backups too.
 
 TLS runs end to end inside relayed streams, so the relay only sees ciphertext. To check
 the Go client against a running relay: `TELETYPE_RELAY_URL=http://127.0.0.1:8787 go test

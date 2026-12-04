@@ -154,6 +154,11 @@ func (c *Client) do(ctx context.Context, method, path string, in, out any) error
 			return err
 		}
 	}
+	return c.send(ctx, method, path, body, "application/json", out)
+}
+
+// send makes a signed request with a raw body.
+func (c *Client) send(ctx context.Context, method, path string, body []byte, contentType string, out any) error {
 	full, err := c.url(path)
 	if err != nil {
 		return err
@@ -173,11 +178,15 @@ func (c *Client) do(ctx context.Context, method, path string, in, out any) error
 	req.Header.Set("X-Teletype-Timestamp", ts)
 	req.Header.Set("X-Teletype-Signature", base64.RawURLEncoding.EncodeToString(sig))
 	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Content-Type", contentType)
 	}
 	hc := c.HTTP
 	if hc == nil {
-		hc = &http.Client{Timeout: 30 * time.Second}
+		timeout := 30 * time.Second
+		if len(body) > 1<<20 {
+			timeout = 10 * time.Minute // a backup on a slow link
+		}
+		hc = &http.Client{Timeout: timeout}
 	}
 	res, err := hc.Do(req)
 	if err != nil {

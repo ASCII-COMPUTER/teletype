@@ -47,6 +47,8 @@ Usage:
   teletype peers                                                   list network members and their status
   teletype sync                                                    sync with every member now
   teletype plan [release NODE | buy N | billing]                   hosted relay seats; free one, buy N paid ones, manage billing
+  teletype backup [enable [--code CODE] | now | disable --yes]     encrypted backups of the knowledge base (hosted relay)
+  teletype restore [--relay URL] CODE                              bring the knowledge base back from backups
   teletype pair                                                    pair a phone or other device (prints a QR code)
   teletype devices [rm ID]                                         list paired devices, or unpair one
   teletype kb add KIND [JSON]                                      append an entry (JSON from arg or stdin)
@@ -104,6 +106,10 @@ func main() {
 		err = runPeers(ctx)
 	case "plan":
 		err = runPlan(ctx, args)
+	case "backup":
+		err = runBackup(ctx, args)
+	case "restore":
+		err = runRestore(ctx, args)
 	case "sync":
 		err = runSync(ctx)
 	case "id":

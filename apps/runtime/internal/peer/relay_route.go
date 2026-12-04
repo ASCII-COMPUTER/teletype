@@ -32,6 +32,9 @@ func (m *Manager) relayURL() string {
 	return m.cfg.State.Relay()
 }
 
+// RelayURL is the relay this node uses or would use, connected or not ("" for none).
+func (m *Manager) RelayURL() string { return m.relayURL() }
+
 // ensureRelay makes sure a relay client for (url, networkID) is running, and that the
 // peer server accepts TLS connections arriving through it. Any client for a different
 // relay or network is stopped.

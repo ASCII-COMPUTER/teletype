@@ -1,6 +1,7 @@
 package cloud
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -39,7 +40,9 @@ func (f *fakeCloud) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path[i:]
 	node, err := identity.ParseNodeID(r.Header.Get("X-Teletype-Node"))
 	sig, _ := base64.RawURLEncoding.DecodeString(r.Header.Get("X-Teletype-Signature"))
-	if err != nil || !identity.Verify(node, []byte(RequestMessage(r.Method, path, r.Header.Get("X-Teletype-Timestamp"), body)), sig) {
+	// A restore (under vaults/) has the recovery code's token, not a node signature.
+	restore := strings.HasPrefix(path, PathPrefix+"vaults/")
+	if !restore && (err != nil || !identity.Verify(node, []byte(RequestMessage(r.Method, path, r.Header.Get("X-Teletype-Timestamp"), body)), sig)) {
 		f.t.Errorf("bad signature on %s %s", r.Method, path)
 		w.WriteHeader(http.StatusUnauthorized)
 		return
@@ -196,6 +199,84 @@ func TestBilling(t *testing.T) {
 	}
 }
 
+// uploadVectorMeta is the upload header apps/cloud's backups.test.ts expects for the same
+// metadata, byte for byte.
+const uploadVectorMeta = `{"vaultId":"0123456789abcdef0123456789abcdef","entries":5,"digest":"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"}`
+
+func TestBackupClient(t *testing.T) {
+	id := ident(t, 1)
+	fc := &fakeCloud{t: t}
+	var uploaded []byte
+	fc.handle = func(w http.ResponseWriter, r *http.Request, body []byte) {
+		switch {
+		case r.Method == "PUT" && strings.HasSuffix(r.URL.Path, "/backups/vault"):
+			if string(body) != `{"authHash":"aa","replace":true,"vaultId":"v1"}` {
+				t.Errorf("vault body %s", body)
+			}
+			writeJSON(w, 200, map[string]bool{"replaced": true})
+		case r.Method == "POST" && strings.HasSuffix(r.URL.Path, "/backups"):
+			if r.Header.Get("Content-Type") != "application/octet-stream" {
+				t.Errorf("upload content type %q", r.Header.Get("Content-Type"))
+			}
+			uploaded = body
+			writeJSON(w, 200, map[string]any{"name": "000000000001-00000000", "size": 3, "createdAt": 1})
+		case r.Method == "GET" && strings.HasSuffix(r.URL.Path, "/networks/n1/backups"):
+			writeJSON(w, 200, map[string]any{"vaultId": "v1", "keep": 14, "quotaBytes": 100, "maxBytes": 25, "usedBytes": 3,
+				"backups": []map[string]any{{"name": "b1", "size": 3, "createdAt": 1, "node": "tt1x", "entries": 5, "digest": "dd"}}})
+		case r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/v1/cloud/vaults/v1/backups"):
+			if r.Header.Get("Authorization") != "Bearer tok" || r.Header.Get("X-Teletype-Node") != "" {
+				t.Errorf("restore headers %v", r.Header)
+			}
+			if strings.HasSuffix(r.URL.Path, "/b1") {
+				w.Write([]byte{9, 9, 9})
+				return
+			}
+			writeJSON(w, 200, map[string]any{"backups": []map[string]any{{"name": "b1", "size": 3, "createdAt": 1, "entries": 5}}})
+		default:
+			writeJSON(w, 404, map[string]string{"code": "no_backups", "message": "no backups"})
+		}
+	}
+	srv := httptest.NewServer(fc)
+	defer srv.Close()
+	c := &Client{Base: srv.URL, NetworkID: "n1", Identity: id}
+	ctx := context.Background()
+
+	if replaced, err := c.SetVault(ctx, "v1", "aa", true); err != nil || !replaced {
+		t.Fatalf("SetVault = %v, %v", replaced, err)
+	}
+	info, err := c.UploadBackup(ctx, BackupMeta{VaultID: "0123456789abcdef0123456789abcdef", Entries: 5, Digest: "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"}, []byte{1, 2, 3})
+	if err != nil || info.Name == "" {
+		t.Fatalf("UploadBackup = %+v, %v", info, err)
+	}
+	want := append(append([]byte{0, 0, 0, byte(len(uploadVectorMeta))}, uploadVectorMeta...), 1, 2, 3)
+	if !bytes.Equal(uploaded, want) {
+		t.Errorf("upload body\n got %q\nwant %q", uploaded, want)
+	}
+	// The upload was signed over the whole body (the fake checks every signature).
+	b, err := c.Backups(ctx)
+	if err != nil || b.VaultID != "v1" || len(b.Backups) != 1 || b.Backups[0].Digest != "dd" || b.MaxBytes != 25 {
+		t.Fatalf("Backups = %+v, %v", b, err)
+	}
+
+	vc := &VaultClient{Base: srv.URL, VaultID: "v1", Token: "tok"}
+	list, err := vc.List(ctx)
+	if err != nil || len(list) != 1 || list[0].Entries != 5 {
+		t.Fatalf("List = %+v, %v", list, err)
+	}
+	data, err := vc.Download(ctx, "b1", 10)
+	if err != nil || !bytes.Equal(data, []byte{9, 9, 9}) {
+		t.Fatalf("Download = %v, %v", data, err)
+	}
+	if _, err := vc.Download(ctx, "b1", 2); err == nil {
+		t.Error("oversized download accepted")
+	}
+	_, err = (&VaultClient{Base: srv.URL, VaultID: "nope", Token: "tok"}).List(ctx)
+	var ce *Error
+	if !errors.As(err, &ce) || ce.Code != "no_backups" {
+		t.Errorf("unknown vault = %v", err)
+	}
+}
+
 func TestRegistrar(t *testing.T) {
 	id := ident(t, 1)
 	var fail atomic.Bool
@@ -267,6 +348,41 @@ func TestRegistrar(t *testing.T) {
 		}
 		if time.Now().After(deadline) {
 			t.Fatalf("Status err = %v", err)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// A Force while a registration is in flight still sends again afterwards.
+func TestRegistrarForceDuringRegistration(t *testing.T) {
+	id := ident(t, 1)
+	inFlight := make(chan struct{})
+	release := make(chan struct{})
+	var n atomic.Int32
+	fc := &fakeCloud{t: t}
+	fc.handle = func(w http.ResponseWriter, r *http.Request, body []byte) {
+		if n.Add(1) == 1 {
+			close(inFlight)
+			<-release
+		}
+		writeJSON(w, 200, Registered{NetworkID: "n1", Members: 1})
+	}
+	srv := httptest.NewServer(fc)
+	defer srv.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	store := newStore(t, id)
+	network.Found(ctx, store)
+	r := NewRegistrar(&Client{Base: srv.URL, NetworkID: "n1", Identity: id}, store, nil)
+	r.Debounce = time.Millisecond
+	go r.Run(ctx)
+	<-inFlight
+	r.Force()
+	close(release)
+	deadline := time.Now().Add(5 * time.Second)
+	for n.Load() < 2 {
+		if time.Now().After(deadline) {
+			t.Fatal("the Force during the first registration was lost")
 		}
 		time.Sleep(5 * time.Millisecond)
 	}

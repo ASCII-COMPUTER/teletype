@@ -1145,11 +1145,684 @@ func (x *GetBillingPortalResponse) GetUrl() string {
 	return ""
 }
 
+type GetBackupsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetBackupsRequest) Reset() {
+	*x = GetBackupsRequest{}
+	mi := &file_teletype_v1_network_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetBackupsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetBackupsRequest) ProtoMessage() {}
+
+func (x *GetBackupsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_network_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetBackupsRequest.ProtoReflect.Descriptor instead.
+func (*GetBackupsRequest) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_network_proto_rawDescGZIP(), []int{19}
+}
+
+type GetBackupsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The relay keeps backups (a hosted relay with backups turned on there).
+	Available bool `protobuf:"varint,1,opt,name=available,proto3" json:"available,omitempty"`
+	// The network has backups (some member turned them on).
+	Enabled bool `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// This node holds the recovery code's key, so it uploads snapshots.
+	ThisNode bool `protobuf:"varint,3,opt,name=this_node,json=thisNode,proto3" json:"this_node,omitempty"`
+	// Newest first.
+	Backups []*Backup `protobuf:"bytes,4,rep,name=backups,proto3" json:"backups,omitempty"`
+	// The cloud's limits: snapshots kept, and their total size.
+	Keep       uint32 `protobuf:"varint,5,opt,name=keep,proto3" json:"keep,omitempty"`
+	QuotaBytes uint64 `protobuf:"varint,6,opt,name=quota_bytes,json=quotaBytes,proto3" json:"quota_bytes,omitempty"`
+	UsedBytes  uint64 `protobuf:"varint,7,opt,name=used_bytes,json=usedBytes,proto3" json:"used_bytes,omitempty"`
+	// This node's last automatic backup error, if any.
+	LastError     string `protobuf:"bytes,8,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetBackupsResponse) Reset() {
+	*x = GetBackupsResponse{}
+	mi := &file_teletype_v1_network_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetBackupsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetBackupsResponse) ProtoMessage() {}
+
+func (x *GetBackupsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_network_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetBackupsResponse.ProtoReflect.Descriptor instead.
+func (*GetBackupsResponse) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_network_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *GetBackupsResponse) GetAvailable() bool {
+	if x != nil {
+		return x.Available
+	}
+	return false
+}
+
+func (x *GetBackupsResponse) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *GetBackupsResponse) GetThisNode() bool {
+	if x != nil {
+		return x.ThisNode
+	}
+	return false
+}
+
+func (x *GetBackupsResponse) GetBackups() []*Backup {
+	if x != nil {
+		return x.Backups
+	}
+	return nil
+}
+
+func (x *GetBackupsResponse) GetKeep() uint32 {
+	if x != nil {
+		return x.Keep
+	}
+	return 0
+}
+
+func (x *GetBackupsResponse) GetQuotaBytes() uint64 {
+	if x != nil {
+		return x.QuotaBytes
+	}
+	return 0
+}
+
+func (x *GetBackupsResponse) GetUsedBytes() uint64 {
+	if x != nil {
+		return x.UsedBytes
+	}
+	return 0
+}
+
+func (x *GetBackupsResponse) GetLastError() string {
+	if x != nil {
+		return x.LastError
+	}
+	return ""
+}
+
+type Backup struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Name      string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Bytes of ciphertext.
+	Size   uint64 `protobuf:"varint,3,opt,name=size,proto3" json:"size,omitempty"`
+	NodeId string `protobuf:"bytes,4,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	// From the network's membership; empty if the node has left.
+	NodeName      string `protobuf:"bytes,5,opt,name=node_name,json=nodeName,proto3" json:"node_name,omitempty"`
+	Entries       uint64 `protobuf:"varint,6,opt,name=entries,proto3" json:"entries,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Backup) Reset() {
+	*x = Backup{}
+	mi := &file_teletype_v1_network_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Backup) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Backup) ProtoMessage() {}
+
+func (x *Backup) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_network_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Backup.ProtoReflect.Descriptor instead.
+func (*Backup) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_network_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *Backup) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Backup) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *Backup) GetSize() uint64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
+func (x *Backup) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *Backup) GetNodeName() string {
+	if x != nil {
+		return x.NodeName
+	}
+	return ""
+}
+
+func (x *Backup) GetEntries() uint64 {
+	if x != nil {
+		return x.Entries
+	}
+	return 0
+}
+
+type EnableBackupsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A recovery code from the node that turned backups on ("tt-backup-..."). Empty
+	// makes a new one.
+	RecoveryCode string `protobuf:"bytes,1,opt,name=recovery_code,json=recoveryCode,proto3" json:"recovery_code,omitempty"`
+	// Replace the network's backups under another code (deleting them).
+	Replace       bool `protobuf:"varint,2,opt,name=replace,proto3" json:"replace,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EnableBackupsRequest) Reset() {
+	*x = EnableBackupsRequest{}
+	mi := &file_teletype_v1_network_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EnableBackupsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EnableBackupsRequest) ProtoMessage() {}
+
+func (x *EnableBackupsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_network_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EnableBackupsRequest.ProtoReflect.Descriptor instead.
+func (*EnableBackupsRequest) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_network_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *EnableBackupsRequest) GetRecoveryCode() string {
+	if x != nil {
+		return x.RecoveryCode
+	}
+	return ""
+}
+
+func (x *EnableBackupsRequest) GetReplace() bool {
+	if x != nil {
+		return x.Replace
+	}
+	return false
+}
+
+type EnableBackupsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Set when a new code was made: show it once; it's the only way to a restore.
+	RecoveryCode  string `protobuf:"bytes,1,opt,name=recovery_code,json=recoveryCode,proto3" json:"recovery_code,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EnableBackupsResponse) Reset() {
+	*x = EnableBackupsResponse{}
+	mi := &file_teletype_v1_network_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EnableBackupsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EnableBackupsResponse) ProtoMessage() {}
+
+func (x *EnableBackupsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_network_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EnableBackupsResponse.ProtoReflect.Descriptor instead.
+func (*EnableBackupsResponse) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_network_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *EnableBackupsResponse) GetRecoveryCode() string {
+	if x != nil {
+		return x.RecoveryCode
+	}
+	return ""
+}
+
+type DisableBackupsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DisableBackupsRequest) Reset() {
+	*x = DisableBackupsRequest{}
+	mi := &file_teletype_v1_network_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DisableBackupsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DisableBackupsRequest) ProtoMessage() {}
+
+func (x *DisableBackupsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_network_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DisableBackupsRequest.ProtoReflect.Descriptor instead.
+func (*DisableBackupsRequest) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_network_proto_rawDescGZIP(), []int{24}
+}
+
+type DisableBackupsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DisableBackupsResponse) Reset() {
+	*x = DisableBackupsResponse{}
+	mi := &file_teletype_v1_network_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DisableBackupsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DisableBackupsResponse) ProtoMessage() {}
+
+func (x *DisableBackupsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_network_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DisableBackupsResponse.ProtoReflect.Descriptor instead.
+func (*DisableBackupsResponse) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_network_proto_rawDescGZIP(), []int{25}
+}
+
+type BackUpNowRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BackUpNowRequest) Reset() {
+	*x = BackUpNowRequest{}
+	mi := &file_teletype_v1_network_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BackUpNowRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BackUpNowRequest) ProtoMessage() {}
+
+func (x *BackUpNowRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_network_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BackUpNowRequest.ProtoReflect.Descriptor instead.
+func (*BackUpNowRequest) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_network_proto_rawDescGZIP(), []int{26}
+}
+
+type BackUpNowResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Backup        *Backup                `protobuf:"bytes,1,opt,name=backup,proto3" json:"backup,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BackUpNowResponse) Reset() {
+	*x = BackUpNowResponse{}
+	mi := &file_teletype_v1_network_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BackUpNowResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BackUpNowResponse) ProtoMessage() {}
+
+func (x *BackUpNowResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_network_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BackUpNowResponse.ProtoReflect.Descriptor instead.
+func (*BackUpNowResponse) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_network_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *BackUpNowResponse) GetBackup() *Backup {
+	if x != nil {
+		return x.Backup
+	}
+	return nil
+}
+
+type RestoreBackupRequest struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	RecoveryCode string                 `protobuf:"bytes,1,opt,name=recovery_code,json=recoveryCode,proto3" json:"recovery_code,omitempty"`
+	// The relay holding the backups; default: this node's relay.
+	RelayUrl      string `protobuf:"bytes,2,opt,name=relay_url,json=relayUrl,proto3" json:"relay_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestoreBackupRequest) Reset() {
+	*x = RestoreBackupRequest{}
+	mi := &file_teletype_v1_network_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestoreBackupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestoreBackupRequest) ProtoMessage() {}
+
+func (x *RestoreBackupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_network_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestoreBackupRequest.ProtoReflect.Descriptor instead.
+func (*RestoreBackupRequest) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_network_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *RestoreBackupRequest) GetRecoveryCode() string {
+	if x != nil {
+		return x.RecoveryCode
+	}
+	return ""
+}
+
+func (x *RestoreBackupRequest) GetRelayUrl() string {
+	if x != nil {
+		return x.RelayUrl
+	}
+	return ""
+}
+
+type RestoreBackupResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Snapshots read, entries in them, and how many were new here.
+	Snapshots  uint32 `protobuf:"varint,1,opt,name=snapshots,proto3" json:"snapshots,omitempty"`
+	Entries    uint64 `protobuf:"varint,2,opt,name=entries,proto3" json:"entries,omitempty"`
+	NewEntries uint64 `protobuf:"varint,3,opt,name=new_entries,json=newEntries,proto3" json:"new_entries,omitempty"`
+	// The network the backups came from.
+	NetworkId     string `protobuf:"bytes,4,opt,name=network_id,json=networkId,proto3" json:"network_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestoreBackupResponse) Reset() {
+	*x = RestoreBackupResponse{}
+	mi := &file_teletype_v1_network_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestoreBackupResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestoreBackupResponse) ProtoMessage() {}
+
+func (x *RestoreBackupResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_network_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestoreBackupResponse.ProtoReflect.Descriptor instead.
+func (*RestoreBackupResponse) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_network_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *RestoreBackupResponse) GetSnapshots() uint32 {
+	if x != nil {
+		return x.Snapshots
+	}
+	return 0
+}
+
+func (x *RestoreBackupResponse) GetEntries() uint64 {
+	if x != nil {
+		return x.Entries
+	}
+	return 0
+}
+
+func (x *RestoreBackupResponse) GetNewEntries() uint64 {
+	if x != nil {
+		return x.NewEntries
+	}
+	return 0
+}
+
+func (x *RestoreBackupResponse) GetNetworkId() string {
+	if x != nil {
+		return x.NetworkId
+	}
+	return ""
+}
+
+// BackupSnapshot is what a backup holds, gzipped and sealed with the recovery code's
+// key: every knowledge base entry the node had.
+type BackupSnapshot struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	NetworkId     string                 `protobuf:"bytes,1,opt,name=network_id,json=networkId,proto3" json:"network_id,omitempty"`
+	NodeId        string                 `protobuf:"bytes,2,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	Entries       []*Entry               `protobuf:"bytes,4,rep,name=entries,proto3" json:"entries,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BackupSnapshot) Reset() {
+	*x = BackupSnapshot{}
+	mi := &file_teletype_v1_network_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BackupSnapshot) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BackupSnapshot) ProtoMessage() {}
+
+func (x *BackupSnapshot) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_network_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BackupSnapshot.ProtoReflect.Descriptor instead.
+func (*BackupSnapshot) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_network_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *BackupSnapshot) GetNetworkId() string {
+	if x != nil {
+		return x.NetworkId
+	}
+	return ""
+}
+
+func (x *BackupSnapshot) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *BackupSnapshot) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *BackupSnapshot) GetEntries() []*Entry {
+	if x != nil {
+		return x.Entries
+	}
+	return nil
+}
+
 var File_teletype_v1_network_proto protoreflect.FileDescriptor
 
 const file_teletype_v1_network_proto_rawDesc = "" +
 	"\n" +
-	"\x19teletype/v1/network.proto\x12\vteletype.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x90\x01\n" +
+	"\x19teletype/v1/network.proto\x12\vteletype.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bteletype/v1/knowledge.proto\"\x90\x01\n" +
 	"\n" +
 	"PeerStatus\x12\x16\n" +
 	"\x06online\x18\x01 \x01(\bR\x06online\x12\x12\n" +
@@ -1234,7 +1907,55 @@ const file_teletype_v1_network_proto_rawDesc = "" +
 	"\n" +
 	"return_url\x18\x01 \x01(\tR\treturnUrl\",\n" +
 	"\x18GetBillingPortalResponse\x12\x10\n" +
-	"\x03url\x18\x01 \x01(\tR\x03url2\xb6\x05\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\"\x13\n" +
+	"\x11GetBackupsRequest\"\x8b\x02\n" +
+	"\x12GetBackupsResponse\x12\x1c\n" +
+	"\tavailable\x18\x01 \x01(\bR\tavailable\x12\x18\n" +
+	"\aenabled\x18\x02 \x01(\bR\aenabled\x12\x1b\n" +
+	"\tthis_node\x18\x03 \x01(\bR\bthisNode\x12-\n" +
+	"\abackups\x18\x04 \x03(\v2\x13.teletype.v1.BackupR\abackups\x12\x12\n" +
+	"\x04keep\x18\x05 \x01(\rR\x04keep\x12\x1f\n" +
+	"\vquota_bytes\x18\x06 \x01(\x04R\n" +
+	"quotaBytes\x12\x1d\n" +
+	"\n" +
+	"used_bytes\x18\a \x01(\x04R\tusedBytes\x12\x1d\n" +
+	"\n" +
+	"last_error\x18\b \x01(\tR\tlastError\"\xbb\x01\n" +
+	"\x06Backup\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x129\n" +
+	"\n" +
+	"created_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x12\n" +
+	"\x04size\x18\x03 \x01(\x04R\x04size\x12\x17\n" +
+	"\anode_id\x18\x04 \x01(\tR\x06nodeId\x12\x1b\n" +
+	"\tnode_name\x18\x05 \x01(\tR\bnodeName\x12\x18\n" +
+	"\aentries\x18\x06 \x01(\x04R\aentries\"U\n" +
+	"\x14EnableBackupsRequest\x12#\n" +
+	"\rrecovery_code\x18\x01 \x01(\tR\frecoveryCode\x12\x18\n" +
+	"\areplace\x18\x02 \x01(\bR\areplace\"<\n" +
+	"\x15EnableBackupsResponse\x12#\n" +
+	"\rrecovery_code\x18\x01 \x01(\tR\frecoveryCode\"\x17\n" +
+	"\x15DisableBackupsRequest\"\x18\n" +
+	"\x16DisableBackupsResponse\"\x12\n" +
+	"\x10BackUpNowRequest\"@\n" +
+	"\x11BackUpNowResponse\x12+\n" +
+	"\x06backup\x18\x01 \x01(\v2\x13.teletype.v1.BackupR\x06backup\"X\n" +
+	"\x14RestoreBackupRequest\x12#\n" +
+	"\rrecovery_code\x18\x01 \x01(\tR\frecoveryCode\x12\x1b\n" +
+	"\trelay_url\x18\x02 \x01(\tR\brelayUrl\"\x8f\x01\n" +
+	"\x15RestoreBackupResponse\x12\x1c\n" +
+	"\tsnapshots\x18\x01 \x01(\rR\tsnapshots\x12\x18\n" +
+	"\aentries\x18\x02 \x01(\x04R\aentries\x12\x1f\n" +
+	"\vnew_entries\x18\x03 \x01(\x04R\n" +
+	"newEntries\x12\x1d\n" +
+	"\n" +
+	"network_id\x18\x04 \x01(\tR\tnetworkId\"\xb1\x01\n" +
+	"\x0eBackupSnapshot\x12\x1d\n" +
+	"\n" +
+	"network_id\x18\x01 \x01(\tR\tnetworkId\x12\x17\n" +
+	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x129\n" +
+	"\n" +
+	"created_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12,\n" +
+	"\aentries\x18\x04 \x03(\v2\x12.teletype.v1.EntryR\aentries2\xe1\b\n" +
 	"\x0eNetworkService\x12R\n" +
 	"\n" +
 	"GetNetwork\x12\x1e.teletype.v1.GetNetworkRequest\x1a\x1f.teletype.v1.GetNetworkResponse\"\x03\x90\x02\x01\x12S\n" +
@@ -1244,7 +1965,13 @@ const file_teletype_v1_network_proto_rawDesc = "" +
 	"\aGetPlan\x12\x1b.teletype.v1.GetPlanRequest\x1a\x1c.teletype.v1.GetPlanResponse\"\x03\x90\x02\x01\x12_\n" +
 	"\x10ReleaseRelaySeat\x12$.teletype.v1.ReleaseRelaySeatRequest\x1a%.teletype.v1.ReleaseRelaySeatResponse\x12V\n" +
 	"\rBuyRelaySeats\x12!.teletype.v1.BuyRelaySeatsRequest\x1a\".teletype.v1.BuyRelaySeatsResponse\x12_\n" +
-	"\x10GetBillingPortal\x12$.teletype.v1.GetBillingPortalRequest\x1a%.teletype.v1.GetBillingPortalResponseBLZJgithub.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1;teletypev1b\x06proto3"
+	"\x10GetBillingPortal\x12$.teletype.v1.GetBillingPortalRequest\x1a%.teletype.v1.GetBillingPortalResponse\x12R\n" +
+	"\n" +
+	"GetBackups\x12\x1e.teletype.v1.GetBackupsRequest\x1a\x1f.teletype.v1.GetBackupsResponse\"\x03\x90\x02\x01\x12V\n" +
+	"\rEnableBackups\x12!.teletype.v1.EnableBackupsRequest\x1a\".teletype.v1.EnableBackupsResponse\x12Y\n" +
+	"\x0eDisableBackups\x12\".teletype.v1.DisableBackupsRequest\x1a#.teletype.v1.DisableBackupsResponse\x12J\n" +
+	"\tBackUpNow\x12\x1d.teletype.v1.BackUpNowRequest\x1a\x1e.teletype.v1.BackUpNowResponse\x12V\n" +
+	"\rRestoreBackup\x12!.teletype.v1.RestoreBackupRequest\x1a\".teletype.v1.RestoreBackupResponseBLZJgithub.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1;teletypev1b\x06proto3"
 
 var (
 	file_teletype_v1_network_proto_rawDescOnce sync.Once
@@ -1258,7 +1985,7 @@ func file_teletype_v1_network_proto_rawDescGZIP() []byte {
 	return file_teletype_v1_network_proto_rawDescData
 }
 
-var file_teletype_v1_network_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_teletype_v1_network_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_teletype_v1_network_proto_goTypes = []any{
 	(*PeerStatus)(nil),               // 0: teletype.v1.PeerStatus
 	(*Member)(nil),                   // 1: teletype.v1.Member
@@ -1279,38 +2006,66 @@ var file_teletype_v1_network_proto_goTypes = []any{
 	(*BuyRelaySeatsResponse)(nil),    // 16: teletype.v1.BuyRelaySeatsResponse
 	(*GetBillingPortalRequest)(nil),  // 17: teletype.v1.GetBillingPortalRequest
 	(*GetBillingPortalResponse)(nil), // 18: teletype.v1.GetBillingPortalResponse
-	(*timestamppb.Timestamp)(nil),    // 19: google.protobuf.Timestamp
+	(*GetBackupsRequest)(nil),        // 19: teletype.v1.GetBackupsRequest
+	(*GetBackupsResponse)(nil),       // 20: teletype.v1.GetBackupsResponse
+	(*Backup)(nil),                   // 21: teletype.v1.Backup
+	(*EnableBackupsRequest)(nil),     // 22: teletype.v1.EnableBackupsRequest
+	(*EnableBackupsResponse)(nil),    // 23: teletype.v1.EnableBackupsResponse
+	(*DisableBackupsRequest)(nil),    // 24: teletype.v1.DisableBackupsRequest
+	(*DisableBackupsResponse)(nil),   // 25: teletype.v1.DisableBackupsResponse
+	(*BackUpNowRequest)(nil),         // 26: teletype.v1.BackUpNowRequest
+	(*BackUpNowResponse)(nil),        // 27: teletype.v1.BackUpNowResponse
+	(*RestoreBackupRequest)(nil),     // 28: teletype.v1.RestoreBackupRequest
+	(*RestoreBackupResponse)(nil),    // 29: teletype.v1.RestoreBackupResponse
+	(*BackupSnapshot)(nil),           // 30: teletype.v1.BackupSnapshot
+	(*timestamppb.Timestamp)(nil),    // 31: google.protobuf.Timestamp
+	(*Entry)(nil),                    // 32: teletype.v1.Entry
 }
 var file_teletype_v1_network_proto_depIdxs = []int32{
-	19, // 0: teletype.v1.PeerStatus.last_seen:type_name -> google.protobuf.Timestamp
+	31, // 0: teletype.v1.PeerStatus.last_seen:type_name -> google.protobuf.Timestamp
 	0,  // 1: teletype.v1.Member.status:type_name -> teletype.v1.PeerStatus
 	1,  // 2: teletype.v1.GetNetworkResponse.members:type_name -> teletype.v1.Member
-	19, // 3: teletype.v1.CreateInviteResponse.expires_at:type_name -> google.protobuf.Timestamp
+	31, // 3: teletype.v1.CreateInviteResponse.expires_at:type_name -> google.protobuf.Timestamp
 	12, // 4: teletype.v1.GetPlanResponse.seats:type_name -> teletype.v1.RelaySeat
-	19, // 5: teletype.v1.GetPlanResponse.registered_at:type_name -> google.protobuf.Timestamp
-	19, // 6: teletype.v1.RelaySeat.since:type_name -> google.protobuf.Timestamp
-	19, // 7: teletype.v1.RelaySeat.last_seen:type_name -> google.protobuf.Timestamp
-	2,  // 8: teletype.v1.NetworkService.GetNetwork:input_type -> teletype.v1.GetNetworkRequest
-	4,  // 9: teletype.v1.NetworkService.CreateInvite:input_type -> teletype.v1.CreateInviteRequest
-	6,  // 10: teletype.v1.NetworkService.JoinNetwork:input_type -> teletype.v1.JoinNetworkRequest
-	8,  // 11: teletype.v1.NetworkService.SyncNow:input_type -> teletype.v1.SyncNowRequest
-	10, // 12: teletype.v1.NetworkService.GetPlan:input_type -> teletype.v1.GetPlanRequest
-	13, // 13: teletype.v1.NetworkService.ReleaseRelaySeat:input_type -> teletype.v1.ReleaseRelaySeatRequest
-	15, // 14: teletype.v1.NetworkService.BuyRelaySeats:input_type -> teletype.v1.BuyRelaySeatsRequest
-	17, // 15: teletype.v1.NetworkService.GetBillingPortal:input_type -> teletype.v1.GetBillingPortalRequest
-	3,  // 16: teletype.v1.NetworkService.GetNetwork:output_type -> teletype.v1.GetNetworkResponse
-	5,  // 17: teletype.v1.NetworkService.CreateInvite:output_type -> teletype.v1.CreateInviteResponse
-	7,  // 18: teletype.v1.NetworkService.JoinNetwork:output_type -> teletype.v1.JoinNetworkResponse
-	9,  // 19: teletype.v1.NetworkService.SyncNow:output_type -> teletype.v1.SyncNowResponse
-	11, // 20: teletype.v1.NetworkService.GetPlan:output_type -> teletype.v1.GetPlanResponse
-	14, // 21: teletype.v1.NetworkService.ReleaseRelaySeat:output_type -> teletype.v1.ReleaseRelaySeatResponse
-	16, // 22: teletype.v1.NetworkService.BuyRelaySeats:output_type -> teletype.v1.BuyRelaySeatsResponse
-	18, // 23: teletype.v1.NetworkService.GetBillingPortal:output_type -> teletype.v1.GetBillingPortalResponse
-	16, // [16:24] is the sub-list for method output_type
-	8,  // [8:16] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	31, // 5: teletype.v1.GetPlanResponse.registered_at:type_name -> google.protobuf.Timestamp
+	31, // 6: teletype.v1.RelaySeat.since:type_name -> google.protobuf.Timestamp
+	31, // 7: teletype.v1.RelaySeat.last_seen:type_name -> google.protobuf.Timestamp
+	21, // 8: teletype.v1.GetBackupsResponse.backups:type_name -> teletype.v1.Backup
+	31, // 9: teletype.v1.Backup.created_at:type_name -> google.protobuf.Timestamp
+	21, // 10: teletype.v1.BackUpNowResponse.backup:type_name -> teletype.v1.Backup
+	31, // 11: teletype.v1.BackupSnapshot.created_at:type_name -> google.protobuf.Timestamp
+	32, // 12: teletype.v1.BackupSnapshot.entries:type_name -> teletype.v1.Entry
+	2,  // 13: teletype.v1.NetworkService.GetNetwork:input_type -> teletype.v1.GetNetworkRequest
+	4,  // 14: teletype.v1.NetworkService.CreateInvite:input_type -> teletype.v1.CreateInviteRequest
+	6,  // 15: teletype.v1.NetworkService.JoinNetwork:input_type -> teletype.v1.JoinNetworkRequest
+	8,  // 16: teletype.v1.NetworkService.SyncNow:input_type -> teletype.v1.SyncNowRequest
+	10, // 17: teletype.v1.NetworkService.GetPlan:input_type -> teletype.v1.GetPlanRequest
+	13, // 18: teletype.v1.NetworkService.ReleaseRelaySeat:input_type -> teletype.v1.ReleaseRelaySeatRequest
+	15, // 19: teletype.v1.NetworkService.BuyRelaySeats:input_type -> teletype.v1.BuyRelaySeatsRequest
+	17, // 20: teletype.v1.NetworkService.GetBillingPortal:input_type -> teletype.v1.GetBillingPortalRequest
+	19, // 21: teletype.v1.NetworkService.GetBackups:input_type -> teletype.v1.GetBackupsRequest
+	22, // 22: teletype.v1.NetworkService.EnableBackups:input_type -> teletype.v1.EnableBackupsRequest
+	24, // 23: teletype.v1.NetworkService.DisableBackups:input_type -> teletype.v1.DisableBackupsRequest
+	26, // 24: teletype.v1.NetworkService.BackUpNow:input_type -> teletype.v1.BackUpNowRequest
+	28, // 25: teletype.v1.NetworkService.RestoreBackup:input_type -> teletype.v1.RestoreBackupRequest
+	3,  // 26: teletype.v1.NetworkService.GetNetwork:output_type -> teletype.v1.GetNetworkResponse
+	5,  // 27: teletype.v1.NetworkService.CreateInvite:output_type -> teletype.v1.CreateInviteResponse
+	7,  // 28: teletype.v1.NetworkService.JoinNetwork:output_type -> teletype.v1.JoinNetworkResponse
+	9,  // 29: teletype.v1.NetworkService.SyncNow:output_type -> teletype.v1.SyncNowResponse
+	11, // 30: teletype.v1.NetworkService.GetPlan:output_type -> teletype.v1.GetPlanResponse
+	14, // 31: teletype.v1.NetworkService.ReleaseRelaySeat:output_type -> teletype.v1.ReleaseRelaySeatResponse
+	16, // 32: teletype.v1.NetworkService.BuyRelaySeats:output_type -> teletype.v1.BuyRelaySeatsResponse
+	18, // 33: teletype.v1.NetworkService.GetBillingPortal:output_type -> teletype.v1.GetBillingPortalResponse
+	20, // 34: teletype.v1.NetworkService.GetBackups:output_type -> teletype.v1.GetBackupsResponse
+	23, // 35: teletype.v1.NetworkService.EnableBackups:output_type -> teletype.v1.EnableBackupsResponse
+	25, // 36: teletype.v1.NetworkService.DisableBackups:output_type -> teletype.v1.DisableBackupsResponse
+	27, // 37: teletype.v1.NetworkService.BackUpNow:output_type -> teletype.v1.BackUpNowResponse
+	29, // 38: teletype.v1.NetworkService.RestoreBackup:output_type -> teletype.v1.RestoreBackupResponse
+	26, // [26:39] is the sub-list for method output_type
+	13, // [13:26] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_teletype_v1_network_proto_init() }
@@ -1318,13 +2073,14 @@ func file_teletype_v1_network_proto_init() {
 	if File_teletype_v1_network_proto != nil {
 		return
 	}
+	file_teletype_v1_knowledge_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_teletype_v1_network_proto_rawDesc), len(file_teletype_v1_network_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   19,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

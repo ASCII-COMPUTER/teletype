@@ -12,6 +12,7 @@ import {
   type PolarSubscription,
   verifyWebhook,
 } from "./polar.ts";
+import { type BackupConfig, BackupError, Backups, UPLOAD_HEADER_MAX } from "./backups.ts";
 import type { SeatRow, Store } from "./store.ts";
 
 export const PATH_PREFIX = "/v1/cloud/";
@@ -37,6 +38,8 @@ export interface Config {
   now?: () => number;
   /** Billing; without it, networks have only the free seats. */
   polar?: Polar;
+  /** Encrypted backups; without them, the backup routes answer 501. */
+  backups?: BackupConfig;
 }
 
 export type Admission =
@@ -75,10 +78,12 @@ function base64UrlDecode(s: string): Uint8Array | null {
 export class Cloud {
   private readonly store: Store;
   private readonly cfg: Config;
+  private readonly backups?: Backups;
 
   constructor(store: Store, cfg: Config) {
     this.store = store;
     this.cfg = cfg;
+    if (cfg.backups) this.backups = new Backups(store, cfg.backups);
   }
 
   private now(): number {
@@ -89,7 +94,7 @@ export class Cloud {
     try {
       return await this.route(request);
     } catch (e) {
-      if (e instanceof ApiError) return json(e.status, { code: e.code, message: e.message });
+      if (e instanceof ApiError || e instanceof BackupError) return json(e.status, { code: e.code, message: e.message });
       console.error("cloud: unhandled", e);
       return json(500, { code: "internal", message: "internal error" });
     }
@@ -104,13 +109,21 @@ export class Cloud {
     if (request.method === "POST" && parts.length === 2 && parts[0] === "polar" && parts[1] === "webhook") {
       return this.polarWebhook(request);
     }
+    if (request.method === "GET" && parts[0] === "vaults" && parts[2] === "backups" && (parts.length === 3 || parts.length === 4)) {
+      // A restore: the recovery code's token, no node.
+      const auth = request.headers.get("Authorization");
+      if (parts.length === 3) return json(200, await this.backupsOrFail().list(parts[1]!, auth));
+      return this.backupsOrFail().download(parts[1]!, parts[3]!, auth);
+    }
     if (parts[0] !== "networks" || !parts[1]) throw new ApiError(404, "not_found", "not found");
     const networkId = parts[1];
     if (!NETWORK_ID_RE.test(networkId)) throw new ApiError(400, "bad_request", "invalid network id");
 
-    const body = await this.readBody(request);
-    const node = await this.authenticate(request, path, body);
     const rest = parts.slice(2);
+    const uploading = request.method === "POST" && rest.length === 1 && rest[0] === "backups";
+    const limit = uploading && this.backups ? this.backups.cfg.maxBytes + 4 + UPLOAD_HEADER_MAX : MAX_BODY_BYTES;
+    const body = await this.readBody(request, limit);
+    const node = await this.authenticate(request, path, body);
 
     if (request.method === "POST" && rest.length === 1 && rest[0] === "membership") {
       return json(200, await this.register(networkId, node, body));
@@ -124,6 +137,17 @@ export class Cloud {
     if (request.method === "GET" && rest.length === 0) {
       return json(200, await this.plan(networkId, node));
     }
+    if (rest[0] === "backups") {
+      await this.requireMember(networkId, node);
+      const b = this.backupsOrFail();
+      if (request.method === "GET" && rest.length === 1) return json(200, await b.status(networkId));
+      if (request.method === "POST" && rest.length === 1) return json(200, await b.upload(networkId, node, body, this.now()));
+      if (request.method === "DELETE" && rest.length === 1) {
+        await b.deleteVault(networkId);
+        return json(200, {});
+      }
+      if (request.method === "PUT" && rest.length === 2 && rest[1] === "vault") return json(200, await b.setVault(networkId, body, this.now()));
+    }
     if (request.method === "DELETE" && rest.length === 2 && rest[0] === "seats") {
       await this.releaseSeat(networkId, node, rest[1]!);
       return json(200, {});
@@ -131,11 +155,16 @@ export class Cloud {
     throw new ApiError(404, "not_found", "not found");
   }
 
-  private async readBody(request: Request): Promise<Uint8Array> {
+  private backupsOrFail(): Backups {
+    if (!this.backups) throw new ApiError(501, "no_backups_here", "this relay doesn't keep backups");
+    return this.backups;
+  }
+
+  private async readBody(request: Request, limit = MAX_BODY_BYTES): Promise<Uint8Array> {
     const len = Number(request.headers.get("Content-Length") ?? "0");
-    if (len > MAX_BODY_BYTES) throw new ApiError(413, "too_large", "request body too large");
+    if (len > limit) throw new ApiError(413, "too_large", "request body too large");
     const body = new Uint8Array(await request.arrayBuffer());
-    if (body.length > MAX_BODY_BYTES) throw new ApiError(413, "too_large", "request body too large");
+    if (body.length > limit) throw new ApiError(413, "too_large", "request body too large");
     return body;
   }
 

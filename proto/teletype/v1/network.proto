@@ -3,6 +3,7 @@ syntax = "proto3";
 package teletype.v1;
 
 import "google/protobuf/timestamp.proto";
+import "teletype/v1/knowledge.proto";
 
 option go_package = "github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1;teletypev1";
 
@@ -33,6 +34,21 @@ service NetworkService {
   // GetBillingPortal returns a link to the network's billing portal: invoices, payment
   // method, cancelling.
   rpc GetBillingPortal(GetBillingPortalRequest) returns (GetBillingPortalResponse);
+
+  // GetBackups reports the network's encrypted backups on the relay's control plane.
+  rpc GetBackups(GetBackupsRequest) returns (GetBackupsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // EnableBackups turns backups on: with no recovery code, it makes one (returned once,
+  // never stored by the cloud); with one, this node joins the network's backups.
+  rpc EnableBackups(EnableBackupsRequest) returns (EnableBackupsResponse);
+  // DisableBackups turns backups off for the whole network and deletes them.
+  rpc DisableBackups(DisableBackupsRequest) returns (DisableBackupsResponse);
+  // BackUpNow takes and uploads a snapshot now.
+  rpc BackUpNow(BackUpNowRequest) returns (BackUpNowResponse);
+  // RestoreBackup downloads the backups a recovery code opens and adds their entries
+  // to this node's knowledge base. Needs no member node: the code is enough.
+  rpc RestoreBackup(RestoreBackupRequest) returns (RestoreBackupResponse);
 }
 
 message PeerStatus {
@@ -161,4 +177,81 @@ message GetBillingPortalRequest {
 
 message GetBillingPortalResponse {
   string url = 1;
+}
+
+message GetBackupsRequest {}
+
+message GetBackupsResponse {
+  // The relay keeps backups (a hosted relay with backups turned on there).
+  bool available = 1;
+  // The network has backups (some member turned them on).
+  bool enabled = 2;
+  // This node holds the recovery code's key, so it uploads snapshots.
+  bool this_node = 3;
+  // Newest first.
+  repeated Backup backups = 4;
+  // The cloud's limits: snapshots kept, and their total size.
+  uint32 keep = 5;
+  uint64 quota_bytes = 6;
+  uint64 used_bytes = 7;
+  // This node's last automatic backup error, if any.
+  string last_error = 8;
+}
+
+message Backup {
+  string name = 1;
+  google.protobuf.Timestamp created_at = 2;
+  // Bytes of ciphertext.
+  uint64 size = 3;
+  string node_id = 4;
+  // From the network's membership; empty if the node has left.
+  string node_name = 5;
+  uint64 entries = 6;
+}
+
+message EnableBackupsRequest {
+  // A recovery code from the node that turned backups on ("tt-backup-..."). Empty
+  // makes a new one.
+  string recovery_code = 1;
+  // Replace the network's backups under another code (deleting them).
+  bool replace = 2;
+}
+
+message EnableBackupsResponse {
+  // Set when a new code was made: show it once; it's the only way to a restore.
+  string recovery_code = 1;
+}
+
+message DisableBackupsRequest {}
+
+message DisableBackupsResponse {}
+
+message BackUpNowRequest {}
+
+message BackUpNowResponse {
+  Backup backup = 1;
+}
+
+message RestoreBackupRequest {
+  string recovery_code = 1;
+  // The relay holding the backups; default: this node's relay.
+  string relay_url = 2;
+}
+
+message RestoreBackupResponse {
+  // Snapshots read, entries in them, and how many were new here.
+  uint32 snapshots = 1;
+  uint64 entries = 2;
+  uint64 new_entries = 3;
+  // The network the backups came from.
+  string network_id = 4;
+}
+
+// BackupSnapshot is what a backup holds, gzipped and sealed with the recovery code's
+// key: every knowledge base entry the node had.
+message BackupSnapshot {
+  string network_id = 1;
+  string node_id = 2;
+  google.protobuf.Timestamp created_at = 3;
+  repeated Entry entries = 4;
 }
