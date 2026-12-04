@@ -5,7 +5,8 @@
   "type": "module",
   "description": "TELETYPE WebSocket relay: Cloudflare Worker + one Durable Object per network.",
   "scripts": {
-    "dev": "wrangler dev",
+    "dev": "wrangler d1 migrations apply teletype-cloud --local -c ../cloud/wrangler.jsonc --persist-to .wrangler/state && wrangler dev -c wrangler.jsonc -c ../cloud/wrangler.jsonc --persist-to .wrangler/state",
+    "dev:alone": "wrangler dev",
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit",
     "test": "node --test src/*.test.ts"

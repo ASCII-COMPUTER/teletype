@@ -19,6 +19,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design.
 | `apps/runtime` | Go: the `teletype` binary (daemon + CLI) |
 | `apps/web` | React web UI, embedded into the runtime |
 | `apps/relay` | Cloudflare Worker + Durable Object WebSocket relay |
+| `apps/cloud` | The hosted control plane (Worker + D1): network membership and relay seats |
 | `apps/mobile` | The phone app (Expo): pair by QR, follow sessions, approve tool calls, push notifications |
 | `apps/desktop` | The desktop app (Tauri) around the web UI: pairs with the network, key in the system keychain, tray, approval notifications |
 | `apps/harness-host` | Runs sessions on Claude Code (Agent SDK) and Codex (`codex app-server`) for the runtime |
@@ -191,7 +192,15 @@ relay. Start the inviting node with one and joiners pick it up from the invite:
 ```sh
 mise run dev:relay                                     # local relay on http://127.0.0.1:8787
 teletype daemon --relay http://127.0.0.1:8787          # or "relay_url" in config.json
+teletype plan                                          # relay seats in use, and who holds them
+teletype plan release NODE                             # free a seat (name or node ID)
 ```
+
+`dev:relay` runs the relay with its control plane (`apps/cloud`, on a local D1), as
+hosted: two nodes per network may use it for free, paired phones and browsers don't
+count, and a third node is refused until a seat is freed or paid for. To run a relay of
+your own with no limits, remove the `CLOUD` service binding from
+`apps/relay/wrangler.jsonc` (or use `pnpm run dev:alone` there).
 
 TLS runs end to end inside relayed streams, so the relay only sees ciphertext. To check
 the Go client against a running relay: `TELETYPE_RELAY_URL=http://127.0.0.1:8787 go test

@@ -20,6 +20,7 @@ import (
 
 	teletypev1 "github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1"
 	"github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1/teletypev1connect"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/cloud"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/identity"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/kb"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/kbwire"
@@ -104,6 +105,7 @@ type Manager struct {
 	foundMu   sync.Mutex // serializes founding a network
 	relay     *relay.Client
 	relayStop context.CancelFunc
+	registrar *cloud.Registrar
 
 	// directTried records when a relayed peer was last probed on its direct addresses.
 	directTried map[identity.NodeID]time.Time
@@ -650,6 +652,7 @@ func (m *Manager) PeerStatus(id identity.NodeID) Status {
 // NotifyPeers tells every online member that this node has new entries, so they pull
 // without waiting for the next periodic sync. It returns immediately.
 func (m *Manager) NotifyPeers() {
+	m.kickRegistrar()
 	m.mu.Lock()
 	targets := make([]*peerState, 0, len(m.peers))
 	for _, ps := range m.peers {

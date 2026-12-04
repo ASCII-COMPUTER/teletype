@@ -1,0 +1,118 @@
+{
+  "networkId": "4d2ca4d15045e8b3ed70962cfb8b2f2f",
+  "entries": [
+    {
+      "author": "tt1rkeohxlubhyzl7ks3mwtzos5olfgocn7dwkbeg7toseadnapn5oa",
+      "seq": 1,
+      "prev": "",
+      "hlc": "117964800000065536",
+      "kind": "network.created",
+      "payload": "eyJuZXR3b3JrX2lkIjoiNGQyY2E0ZDE1MDQ1ZThiM2VkNzA5NjJjZmI4YjJmMmYiLCJub25jZSI6IjExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExIn0=",
+      "signature": "RYOKW+/b0L8N7uVm076aRAuN9Y3Pl5DToKCNvulM0gISiIB31YPL22xAOwx4/kwn/raXGyj4pgiyDLx6pnZYBA=="
+    },
+    {
+      "author": "tt1rkeohxlubhyzl7ks3mwtzos5olfgocn7dwkbeg7toseadnapn5oa",
+      "seq": 2,
+      "prev": "fb8070b14a0abbbfba26871df9c780a0859eeb461b4e4faefa4800d6ef8be191",
+      "hlc": "117964800000131072",
+      "kind": "network.member.added",
+      "payload": "eyJuZXR3b3JrX2lkIjoiNGQyY2E0ZDE1MDQ1ZThiM2VkNzA5NjJjZmI4YjJmMmYiLCJub2RlIjoidHQxcWU0eG9kdmlwdWx2NnZ2ZGtydG1ndGQ2enRmeTNjdXJ3dHhkcGlzNTZ5aHZ4ZDZqd29rYSIsIm5hbWUiOiJzZXJ2ZXIiLCJhZGRycyI6WyIxMC4wLjAuMjo3MzQxIl19",
+      "signature": "FKX3TV54ELPC8Hm9+sdk5cokBkZK7PC9OmWnWgBcdDIUxTbiK1sS5Prp+sGSg4bVlgBMh02akGhZ7NnJyVulCA=="
+    },
+    {
+      "author": "tt1qe4xodvipulv6vvdkrtmgtd6ztfy3curwtxdpis56yhvxd6jwoka",
+      "seq": 1,
+      "prev": "",
+      "hlc": "117964800000196608",
+      "kind": "network.member.added",
+      "payload": "eyJuZXR3b3JrX2lkIjoiNGQyY2E0ZDE1MDQ1ZThiM2VkNzA5NjJjZmI4YjJmMmYiLCJub2RlIjoidHQxNXZlc3JycmkyaGJtbjJ4amFtNGphd212bWV1dnNqejJscnI3c25yd3lmZGJqbGVoZzdpcSIsIm5hbWUiOiJsYXB0b3AifQ==",
+      "signature": "gczzQmiyPTwWPnCMC+5RB4FiKfldBufVqKR2T0prLI4swKVoK+D7ysGwzQt/sVYFhK1aMJvlM2Sii1sY6r/PDA=="
+    },
+    {
+      "author": "tt1rkeohxlubhyzl7ks3mwtzos5olfgocn7dwkbeg7toseadnapn5oa",
+      "seq": 3,
+      "prev": "eae90572c837faf50538d28dbcd7fdfe97f94da681d0f9807f03c636ea67ba57",
+      "hlc": "117964800000262144",
+      "kind": "surface.paired",
+      "payload": "eyJzdXJmYWNlIjoiZmQxNzI0Mzg1YWEwYzc1YjY0ZmI3OGNkNjAyZmExZDk5MWZkZWJmNzZiMTNjNThlZDcwMmVhYzgzNWU5ZjYxOCIsIm5hbWUiOiJQaXhlbCA5IiwicGxhdGZvcm0iOiJhbmRyb2lkIn0=",
+      "signature": "FCc2RYVwMYGsKmZ87BCrPyRBt0qTDZrJHlPfHZFCCITKJTcfjmPEEY8zziQpJoopaeCpf/qr/NtxBxr6wwurAw=="
+    },
+    {
+      "author": "tt1rkeohxlubhyzl7ks3mwtzos5olfgocn7dwkbeg7toseadnapn5oa",
+      "seq": 4,
+      "prev": "a417325afd8d6eee3ac6492db1b7e07fc97edae3159603a0371d6e37014527fa",
+      "hlc": "117964800000327680",
+      "kind": "surface.paired",
+      "payload": "eyJzdXJmYWNlIjoiNDNhNzJlNzE0NDAxNzYyZGY2NmI2OGMyNmRmYmRmMjY4MmFhZWM5ZjI0NzRlY2E0NjEzZTQyNGEwZmJhZmQzYyIsIm5hbWUiOiJPbGQgcGhvbmUiLCJwbGF0Zm9ybSI6ImlvcyJ9",
+      "signature": "m+wDIA4njTLQe6bZZzoVHXpEcLpGnXjyBO+MgVZ4rMQ1Er3wRtu/nJzPwnFH3tgEHM+yM24O2assYthpHFtuBQ=="
+    },
+    {
+      "author": "tt15vesrrri2hbmn2xjam4jawmvmeuvsjz2lrr7snrwyfdbjlehg7iq",
+      "seq": 1,
+      "prev": "",
+      "hlc": "117964800000393216",
+      "kind": "surface.revoked",
+      "payload": "eyJzdXJmYWNlIjoiNDNhNzJlNzE0NDAxNzYyZGY2NmI2OGMyNmRmYmRmMjY4MmFhZWM5ZjI0NzRlY2E0NjEzZTQyNGEwZmJhZmQzYyJ9",
+      "signature": "Je63el2cd4LUOxR7XKhj95OQ0f3H9UQZNUjdCgG8vlaGAvh3rKY08PXrDGHNZUvFlKKQYeBYuZQ+43tFPO6jBw=="
+    },
+    {
+      "author": "tt15jfgyy7ctrjavpxvkb5rglwf7gkuo5vox27hxescd3vgsfcg2iwa",
+      "seq": 1,
+      "prev": "",
+      "hlc": "117964800000458752",
+      "kind": "network.member.added",
+      "payload": "eyJuZXR3b3JrX2lkIjoiNGQyY2E0ZDE1MDQ1ZThiM2VkNzA5NjJjZmI4YjJmMmYiLCJub2RlIjoidHQxY29tcG1sZG5kamN4eXVuMm5qZnY2cG41ZjV1N3pranNjeXF5M3NlenB6YXd4dWw1c3BmYSJ9",
+      "signature": "p7q3AH/fAAUKME33e8EZybByx4Q/QJN8EJynsYgfmDxpDg1cVST+Mu4/iy8AVEfZJG/eeYjDfT3PDilWSCMVBA=="
+    },
+    {
+      "author": "tt15jfgyy7ctrjavpxvkb5rglwf7gkuo5vox27hxescd3vgsfcg2iwa",
+      "seq": 2,
+      "prev": "0d4610455dae8985ff6881e67c8ed51640157e35b897e3a7fdb6f2f1756b57ee",
+      "hlc": "117964800000524288",
+      "kind": "surface.paired",
+      "payload": "eyJzdXJmYWNlIjoiNjZiZTdlMzMyYzdhNDUzMzMyYmQ5ZDBhN2Y3ZGIwNTVmNWM1ZWYxYTA2YWRhNjZkOThiMzlmYjY4MTBjNDczYSJ9",
+      "signature": "bHQ65c7ocS4EJxsRD0bPgu9MG5LLTJ9kursBMT99W2Sp0GLsHVklgE7PNQbd/wDISU+MOGRNhYLDOzucDApoAQ=="
+    },
+    {
+      "author": "tt1rkeohxlubhyzl7ks3mwtzos5olfgocn7dwkbeg7toseadnapn5oa",
+      "seq": 5,
+      "prev": "d8dc22ea9b8bb01ec6bf8d9eec08b056d87f511e3a6dc616fdcb1e59c3d49484",
+      "hlc": "117964800000589824",
+      "kind": "network.member.added",
+      "payload": "eyJuZXR3b3JrX2lkIjoiNGQyY2E0ZDE1MDQ1ZThiM2VkNzA5NjJjZmI4YjJmMmYiLCJub2RlIjoidHQxYm5pdHZ3bnVzamFibHNxamFsd3FwZWNlMm93ZjNwd2NnYnhxbmZlbWNkbmk1bnhkdDR3cSJ9",
+      "signature": "t9aXMpa1zliLRAM6kIFO7OOCWtO6enRfsTSPsGh/Y86q7JlMMm9VKYW3XxpNBCVLL69if8dLbV2TxcwxXKDPBw=="
+    },
+    {
+      "author": "tt1rkeohxlubhyzl7ks3mwtzos5olfgocn7dwkbeg7toseadnapn5oa",
+      "seq": 6,
+      "prev": "817698b60c652f7c39013ab3d2f6174f504e2c6c2f0529954a722fde34453700",
+      "hlc": "117964800000655360",
+      "kind": "network.created",
+      "payload": "eyJuZXR3b3JrX2lkIjoiYTVjNzlkMDEwZTlmZTc5YTRjOGYwOTBkMTI2MmFlOGYiLCJub25jZSI6IjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyIn0=",
+      "signature": "UCiPsdo4rsY/psz0UooAc863vQnj53Vbmzr5L0SeE52OPje8K4gO6NlBIwoMXz/Ul8tmMbdF507bLV7yO1G6Aw=="
+    },
+    {
+      "author": "tt1qe4xodvipulv6vvdkrtmgtd6ztfy3curwtxdpis56yhvxd6jwoka",
+      "seq": 2,
+      "prev": "59567abc4980b11bcc2ab1270f667fafac4c4e0b010afbcd5e1ad339ceef49b3",
+      "hlc": "117964800000720896",
+      "kind": "network.created",
+      "payload": "eyJuZXR3b3JrX2lkIjoiNGQyY2E0ZDE1MDQ1ZThiM2VkNzA5NjJjZmI4YjJmMmYiLCJub25jZSI6IjExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExIn0=",
+      "signature": "R8ZBTyso6OYZ7GYwLNarUDDrOfqSbtzi9tjNGSUU9nuW8zLlcqiK6pvKUb8CRUb6uExGpVmxpEKHsWXdo76SCA=="
+    }
+  ],
+  "expect": {
+    "founder": "tt1rkeohxlubhyzl7ks3mwtzos5olfgocn7dwkbeg7toseadnapn5oa",
+    "members": [
+      "tt15vesrrri2hbmn2xjam4jawmvmeuvsjz2lrr7snrwyfdbjlehg7iq",
+      "tt1qe4xodvipulv6vvdkrtmgtd6ztfy3curwtxdpis56yhvxd6jwoka",
+      "tt1rkeohxlubhyzl7ks3mwtzos5olfgocn7dwkbeg7toseadnapn5oa"
+    ],
+    "surfaces": [
+      "fd1724385aa0c75b64fb78cd602fa1d991fdebf76b13c58ed702eac835e9f618"
+    ],
+    "invalid": [
+      8
+    ]
+  }
+}

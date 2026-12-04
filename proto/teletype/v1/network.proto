@@ -19,6 +19,13 @@ service NetworkService {
   rpc JoinNetwork(JoinNetworkRequest) returns (JoinNetworkResponse);
   // SyncNow syncs the knowledge base with every reachable member immediately.
   rpc SyncNow(SyncNowRequest) returns (SyncNowResponse);
+  // GetPlan reports the hosted relay's plan for this network: relay seats and who holds
+  // them. Asked of the relay's control plane (apps/cloud).
+  rpc GetPlan(GetPlanRequest) returns (GetPlanResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // ReleaseRelaySeat frees a member's relay seat, e.g. for a machine that's gone.
+  rpc ReleaseRelaySeat(ReleaseRelaySeatRequest) returns (ReleaseRelaySeatResponse);
 }
 
 message PeerStatus {
@@ -81,3 +88,45 @@ message SyncNowResponse {
   uint32 ingested = 1;
   repeated string errors = 2;
 }
+
+message GetPlanRequest {}
+
+message GetPlanResponse {
+  // False when this node uses no relay, or one without a control plane (self-hosted);
+  // then the fields below are empty and every relay is unlimited.
+  bool hosted = 1;
+  string relay_url = 2;
+  // "free", or the paid plan's name.
+  string plan = 3;
+  // e.g. "active", "past_due", "canceled".
+  string status = 4;
+  // Members that may use the hosted relay: free + paid.
+  uint32 relay_nodes_free = 5;
+  uint32 relay_nodes_paid = 6;
+  uint32 relay_nodes_allowed = 7;
+  uint32 relay_nodes_used = 8;
+  repeated RelaySeat seats = 9;
+  // How long a seat may go unused before it lapses.
+  uint32 seat_idle_days = 10;
+  // What the relay let this node in as: "member", "surface", "guest", or "".
+  string relay_role = 11;
+  // The last time this node told the control plane about the network's membership.
+  google.protobuf.Timestamp registered_at = 12;
+  string register_error = 13;
+}
+
+message RelaySeat {
+  string node_id = 1;
+  // From the network's membership; empty if the node has left.
+  string name = 2;
+  google.protobuf.Timestamp since = 3;
+  google.protobuf.Timestamp last_seen = 4;
+  // Active seats count against the plan.
+  bool active = 5;
+}
+
+message ReleaseRelaySeatRequest {
+  string node_id = 1;
+}
+
+message ReleaseRelaySeatResponse {}

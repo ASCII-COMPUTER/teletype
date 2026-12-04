@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "teletype-cloud",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "teletype-cloud",
+      // `wrangler d1 create teletype-cloud` prints the real ID; local dev doesn't need it.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    // Relay seats every network gets for free.
+    "FREE_RELAY_NODES": "2",
+    // A seat unused for this long lapses, freeing it for another node.
+    "SEAT_IDLE_DAYS": "30"
+  }
+}

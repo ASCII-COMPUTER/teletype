@@ -3,11 +3,14 @@ package relay
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"math/rand/v2"
 	"net"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -74,6 +77,11 @@ type Config struct {
 	NetworkID string
 	Identity  *identity.Identity
 	Log       *slog.Logger
+	// OnReject, if set, is called when the relay refuses a connection.
+	OnReject func(*Rejected)
+	// OnGuest, if set, is called when the relay lets this node in only as a guest (its
+	// control plane doesn't know the node yet; the connection is time-limited).
+	OnGuest func()
 }
 
 type streamKey struct {
@@ -89,6 +97,7 @@ type Client struct {
 
 	mu        sync.Mutex
 	ws        *websocket.Conn
+	role      string
 	connected chan struct{} // closed while connected; replaced on disconnect
 	lastErr   error
 	streams   map[streamKey]*stream
@@ -119,6 +128,60 @@ func (c *Client) URL() string { return c.cfg.URL }
 
 // NetworkID returns the network this client joined on the relay.
 func (c *Client) NetworkID() string { return c.cfg.NetworkID }
+
+// Role is what the relay let this node in as: "member", "surface", "guest", or "" (a
+// relay without a control plane, or not connected).
+func (c *Client) Role() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.ws == nil {
+		return ""
+	}
+	return c.role
+}
+
+// RefusedRetry is how long a node waits after the relay refused it for a reason that
+// won't change soon (a full plan, an unpaired key).
+var RefusedRetry = 10 * time.Minute
+
+// Rejected is the relay refusing a connection.
+type Rejected struct {
+	Status  int
+	Code    string // e.g. "relay_limit", "revoked", "too_many_guests"
+	Message string
+}
+
+func (r *Rejected) Error() string {
+	if r.Message != "" {
+		return "relay refused the connection: " + r.Message
+	}
+	return fmt.Sprintf("relay rejected connection: %d %s", r.Status, http.StatusText(r.Status))
+}
+
+// Lasting reports whether retrying soon is pointless.
+func (r *Rejected) Lasting() bool {
+	return r.Status == http.StatusPaymentRequired || r.Code == "revoked"
+}
+
+// rejection reads why the relay refused: JSON {code, message} from the control plane,
+// or plain text.
+func rejection(resp *http.Response) *Rejected {
+	r := &Rejected{Status: resp.StatusCode}
+	if resp.Body == nil {
+		return r
+	}
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
+	var e struct {
+		Code    string `json:"code"`
+		Message string `json:"message"`
+	}
+	if json.Unmarshal(body, &e) == nil {
+		r.Code, r.Message = e.Code, e.Message
+	} else {
+		r.Message = strings.TrimSpace(string(body))
+	}
+	return r
+}
 
 // Connected reports whether the relay connection is currently up.
 func (c *Client) Connected() bool {
@@ -173,6 +236,11 @@ func (c *Client) Run(ctx context.Context) {
 			backoff = time.Second // the connection was healthy for a while
 		}
 		wait := backoff + time.Duration(rand.Int64N(int64(backoff/2)+1))
+		var rej *Rejected
+		if errors.As(err, &rej) && rej.Lasting() {
+			// The plan is full or this key is unpaired: asking every minute won't change that.
+			wait = RefusedRetry + time.Duration(rand.Int64N(int64(RefusedRetry/4)))
+		}
 		c.log.Debug("relay disconnected", "url", c.cfg.URL, "err", err, "retry_in", wait)
 		select {
 		case <-ctx.Done():
@@ -206,15 +274,24 @@ func (c *Client) session(ctx context.Context) error {
 	cancel()
 	if err != nil {
 		if resp != nil {
-			return fmt.Errorf("relay rejected connection: %s: %w", resp.Status, err)
+			rej := rejection(resp)
+			if c.cfg.OnReject != nil {
+				c.cfg.OnReject(rej)
+			}
+			return rej
 		}
 		return err
 	}
 	ws.SetReadLimit(2 << 20)
 	defer ws.CloseNow()
+	role := resp.Header.Get("X-Teletype-Role")
+	if role == "guest" && c.cfg.OnGuest != nil {
+		go c.cfg.OnGuest()
+	}
 
 	c.mu.Lock()
 	c.ws = ws
+	c.role = role
 	c.lastErr = nil
 	close(c.connected)
 	c.mu.Unlock()

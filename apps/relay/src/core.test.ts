@@ -4,7 +4,8 @@ import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 // The relay API alone: the full package has TypeScript enums, which Node's type
 // stripping (used to run the tests) can't load.
 import * as relayv1 from "@teletype/proto/relay";
-import { connectMessage, parseNodeId, routeFrame, verifyConnect } from "./core.ts";
+import { admission, connectMessage, parseNodeId, routeFrame, verifyConnect } from "./core.ts";
+import type { Admission } from "./env.ts";
 
 // Cross-language vectors: the Go runtime's identity tests assert the same values for a
 // key derived from a seed of 32 0x07 bytes. Ed25519 signatures are deterministic.
@@ -72,4 +73,25 @@ test("routeFrame reports offline, self-addressed and malformed frames", () => {
   assert.equal(errorCode(routeFrame(VECTOR_NODE, frame(VECTOR_NODE), () => true)), "bad_peer");
   assert.equal(errorCode(routeFrame(VECTOR_NODE, frame("nope"), () => true)), "bad_peer");
   assert.equal(errorCode(routeFrame(VECTOR_NODE, new Uint8Array([0xff, 0xff]), () => true)), "bad_frame");
+});
+
+test("admission asks the control plane, and fails open", async () => {
+  const net = "test-network-0001";
+  assert.deepEqual(await admission(undefined, net, VECTOR_NODE), { ok: true, role: "member" });
+  const asked: string[] = [];
+  const cloud = {
+    async admit(n: string, id: string): Promise<Admission> {
+      asked.push(`${n} ${id}`);
+      return id === VECTOR_NODE
+        ? { ok: false, status: 402, code: "relay_limit", message: "full" }
+        : { ok: true, role: "guest" };
+    },
+  };
+  assert.deepEqual(await admission(cloud, net, VECTOR_NODE), { ok: false, status: 402, code: "relay_limit", message: "full" });
+  assert.deepEqual(await admission(cloud, net, OTHER_NODE), { ok: true, role: "guest" });
+  assert.deepEqual(asked, [`${net} ${VECTOR_NODE}`, `${net} ${OTHER_NODE}`]);
+  const logged: string[] = [];
+  const down = { admit: async (): Promise<Admission> => { throw new Error("D1 is down"); } };
+  assert.deepEqual(await admission(down, net, VECTOR_NODE, (m) => logged.push(m)), { ok: true, role: "member" });
+  assert.equal(logged.length, 1);
 });

@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file teletype/v1/network.proto.
  */
 export const file_teletype_v1_network: GenFile = /*@__PURE__*/
-  fileDesc("Chl0ZWxldHlwZS92MS9uZXR3b3JrLnByb3RvEgt0ZWxldHlwZS52MSJtCgpQZWVyU3RhdHVzEg4KBm9ubGluZRgBIAEoCBIMCgRhZGRyGAIgASgJEi0KCWxhc3Rfc2VlbhgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKbGFzdF9lcnJvchgEIAEoCSKqAQoGTWVtYmVyEg8KB25vZGVfaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVhZGRycxgDIAMoCRIPCgdpc19zZWxmGAQgASgIEhIKCmlzX2ZvdW5kZXIYBSABKAgSJwoGc3RhdHVzGAYgASgLMhcudGVsZXR5cGUudjEuUGVlclN0YXR1cxIOCgZyZWxheXMYByADKAkSFAoMY2FwYWJpbGl0aWVzGAggAygJIhMKEUdldE5ldHdvcmtSZXF1ZXN0Ip0BChJHZXROZXR3b3JrUmVzcG9uc2USEgoKbmV0d29ya19pZBgBIAEoCRIMCgRzZWxmGAIgASgJEiQKB21lbWJlcnMYAyADKAsyEy50ZWxldHlwZS52MS5NZW1iZXISEQoJcmVsYXlfdXJsGAQgASgJEhcKD3JlbGF5X2Nvbm5lY3RlZBgFIAEoCBITCgtyZWxheV9lcnJvchgGIAEoCSIqChNDcmVhdGVJbnZpdGVSZXF1ZXN0EhMKC3R0bF9zZWNvbmRzGAEgASgNIlQKFENyZWF0ZUludml0ZVJlc3BvbnNlEgwKBGNvZGUYASABKAkSLgoKZXhwaXJlc19hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiIgoSSm9pbk5ldHdvcmtSZXF1ZXN0EgwKBGNvZGUYASABKAkiOgoTSm9pbk5ldHdvcmtSZXNwb25zZRISCgpuZXR3b3JrX2lkGAEgASgJEg8KB2ludml0ZXIYAiABKAkiEAoOU3luY05vd1JlcXVlc3QiMwoPU3luY05vd1Jlc3BvbnNlEhAKCGluZ2VzdGVkGAEgASgNEg4KBmVycm9ycxgCIAMoCTLRAgoOTmV0d29ya1NlcnZpY2USUgoKR2V0TmV0d29yaxIeLnRlbGV0eXBlLnYxLkdldE5ldHdvcmtSZXF1ZXN0Gh8udGVsZXR5cGUudjEuR2V0TmV0d29ya1Jlc3BvbnNlIgOQAgESUwoMQ3JlYXRlSW52aXRlEiAudGVsZXR5cGUudjEuQ3JlYXRlSW52aXRlUmVxdWVzdBohLnRlbGV0eXBlLnYxLkNyZWF0ZUludml0ZVJlc3BvbnNlElAKC0pvaW5OZXR3b3JrEh8udGVsZXR5cGUudjEuSm9pbk5ldHdvcmtSZXF1ZXN0GiAudGVsZXR5cGUudjEuSm9pbk5ldHdvcmtSZXNwb25zZRJECgdTeW5jTm93EhsudGVsZXR5cGUudjEuU3luY05vd1JlcXVlc3QaHC50ZWxldHlwZS52MS5TeW5jTm93UmVzcG9uc2VCTFpKZ2l0aHViLmNvbS9hc2NpaS1jb21wdXRlci90ZWxldHlwZS9hcHBzL3J1bnRpbWUvZ2VuL3RlbGV0eXBlL3YxO3RlbGV0eXBldjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("Chl0ZWxldHlwZS92MS9uZXR3b3JrLnByb3RvEgt0ZWxldHlwZS52MSJtCgpQZWVyU3RhdHVzEg4KBm9ubGluZRgBIAEoCBIMCgRhZGRyGAIgASgJEi0KCWxhc3Rfc2VlbhgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKbGFzdF9lcnJvchgEIAEoCSKqAQoGTWVtYmVyEg8KB25vZGVfaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVhZGRycxgDIAMoCRIPCgdpc19zZWxmGAQgASgIEhIKCmlzX2ZvdW5kZXIYBSABKAgSJwoGc3RhdHVzGAYgASgLMhcudGVsZXR5cGUudjEuUGVlclN0YXR1cxIOCgZyZWxheXMYByADKAkSFAoMY2FwYWJpbGl0aWVzGAggAygJIhMKEUdldE5ldHdvcmtSZXF1ZXN0Ip0BChJHZXROZXR3b3JrUmVzcG9uc2USEgoKbmV0d29ya19pZBgBIAEoCRIMCgRzZWxmGAIgASgJEiQKB21lbWJlcnMYAyADKAsyEy50ZWxldHlwZS52MS5NZW1iZXISEQoJcmVsYXlfdXJsGAQgASgJEhcKD3JlbGF5X2Nvbm5lY3RlZBgFIAEoCBITCgtyZWxheV9lcnJvchgGIAEoCSIqChNDcmVhdGVJbnZpdGVSZXF1ZXN0EhMKC3R0bF9zZWNvbmRzGAEgASgNIlQKFENyZWF0ZUludml0ZVJlc3BvbnNlEgwKBGNvZGUYASABKAkSLgoKZXhwaXJlc19hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiIgoSSm9pbk5ldHdvcmtSZXF1ZXN0EgwKBGNvZGUYASABKAkiOgoTSm9pbk5ldHdvcmtSZXNwb25zZRISCgpuZXR3b3JrX2lkGAEgASgJEg8KB2ludml0ZXIYAiABKAkiEAoOU3luY05vd1JlcXVlc3QiMwoPU3luY05vd1Jlc3BvbnNlEhAKCGluZ2VzdGVkGAEgASgNEg4KBmVycm9ycxgCIAMoCSIQCg5HZXRQbGFuUmVxdWVzdCLbAgoPR2V0UGxhblJlc3BvbnNlEg4KBmhvc3RlZBgBIAEoCBIRCglyZWxheV91cmwYAiABKAkSDAoEcGxhbhgDIAEoCRIOCgZzdGF0dXMYBCABKAkSGAoQcmVsYXlfbm9kZXNfZnJlZRgFIAEoDRIYChByZWxheV9ub2Rlc19wYWlkGAYgASgNEhsKE3JlbGF5X25vZGVzX2FsbG93ZWQYByABKA0SGAoQcmVsYXlfbm9kZXNfdXNlZBgIIAEoDRIlCgVzZWF0cxgJIAMoCzIWLnRlbGV0eXBlLnYxLlJlbGF5U2VhdBIWCg5zZWF0X2lkbGVfZGF5cxgKIAEoDRISCgpyZWxheV9yb2xlGAsgASgJEjEKDXJlZ2lzdGVyZWRfYXQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhYKDnJlZ2lzdGVyX2Vycm9yGA0gASgJIpQBCglSZWxheVNlYXQSDwoHbm9kZV9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEikKBXNpbmNlGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBItCglsYXN0X3NlZW4YBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBmFjdGl2ZRgFIAEoCCIqChdSZWxlYXNlUmVsYXlTZWF0UmVxdWVzdBIPCgdub2RlX2lkGAEgASgJIhoKGFJlbGVhc2VSZWxheVNlYXRSZXNwb25zZTL9AwoOTmV0d29ya1NlcnZpY2USUgoKR2V0TmV0d29yaxIeLnRlbGV0eXBlLnYxLkdldE5ldHdvcmtSZXF1ZXN0Gh8udGVsZXR5cGUudjEuR2V0TmV0d29ya1Jlc3BvbnNlIgOQAgESUwoMQ3JlYXRlSW52aXRlEiAudGVsZXR5cGUudjEuQ3JlYXRlSW52aXRlUmVxdWVzdBohLnRlbGV0eXBlLnYxLkNyZWF0ZUludml0ZVJlc3BvbnNlElAKC0pvaW5OZXR3b3JrEh8udGVsZXR5cGUudjEuSm9pbk5ldHdvcmtSZXF1ZXN0GiAudGVsZXR5cGUudjEuSm9pbk5ldHdvcmtSZXNwb25zZRJECgdTeW5jTm93EhsudGVsZXR5cGUudjEuU3luY05vd1JlcXVlc3QaHC50ZWxldHlwZS52MS5TeW5jTm93UmVzcG9uc2USSQoHR2V0UGxhbhIbLnRlbGV0eXBlLnYxLkdldFBsYW5SZXF1ZXN0GhwudGVsZXR5cGUudjEuR2V0UGxhblJlc3BvbnNlIgOQAgESXwoQUmVsZWFzZVJlbGF5U2VhdBIkLnRlbGV0eXBlLnYxLlJlbGVhc2VSZWxheVNlYXRSZXF1ZXN0GiUudGVsZXR5cGUudjEuUmVsZWFzZVJlbGF5U2VhdFJlc3BvbnNlQkxaSmdpdGh1Yi5jb20vYXNjaWktY29tcHV0ZXIvdGVsZXR5cGUvYXBwcy9ydW50aW1lL2dlbi90ZWxldHlwZS92MTt0ZWxldHlwZXYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message teletype.v1.PeerStatus
@@ -281,6 +281,182 @@ export const SyncNowResponseSchema: GenMessage<SyncNowResponse> = /*@__PURE__*/
   messageDesc(file_teletype_v1_network, 9);
 
 /**
+ * @generated from message teletype.v1.GetPlanRequest
+ */
+export type GetPlanRequest = Message<"teletype.v1.GetPlanRequest"> & {
+};
+
+/**
+ * Describes the message teletype.v1.GetPlanRequest.
+ * Use `create(GetPlanRequestSchema)` to create a new message.
+ */
+export const GetPlanRequestSchema: GenMessage<GetPlanRequest> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_network, 10);
+
+/**
+ * @generated from message teletype.v1.GetPlanResponse
+ */
+export type GetPlanResponse = Message<"teletype.v1.GetPlanResponse"> & {
+  /**
+   * False when this node uses no relay, or one without a control plane (self-hosted);
+   * then the fields below are empty and every relay is unlimited.
+   *
+   * @generated from field: bool hosted = 1;
+   */
+  hosted: boolean;
+
+  /**
+   * @generated from field: string relay_url = 2;
+   */
+  relayUrl: string;
+
+  /**
+   * "free", or the paid plan's name.
+   *
+   * @generated from field: string plan = 3;
+   */
+  plan: string;
+
+  /**
+   * e.g. "active", "past_due", "canceled".
+   *
+   * @generated from field: string status = 4;
+   */
+  status: string;
+
+  /**
+   * Members that may use the hosted relay: free + paid.
+   *
+   * @generated from field: uint32 relay_nodes_free = 5;
+   */
+  relayNodesFree: number;
+
+  /**
+   * @generated from field: uint32 relay_nodes_paid = 6;
+   */
+  relayNodesPaid: number;
+
+  /**
+   * @generated from field: uint32 relay_nodes_allowed = 7;
+   */
+  relayNodesAllowed: number;
+
+  /**
+   * @generated from field: uint32 relay_nodes_used = 8;
+   */
+  relayNodesUsed: number;
+
+  /**
+   * @generated from field: repeated teletype.v1.RelaySeat seats = 9;
+   */
+  seats: RelaySeat[];
+
+  /**
+   * How long a seat may go unused before it lapses.
+   *
+   * @generated from field: uint32 seat_idle_days = 10;
+   */
+  seatIdleDays: number;
+
+  /**
+   * What the relay let this node in as: "member", "surface", "guest", or "".
+   *
+   * @generated from field: string relay_role = 11;
+   */
+  relayRole: string;
+
+  /**
+   * The last time this node told the control plane about the network's membership.
+   *
+   * @generated from field: google.protobuf.Timestamp registered_at = 12;
+   */
+  registeredAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string register_error = 13;
+   */
+  registerError: string;
+};
+
+/**
+ * Describes the message teletype.v1.GetPlanResponse.
+ * Use `create(GetPlanResponseSchema)` to create a new message.
+ */
+export const GetPlanResponseSchema: GenMessage<GetPlanResponse> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_network, 11);
+
+/**
+ * @generated from message teletype.v1.RelaySeat
+ */
+export type RelaySeat = Message<"teletype.v1.RelaySeat"> & {
+  /**
+   * @generated from field: string node_id = 1;
+   */
+  nodeId: string;
+
+  /**
+   * From the network's membership; empty if the node has left.
+   *
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp since = 3;
+   */
+  since?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp last_seen = 4;
+   */
+  lastSeen?: Timestamp | undefined;
+
+  /**
+   * Active seats count against the plan.
+   *
+   * @generated from field: bool active = 5;
+   */
+  active: boolean;
+};
+
+/**
+ * Describes the message teletype.v1.RelaySeat.
+ * Use `create(RelaySeatSchema)` to create a new message.
+ */
+export const RelaySeatSchema: GenMessage<RelaySeat> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_network, 12);
+
+/**
+ * @generated from message teletype.v1.ReleaseRelaySeatRequest
+ */
+export type ReleaseRelaySeatRequest = Message<"teletype.v1.ReleaseRelaySeatRequest"> & {
+  /**
+   * @generated from field: string node_id = 1;
+   */
+  nodeId: string;
+};
+
+/**
+ * Describes the message teletype.v1.ReleaseRelaySeatRequest.
+ * Use `create(ReleaseRelaySeatRequestSchema)` to create a new message.
+ */
+export const ReleaseRelaySeatRequestSchema: GenMessage<ReleaseRelaySeatRequest> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_network, 13);
+
+/**
+ * @generated from message teletype.v1.ReleaseRelaySeatResponse
+ */
+export type ReleaseRelaySeatResponse = Message<"teletype.v1.ReleaseRelaySeatResponse"> & {
+};
+
+/**
+ * Describes the message teletype.v1.ReleaseRelaySeatResponse.
+ * Use `create(ReleaseRelaySeatResponseSchema)` to create a new message.
+ */
+export const ReleaseRelaySeatResponseSchema: GenMessage<ReleaseRelaySeatResponse> = /*@__PURE__*/
+  messageDesc(file_teletype_v1_network, 14);
+
+/**
  * NetworkService manages this node's network: membership, pairing and peer status.
  * It is served on the local API for surfaces and the CLI.
  *
@@ -325,6 +501,27 @@ export const NetworkService: GenService<{
     methodKind: "unary";
     input: typeof SyncNowRequestSchema;
     output: typeof SyncNowResponseSchema;
+  },
+  /**
+   * GetPlan reports the hosted relay's plan for this network: relay seats and who holds
+   * them. Asked of the relay's control plane (apps/cloud).
+   *
+   * @generated from rpc teletype.v1.NetworkService.GetPlan
+   */
+  getPlan: {
+    methodKind: "unary";
+    input: typeof GetPlanRequestSchema;
+    output: typeof GetPlanResponseSchema;
+  },
+  /**
+   * ReleaseRelaySeat frees a member's relay seat, e.g. for a machine that's gone.
+   *
+   * @generated from rpc teletype.v1.NetworkService.ReleaseRelaySeat
+   */
+  releaseRelaySeat: {
+    methodKind: "unary";
+    input: typeof ReleaseRelaySeatRequestSchema;
+    output: typeof ReleaseRelaySeatResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_teletype_v1_network, 0);

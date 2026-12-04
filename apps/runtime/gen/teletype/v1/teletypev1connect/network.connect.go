@@ -44,6 +44,11 @@ const (
 	NetworkServiceJoinNetworkProcedure = "/teletype.v1.NetworkService/JoinNetwork"
 	// NetworkServiceSyncNowProcedure is the fully-qualified name of the NetworkService's SyncNow RPC.
 	NetworkServiceSyncNowProcedure = "/teletype.v1.NetworkService/SyncNow"
+	// NetworkServiceGetPlanProcedure is the fully-qualified name of the NetworkService's GetPlan RPC.
+	NetworkServiceGetPlanProcedure = "/teletype.v1.NetworkService/GetPlan"
+	// NetworkServiceReleaseRelaySeatProcedure is the fully-qualified name of the NetworkService's
+	// ReleaseRelaySeat RPC.
+	NetworkServiceReleaseRelaySeatProcedure = "/teletype.v1.NetworkService/ReleaseRelaySeat"
 )
 
 // NetworkServiceClient is a client for the teletype.v1.NetworkService service.
@@ -56,6 +61,11 @@ type NetworkServiceClient interface {
 	JoinNetwork(context.Context, *connect.Request[v1.JoinNetworkRequest]) (*connect.Response[v1.JoinNetworkResponse], error)
 	// SyncNow syncs the knowledge base with every reachable member immediately.
 	SyncNow(context.Context, *connect.Request[v1.SyncNowRequest]) (*connect.Response[v1.SyncNowResponse], error)
+	// GetPlan reports the hosted relay's plan for this network: relay seats and who holds
+	// them. Asked of the relay's control plane (apps/cloud).
+	GetPlan(context.Context, *connect.Request[v1.GetPlanRequest]) (*connect.Response[v1.GetPlanResponse], error)
+	// ReleaseRelaySeat frees a member's relay seat, e.g. for a machine that's gone.
+	ReleaseRelaySeat(context.Context, *connect.Request[v1.ReleaseRelaySeatRequest]) (*connect.Response[v1.ReleaseRelaySeatResponse], error)
 }
 
 // NewNetworkServiceClient constructs a client for the teletype.v1.NetworkService service. By
@@ -94,15 +104,30 @@ func NewNetworkServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(networkServiceMethods.ByName("SyncNow")),
 			connect.WithClientOptions(opts...),
 		),
+		getPlan: connect.NewClient[v1.GetPlanRequest, v1.GetPlanResponse](
+			httpClient,
+			baseURL+NetworkServiceGetPlanProcedure,
+			connect.WithSchema(networkServiceMethods.ByName("GetPlan")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		releaseRelaySeat: connect.NewClient[v1.ReleaseRelaySeatRequest, v1.ReleaseRelaySeatResponse](
+			httpClient,
+			baseURL+NetworkServiceReleaseRelaySeatProcedure,
+			connect.WithSchema(networkServiceMethods.ByName("ReleaseRelaySeat")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // networkServiceClient implements NetworkServiceClient.
 type networkServiceClient struct {
-	getNetwork   *connect.Client[v1.GetNetworkRequest, v1.GetNetworkResponse]
-	createInvite *connect.Client[v1.CreateInviteRequest, v1.CreateInviteResponse]
-	joinNetwork  *connect.Client[v1.JoinNetworkRequest, v1.JoinNetworkResponse]
-	syncNow      *connect.Client[v1.SyncNowRequest, v1.SyncNowResponse]
+	getNetwork       *connect.Client[v1.GetNetworkRequest, v1.GetNetworkResponse]
+	createInvite     *connect.Client[v1.CreateInviteRequest, v1.CreateInviteResponse]
+	joinNetwork      *connect.Client[v1.JoinNetworkRequest, v1.JoinNetworkResponse]
+	syncNow          *connect.Client[v1.SyncNowRequest, v1.SyncNowResponse]
+	getPlan          *connect.Client[v1.GetPlanRequest, v1.GetPlanResponse]
+	releaseRelaySeat *connect.Client[v1.ReleaseRelaySeatRequest, v1.ReleaseRelaySeatResponse]
 }
 
 // GetNetwork calls teletype.v1.NetworkService.GetNetwork.
@@ -125,6 +150,16 @@ func (c *networkServiceClient) SyncNow(ctx context.Context, req *connect.Request
 	return c.syncNow.CallUnary(ctx, req)
 }
 
+// GetPlan calls teletype.v1.NetworkService.GetPlan.
+func (c *networkServiceClient) GetPlan(ctx context.Context, req *connect.Request[v1.GetPlanRequest]) (*connect.Response[v1.GetPlanResponse], error) {
+	return c.getPlan.CallUnary(ctx, req)
+}
+
+// ReleaseRelaySeat calls teletype.v1.NetworkService.ReleaseRelaySeat.
+func (c *networkServiceClient) ReleaseRelaySeat(ctx context.Context, req *connect.Request[v1.ReleaseRelaySeatRequest]) (*connect.Response[v1.ReleaseRelaySeatResponse], error) {
+	return c.releaseRelaySeat.CallUnary(ctx, req)
+}
+
 // NetworkServiceHandler is an implementation of the teletype.v1.NetworkService service.
 type NetworkServiceHandler interface {
 	GetNetwork(context.Context, *connect.Request[v1.GetNetworkRequest]) (*connect.Response[v1.GetNetworkResponse], error)
@@ -135,6 +170,11 @@ type NetworkServiceHandler interface {
 	JoinNetwork(context.Context, *connect.Request[v1.JoinNetworkRequest]) (*connect.Response[v1.JoinNetworkResponse], error)
 	// SyncNow syncs the knowledge base with every reachable member immediately.
 	SyncNow(context.Context, *connect.Request[v1.SyncNowRequest]) (*connect.Response[v1.SyncNowResponse], error)
+	// GetPlan reports the hosted relay's plan for this network: relay seats and who holds
+	// them. Asked of the relay's control plane (apps/cloud).
+	GetPlan(context.Context, *connect.Request[v1.GetPlanRequest]) (*connect.Response[v1.GetPlanResponse], error)
+	// ReleaseRelaySeat frees a member's relay seat, e.g. for a machine that's gone.
+	ReleaseRelaySeat(context.Context, *connect.Request[v1.ReleaseRelaySeatRequest]) (*connect.Response[v1.ReleaseRelaySeatResponse], error)
 }
 
 // NewNetworkServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -169,6 +209,19 @@ func NewNetworkServiceHandler(svc NetworkServiceHandler, opts ...connect.Handler
 		connect.WithSchema(networkServiceMethods.ByName("SyncNow")),
 		connect.WithHandlerOptions(opts...),
 	)
+	networkServiceGetPlanHandler := connect.NewUnaryHandler(
+		NetworkServiceGetPlanProcedure,
+		svc.GetPlan,
+		connect.WithSchema(networkServiceMethods.ByName("GetPlan")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	networkServiceReleaseRelaySeatHandler := connect.NewUnaryHandler(
+		NetworkServiceReleaseRelaySeatProcedure,
+		svc.ReleaseRelaySeat,
+		connect.WithSchema(networkServiceMethods.ByName("ReleaseRelaySeat")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/teletype.v1.NetworkService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case NetworkServiceGetNetworkProcedure:
@@ -179,6 +232,10 @@ func NewNetworkServiceHandler(svc NetworkServiceHandler, opts ...connect.Handler
 			networkServiceJoinNetworkHandler.ServeHTTP(w, r)
 		case NetworkServiceSyncNowProcedure:
 			networkServiceSyncNowHandler.ServeHTTP(w, r)
+		case NetworkServiceGetPlanProcedure:
+			networkServiceGetPlanHandler.ServeHTTP(w, r)
+		case NetworkServiceReleaseRelaySeatProcedure:
+			networkServiceReleaseRelaySeatHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -202,4 +259,12 @@ func (UnimplementedNetworkServiceHandler) JoinNetwork(context.Context, *connect.
 
 func (UnimplementedNetworkServiceHandler) SyncNow(context.Context, *connect.Request[v1.SyncNowRequest]) (*connect.Response[v1.SyncNowResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("teletype.v1.NetworkService.SyncNow is not implemented"))
+}
+
+func (UnimplementedNetworkServiceHandler) GetPlan(context.Context, *connect.Request[v1.GetPlanRequest]) (*connect.Response[v1.GetPlanResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("teletype.v1.NetworkService.GetPlan is not implemented"))
+}
+
+func (UnimplementedNetworkServiceHandler) ReleaseRelaySeat(context.Context, *connect.Request[v1.ReleaseRelaySeatRequest]) (*connect.Response[v1.ReleaseRelaySeatResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("teletype.v1.NetworkService.ReleaseRelaySeat is not implemented"))
 }

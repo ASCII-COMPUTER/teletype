@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1/teletypev1connect"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/cloud"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/identity"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/network"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/relay"
@@ -47,12 +48,24 @@ func (m *Manager) ensureRelay(url, networkID string) *relay.Client {
 		m.relayStop()
 	}
 	ctx, cancel := context.WithCancel(m.ctx)
+	log := m.log.With("relay", url)
+	// A hosted relay asks its control plane who may connect; keep it told about the
+	// network's membership. (A self-hosted relay has none, and the registrar goes quiet.)
+	reg := cloud.NewRegistrar(&cloud.Client{Base: url, NetworkID: networkID, Identity: m.cfg.Identity}, m.cfg.Store, log)
 	c := relay.NewClient(relay.Config{
 		URL:       url,
 		NetworkID: networkID,
 		Identity:  m.cfg.Identity,
-		Log:       m.log.With("relay", url),
+		Log:       log,
+		// Let in as a guest: the control plane doesn't know this node yet.
+		OnGuest: reg.Force,
+		OnReject: func(r *relay.Rejected) {
+			if r.Lasting() {
+				log.Warn("the relay refused this node", "reason", r.Message)
+			}
+		},
 	})
+	go reg.Run(ctx)
 	go c.Run(ctx)
 	go func() {
 		// The same server (and TLS config) as the direct listener: the relay is just
@@ -64,8 +77,38 @@ func (m *Manager) ensureRelay(url, networkID string) *relay.Client {
 			m.log.Warn("serving relay connections", "err", err)
 		}
 	}()
-	m.relay, m.relayStop = c, cancel
+	m.relay, m.relayStop, m.registrar = c, cancel, reg
 	return c
+}
+
+// Cloud returns a client for the relay's control plane and the registrar keeping it
+// current, or nils without a relay.
+func (m *Manager) Cloud() (*cloud.Client, *cloud.Registrar) {
+	m.relayMu.Lock()
+	defer m.relayMu.Unlock()
+	if m.relay == nil {
+		return nil, nil
+	}
+	return &cloud.Client{Base: m.relay.URL(), NetworkID: m.relay.NetworkID(), Identity: m.cfg.Identity}, m.registrar
+}
+
+// RelayRole is what the relay let this node in as ("member", "surface", "guest"), or
+// "" without a control plane or a connection.
+func (m *Manager) RelayRole() string {
+	if c := m.currentRelay(); c != nil {
+		return c.Role()
+	}
+	return ""
+}
+
+// kickRegistrar tells the registrar the KB may have changed.
+func (m *Manager) kickRegistrar() {
+	m.relayMu.Lock()
+	reg := m.registrar
+	m.relayMu.Unlock()
+	if reg != nil {
+		reg.Kick()
+	}
 }
 
 // startRelay connects to the configured relay for the current network, if any.
@@ -136,7 +179,7 @@ func (m *Manager) stopRelay() {
 	if m.relayStop != nil {
 		m.relayStop()
 	}
-	m.relay, m.relayStop = nil, nil
+	m.relay, m.relayStop, m.registrar = nil, nil, nil
 }
 
 // candidates orders the routes to try for a member: a fresh LAN address heard by

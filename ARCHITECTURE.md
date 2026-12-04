@@ -34,7 +34,7 @@ teletype/
 │   ├── runtime/        Go: the `teletype` binary (daemon + CLI)
 │   ├── relay/          TS: Cloudflare Worker + Durable Object WebSocket relay
 │   ├── web/            TS: React web UI (also embedded into the runtime)
-│   ├── cloud/          TS: control plane (accounts, node registry, entitlements)   (planned)
+│   ├── cloud/          TS: control plane (Worker + D1): membership, relay seats, entitlements
 │   ├── harness-host/   TS: runs sessions on external harnesses (Claude Agent SDK, codex app-server)
 │   ├── desktop/        Rust/TS: Tauri app around apps/web (keychain, tray, notifications)
 │   └── mobile/         TS: Expo app (pair by QR, sessions, push approvals)
@@ -579,16 +579,55 @@ so a node that never did the job can follow how another node did it.
 | Part | Built on |
 |---|---|
 | Relay | Workers + **one Durable Object per network**; WebSocket Hibernation API so idle sockets incur no duration charges |
-| Control plane | Workers + D1: accounts, node registry, entitlements |
-| Backups | R2: encrypted KB replica / backups (no egress charge) |
+| Control plane | Workers + D1 (`apps/cloud`): network membership, relay seats, entitlements |
+| Backups | R2: encrypted KB replica / backups (no egress charge) *(planned)* |
 
 The relay core is plain TypeScript with two thin adapters: Durable Objects (hosted) and
 Bun/Docker (self-hosted). The relay protocol is defined in `proto/` and is open.
 
-**Billing** *(planned)*: merchant of record. Payment-provider webhooks update an
-**entitlements** table in D1; the product only ever reads entitlements (e.g. the relay
-checks "nodes allowed: 3" when a node connects). Self-hosters never meet billing; it
-exists only in the cloud code.
+### 7.1 Control plane
+
+**The network is the account.** There are no usernames, passwords or emails. A node
+signs each request with its node key (`X-Teletype-Node`, `-Timestamp`, `-Signature` over
+`"teletype-cloud-v1\n" + method + "\n" + path + "\n" + ts + "\n" + hex(sha256(body))`),
+and proves the network's membership with the signed KB entries that define it:
+`network.created`, `network.member.added`, `surface.paired` and `surface.revoked`. The
+cloud verifies them exactly as nodes do (same canonical bytes, same derivation; a shared
+fixture, `apps/cloud/testdata/membership.json`, is checked by both sides) and keeps only
+the resulting **facts**: the founder, who admitted whom, which device keys are paired or
+unpaired. It never stores names, addresses, push tokens or any other KB content.
+
+Nodes reach it at their relay's origin under `/v1/cloud/`: the relay Worker passes those
+requests to the control plane over a service binding, so a node needs only its relay URL.
+Each node runs a **registrar** while it uses a relay. It sends the membership entries on
+start, whenever they change (it is kicked on every local write and checks every 5
+minutes for entries that arrived by sync), and at least daily. Only a member, by the
+entries sent, may add to what the cloud keeps. A relay without a control plane answers
+404, and the registrar goes quiet.
+
+**Relay seats.** Before accepting a WebSocket, the hosted relay asks the control plane
+(`admit`, an RPC on the service binding) what the key is:
+
+- **Member:** takes one of the network's relay seats, if one is free. The plan allows
+  `FREE_RELAY_NODES` (2) plus any paid seats. A seat unused for `SEAT_IDLE_DAYS` (30)
+  lapses; registering and reconnecting count as use. When every seat is taken, the relay
+  refuses with 402 and `relay_limit`, and the node retries every 10 minutes. Direct and
+  LAN routes are unaffected. `teletype plan release NODE` frees a seat.
+- **Paired device:** let in without a seat; phones and browsers never count. An unpaired
+  device is refused (403, `revoked`).
+- **Guest:** any other key, including every key of a network the cloud hasn't heard of
+  yet. Guests exist so a node can redeem an invite over the relay before it's a member.
+  The Durable Object allows 4 at once per network and closes each after 10 minutes. A
+  node that finds itself a guest (the relay says so in `X-Teletype-Role`) registers at
+  once.
+
+If the control plane can't answer, the relay lets the node in: an outage of D1 shouldn't
+cut paying networks off. `teletype plan` and the web UI's Network panel show the plan,
+the seats and who holds them (`NetworkService.GetPlan`).
+
+**Billing** *(Part 2)*: Polar, as merchant of record. Its webhooks update the
+**entitlements** table (paid seats, plan, status); the product only ever reads
+entitlements. Self-hosters never meet billing; it exists only in the cloud code.
 
 ## 8. Milestones
 
@@ -611,7 +650,10 @@ exists only in the cloud code.
    - ✅ Part 1: the surface link (Noise over WebSocket or the relay), pairing, devices in the KB, `@teletype/surface`.
    - ✅ Part 2: mobile (Expo): pair by QR, sessions across the network, push approvals.
    - ✅ Part 3: desktop (Tauri) around the web UI: pairs like the phone, key in the system keychain, tray, approval notifications.
-6. **Cloud:** control plane, entitlements, billing, encrypted backups.
+6. **Cloud:**
+   - ✅ Part 1: the control plane (`apps/cloud`): the network as the account, membership proved by signed KB entries, relay seats (2 free), the relay asking before it accepts a node, `teletype plan`.
+   - Part 2: billing with Polar (checkout, webhooks into entitlements, the customer portal).
+   - Part 3: encrypted backups to R2.
 
 ✅ **First end-to-end demo:** a node that just joined the network can correctly answer "how is
 project X deployed?" using knowledge another node recorded while deploying it.

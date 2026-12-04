@@ -56,7 +56,7 @@ dir = "apps/mobile"
 run = "pnpm start"
 
 [tasks."dev:relay"]
-description = "Run the relay locally with wrangler"
+description = "Run the relay and its control plane (apps/cloud, local D1) with wrangler"
 dir = "apps/relay"
 run = "pnpm run dev"
 

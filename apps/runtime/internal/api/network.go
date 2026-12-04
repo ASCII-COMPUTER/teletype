@@ -3,6 +3,8 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/http"
 	"time"
 
 	"connectrpc.com/connect"
@@ -10,6 +12,8 @@ import (
 
 	teletypev1 "github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1"
 	"github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1/teletypev1connect"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/cloud"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/identity"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/network"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/peer"
 )
@@ -101,4 +105,83 @@ func (s *NetworkService) SyncNow(ctx context.Context, _ *connect.Request[teletyp
 		res.Errors = append(res.Errors, err.Error())
 	}
 	return connect.NewResponse(res), nil
+}
+
+// GetPlan asks the hosted relay's control plane about this network's plan.
+func (s *NetworkService) GetPlan(ctx context.Context, _ *connect.Request[teletypev1.GetPlanRequest]) (*connect.Response[teletypev1.GetPlanResponse], error) {
+	client, reg := s.Peers.Cloud()
+	if client == nil {
+		return connect.NewResponse(&teletypev1.GetPlanResponse{}), nil
+	}
+	res := &teletypev1.GetPlanResponse{RelayUrl: client.Base, RelayRole: s.Peers.RelayRole()}
+	if reg != nil {
+		at, _, err, noCloud := reg.Status()
+		if noCloud {
+			return connect.NewResponse(res), nil // a relay of its own: no plan, no limits
+		}
+		if !at.IsZero() {
+			res.RegisteredAt = timestamppb.New(at)
+		}
+		if err != nil {
+			res.RegisterError = err.Error()
+		}
+	}
+	plan, err := client.Plan(ctx)
+	if err != nil {
+		var ce *cloud.Error
+		if errors.As(err, &ce) {
+			switch {
+			case ce.Status == http.StatusNotFound && ce.Code == "":
+				return connect.NewResponse(res), nil
+			case ce.Code == "unknown_network" || ce.Code == "not_a_member":
+				if reg != nil {
+					reg.Force()
+				}
+				return nil, connect.NewError(connect.CodeUnavailable, errors.New("the relay's control plane doesn't know this network's membership yet; this node is telling it now, so try again shortly"))
+			}
+		}
+		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("asking the relay's control plane: %w", err))
+	}
+	res.Hosted = true
+	res.Plan, res.Status = plan.Plan, plan.Status
+	res.RelayNodesFree = uint32(max(plan.RelayNodes.Free, 0))
+	res.RelayNodesPaid = uint32(max(plan.RelayNodes.Paid, 0))
+	res.RelayNodesAllowed = uint32(max(plan.RelayNodes.Allowed, 0))
+	res.RelayNodesUsed = uint32(max(plan.RelayNodes.Used, 0))
+	res.SeatIdleDays = uint32(max(plan.SeatIdleDays, 0))
+	names := map[string]string{}
+	if mem, err := s.Peers.Membership(ctx); err == nil {
+		for id, m := range mem.Members {
+			names[id.String()] = m.Name
+		}
+	}
+	for _, seat := range plan.Seats {
+		res.Seats = append(res.Seats, &teletypev1.RelaySeat{
+			NodeId:   seat.Node,
+			Name:     names[seat.Node],
+			Since:    timestamppb.New(time.Unix(seat.Since, 0)),
+			LastSeen: timestamppb.New(time.Unix(seat.LastSeen, 0)),
+			Active:   seat.Active,
+		})
+	}
+	return connect.NewResponse(res), nil
+}
+
+// ReleaseRelaySeat frees a member's relay seat.
+func (s *NetworkService) ReleaseRelaySeat(ctx context.Context, req *connect.Request[teletypev1.ReleaseRelaySeatRequest]) (*connect.Response[teletypev1.ReleaseRelaySeatResponse], error) {
+	client, _ := s.Peers.Cloud()
+	if client == nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("this node doesn't use a relay"))
+	}
+	if _, err := identity.ParseNodeID(req.Msg.GetNodeId()); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	if err := client.ReleaseSeat(ctx, req.Msg.GetNodeId()); err != nil {
+		var ce *cloud.Error
+		if errors.As(err, &ce) && ce.Status == http.StatusNotFound && ce.Code == "" {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("this relay has no plan or seats"))
+		}
+		return nil, connect.NewError(connect.CodeUnavailable, err)
+	}
+	return connect.NewResponse(&teletypev1.ReleaseRelaySeatResponse{}), nil
 }

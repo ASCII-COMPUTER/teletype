@@ -6,6 +6,8 @@ import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 // stripping (used to run the tests) can't load.
 import * as relayv1 from "@teletype/proto/relay";
 
+import type { Admission } from "./env.ts";
+
 export const NODE_ID_PREFIX = "tt1";
 export const MAX_CLOCK_SKEW_SECONDS = 5 * 60;
 export const MAX_FRAME_BYTES = 1 << 20; // 1 MiB
@@ -67,9 +69,7 @@ export type AuthResult = { ok: true; nodeId: string } | { ok: false; status: num
  * Verifies a connect request: the node must sign connectMessage() with its key, and the
  * timestamp must be fresh.
  *
- * TODO(cloud): check the node is a registered member of the network and within its
- * plan's node limit (entitlements in D1). Today any key can join any network ID, so
- * network IDs must be unguessable (128-bit random).
+ * Whether the key may use this network is the control plane's call (see admission()).
  * TODO: the signed URL can be replayed within the skew window. That can only displace
  * the real node (frames are end-to-end encrypted), but a challenge-response over the
  * socket would close it.
@@ -133,4 +133,29 @@ export function routeFrame(from: string, data: Uint8Array, isConnected: (nodeId:
   if (!isConnected(to)) return { kind: "error", data: errorFrame("peer_offline", "destination is not connected", to) };
   frame.peer = from;
   return { kind: "forward", to, data: toBinary(relayv1.FrameSchema, frame) };
+}
+
+/** How long a guest (a key the control plane can't place) may stay connected. */
+export const GUEST_SECONDS = 10 * 60;
+/** How many guests one network may have connected at once. */
+export const MAX_GUESTS = 4;
+
+/**
+ * Asks the control plane whether a node may connect. Without one (a self-hosted relay)
+ * everyone is a member. If it can't answer, the node is let in as a member too: an
+ * outage of the control plane shouldn't cut paying networks off.
+ */
+export async function admission(
+  cloud: { admit(networkId: string, relayId: string): Promise<Admission> } | undefined,
+  networkId: string,
+  nodeId: string,
+  log: (msg: string, err: unknown) => void = (msg, err) => console.error(msg, err),
+): Promise<Admission> {
+  if (!cloud) return { ok: true, role: "member" };
+  try {
+    return await cloud.admit(networkId, nodeId);
+  } catch (err) {
+    log("relay: the control plane didn't answer; letting the node in", err);
+    return { ok: true, role: "member" };
+  }
 }

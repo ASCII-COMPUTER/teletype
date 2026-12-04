@@ -335,3 +335,4 @@ button.small { padding: 4px 10px; font-size: 0.8rem; flex: none; }
 .pair-screen h3 { margin: 0 0 6px; font-size: 0.95rem; }
 .pair-local, .pair-code { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
 .pair-local .dot { display: inline-block; margin-right: 4px; }
+.relay-plan { margin-top: 4px; }

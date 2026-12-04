@@ -597,6 +597,348 @@ func (x *SyncNowResponse) GetErrors() []string {
 	return nil
 }
 
+type GetPlanRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPlanRequest) Reset() {
+	*x = GetPlanRequest{}
+	mi := &file_teletype_v1_network_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPlanRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPlanRequest) ProtoMessage() {}
+
+func (x *GetPlanRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_network_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPlanRequest.ProtoReflect.Descriptor instead.
+func (*GetPlanRequest) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_network_proto_rawDescGZIP(), []int{10}
+}
+
+type GetPlanResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// False when this node uses no relay, or one without a control plane (self-hosted);
+	// then the fields below are empty and every relay is unlimited.
+	Hosted   bool   `protobuf:"varint,1,opt,name=hosted,proto3" json:"hosted,omitempty"`
+	RelayUrl string `protobuf:"bytes,2,opt,name=relay_url,json=relayUrl,proto3" json:"relay_url,omitempty"`
+	// "free", or the paid plan's name.
+	Plan string `protobuf:"bytes,3,opt,name=plan,proto3" json:"plan,omitempty"`
+	// e.g. "active", "past_due", "canceled".
+	Status string `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
+	// Members that may use the hosted relay: free + paid.
+	RelayNodesFree    uint32       `protobuf:"varint,5,opt,name=relay_nodes_free,json=relayNodesFree,proto3" json:"relay_nodes_free,omitempty"`
+	RelayNodesPaid    uint32       `protobuf:"varint,6,opt,name=relay_nodes_paid,json=relayNodesPaid,proto3" json:"relay_nodes_paid,omitempty"`
+	RelayNodesAllowed uint32       `protobuf:"varint,7,opt,name=relay_nodes_allowed,json=relayNodesAllowed,proto3" json:"relay_nodes_allowed,omitempty"`
+	RelayNodesUsed    uint32       `protobuf:"varint,8,opt,name=relay_nodes_used,json=relayNodesUsed,proto3" json:"relay_nodes_used,omitempty"`
+	Seats             []*RelaySeat `protobuf:"bytes,9,rep,name=seats,proto3" json:"seats,omitempty"`
+	// How long a seat may go unused before it lapses.
+	SeatIdleDays uint32 `protobuf:"varint,10,opt,name=seat_idle_days,json=seatIdleDays,proto3" json:"seat_idle_days,omitempty"`
+	// What the relay let this node in as: "member", "surface", "guest", or "".
+	RelayRole string `protobuf:"bytes,11,opt,name=relay_role,json=relayRole,proto3" json:"relay_role,omitempty"`
+	// The last time this node told the control plane about the network's membership.
+	RegisteredAt  *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=registered_at,json=registeredAt,proto3" json:"registered_at,omitempty"`
+	RegisterError string                 `protobuf:"bytes,13,opt,name=register_error,json=registerError,proto3" json:"register_error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPlanResponse) Reset() {
+	*x = GetPlanResponse{}
+	mi := &file_teletype_v1_network_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPlanResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPlanResponse) ProtoMessage() {}
+
+func (x *GetPlanResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_network_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPlanResponse.ProtoReflect.Descriptor instead.
+func (*GetPlanResponse) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_network_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *GetPlanResponse) GetHosted() bool {
+	if x != nil {
+		return x.Hosted
+	}
+	return false
+}
+
+func (x *GetPlanResponse) GetRelayUrl() string {
+	if x != nil {
+		return x.RelayUrl
+	}
+	return ""
+}
+
+func (x *GetPlanResponse) GetPlan() string {
+	if x != nil {
+		return x.Plan
+	}
+	return ""
+}
+
+func (x *GetPlanResponse) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *GetPlanResponse) GetRelayNodesFree() uint32 {
+	if x != nil {
+		return x.RelayNodesFree
+	}
+	return 0
+}
+
+func (x *GetPlanResponse) GetRelayNodesPaid() uint32 {
+	if x != nil {
+		return x.RelayNodesPaid
+	}
+	return 0
+}
+
+func (x *GetPlanResponse) GetRelayNodesAllowed() uint32 {
+	if x != nil {
+		return x.RelayNodesAllowed
+	}
+	return 0
+}
+
+func (x *GetPlanResponse) GetRelayNodesUsed() uint32 {
+	if x != nil {
+		return x.RelayNodesUsed
+	}
+	return 0
+}
+
+func (x *GetPlanResponse) GetSeats() []*RelaySeat {
+	if x != nil {
+		return x.Seats
+	}
+	return nil
+}
+
+func (x *GetPlanResponse) GetSeatIdleDays() uint32 {
+	if x != nil {
+		return x.SeatIdleDays
+	}
+	return 0
+}
+
+func (x *GetPlanResponse) GetRelayRole() string {
+	if x != nil {
+		return x.RelayRole
+	}
+	return ""
+}
+
+func (x *GetPlanResponse) GetRegisteredAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RegisteredAt
+	}
+	return nil
+}
+
+func (x *GetPlanResponse) GetRegisterError() string {
+	if x != nil {
+		return x.RegisterError
+	}
+	return ""
+}
+
+type RelaySeat struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	NodeId string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	// From the network's membership; empty if the node has left.
+	Name     string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Since    *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=since,proto3" json:"since,omitempty"`
+	LastSeen *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=last_seen,json=lastSeen,proto3" json:"last_seen,omitempty"`
+	// Active seats count against the plan.
+	Active        bool `protobuf:"varint,5,opt,name=active,proto3" json:"active,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RelaySeat) Reset() {
+	*x = RelaySeat{}
+	mi := &file_teletype_v1_network_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RelaySeat) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RelaySeat) ProtoMessage() {}
+
+func (x *RelaySeat) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_network_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RelaySeat.ProtoReflect.Descriptor instead.
+func (*RelaySeat) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_network_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *RelaySeat) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *RelaySeat) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *RelaySeat) GetSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Since
+	}
+	return nil
+}
+
+func (x *RelaySeat) GetLastSeen() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastSeen
+	}
+	return nil
+}
+
+func (x *RelaySeat) GetActive() bool {
+	if x != nil {
+		return x.Active
+	}
+	return false
+}
+
+type ReleaseRelaySeatRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	NodeId        string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReleaseRelaySeatRequest) Reset() {
+	*x = ReleaseRelaySeatRequest{}
+	mi := &file_teletype_v1_network_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReleaseRelaySeatRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReleaseRelaySeatRequest) ProtoMessage() {}
+
+func (x *ReleaseRelaySeatRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_network_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReleaseRelaySeatRequest.ProtoReflect.Descriptor instead.
+func (*ReleaseRelaySeatRequest) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_network_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ReleaseRelaySeatRequest) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+type ReleaseRelaySeatResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReleaseRelaySeatResponse) Reset() {
+	*x = ReleaseRelaySeatResponse{}
+	mi := &file_teletype_v1_network_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReleaseRelaySeatResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReleaseRelaySeatResponse) ProtoMessage() {}
+
+func (x *ReleaseRelaySeatResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_teletype_v1_network_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReleaseRelaySeatResponse.ProtoReflect.Descriptor instead.
+func (*ReleaseRelaySeatResponse) Descriptor() ([]byte, []int) {
+	return file_teletype_v1_network_proto_rawDescGZIP(), []int{14}
+}
+
 var File_teletype_v1_network_proto protoreflect.FileDescriptor
 
 const file_teletype_v1_network_proto_rawDesc = "" +
@@ -645,13 +987,41 @@ const file_teletype_v1_network_proto_rawDesc = "" +
 	"\x0eSyncNowRequest\"E\n" +
 	"\x0fSyncNowResponse\x12\x1a\n" +
 	"\bingested\x18\x01 \x01(\rR\bingested\x12\x16\n" +
-	"\x06errors\x18\x02 \x03(\tR\x06errors2\xd1\x02\n" +
+	"\x06errors\x18\x02 \x03(\tR\x06errors\"\x10\n" +
+	"\x0eGetPlanRequest\"\xfb\x03\n" +
+	"\x0fGetPlanResponse\x12\x16\n" +
+	"\x06hosted\x18\x01 \x01(\bR\x06hosted\x12\x1b\n" +
+	"\trelay_url\x18\x02 \x01(\tR\brelayUrl\x12\x12\n" +
+	"\x04plan\x18\x03 \x01(\tR\x04plan\x12\x16\n" +
+	"\x06status\x18\x04 \x01(\tR\x06status\x12(\n" +
+	"\x10relay_nodes_free\x18\x05 \x01(\rR\x0erelayNodesFree\x12(\n" +
+	"\x10relay_nodes_paid\x18\x06 \x01(\rR\x0erelayNodesPaid\x12.\n" +
+	"\x13relay_nodes_allowed\x18\a \x01(\rR\x11relayNodesAllowed\x12(\n" +
+	"\x10relay_nodes_used\x18\b \x01(\rR\x0erelayNodesUsed\x12,\n" +
+	"\x05seats\x18\t \x03(\v2\x16.teletype.v1.RelaySeatR\x05seats\x12$\n" +
+	"\x0eseat_idle_days\x18\n" +
+	" \x01(\rR\fseatIdleDays\x12\x1d\n" +
+	"\n" +
+	"relay_role\x18\v \x01(\tR\trelayRole\x12?\n" +
+	"\rregistered_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\fregisteredAt\x12%\n" +
+	"\x0eregister_error\x18\r \x01(\tR\rregisterError\"\xbb\x01\n" +
+	"\tRelaySeat\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x120\n" +
+	"\x05since\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\x127\n" +
+	"\tlast_seen\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\blastSeen\x12\x16\n" +
+	"\x06active\x18\x05 \x01(\bR\x06active\"2\n" +
+	"\x17ReleaseRelaySeatRequest\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\"\x1a\n" +
+	"\x18ReleaseRelaySeatResponse2\xfd\x03\n" +
 	"\x0eNetworkService\x12R\n" +
 	"\n" +
 	"GetNetwork\x12\x1e.teletype.v1.GetNetworkRequest\x1a\x1f.teletype.v1.GetNetworkResponse\"\x03\x90\x02\x01\x12S\n" +
 	"\fCreateInvite\x12 .teletype.v1.CreateInviteRequest\x1a!.teletype.v1.CreateInviteResponse\x12P\n" +
 	"\vJoinNetwork\x12\x1f.teletype.v1.JoinNetworkRequest\x1a .teletype.v1.JoinNetworkResponse\x12D\n" +
-	"\aSyncNow\x12\x1b.teletype.v1.SyncNowRequest\x1a\x1c.teletype.v1.SyncNowResponseBLZJgithub.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1;teletypev1b\x06proto3"
+	"\aSyncNow\x12\x1b.teletype.v1.SyncNowRequest\x1a\x1c.teletype.v1.SyncNowResponse\x12I\n" +
+	"\aGetPlan\x12\x1b.teletype.v1.GetPlanRequest\x1a\x1c.teletype.v1.GetPlanResponse\"\x03\x90\x02\x01\x12_\n" +
+	"\x10ReleaseRelaySeat\x12$.teletype.v1.ReleaseRelaySeatRequest\x1a%.teletype.v1.ReleaseRelaySeatResponseBLZJgithub.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1;teletypev1b\x06proto3"
 
 var (
 	file_teletype_v1_network_proto_rawDescOnce sync.Once
@@ -665,38 +1035,51 @@ func file_teletype_v1_network_proto_rawDescGZIP() []byte {
 	return file_teletype_v1_network_proto_rawDescData
 }
 
-var file_teletype_v1_network_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_teletype_v1_network_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_teletype_v1_network_proto_goTypes = []any{
-	(*PeerStatus)(nil),            // 0: teletype.v1.PeerStatus
-	(*Member)(nil),                // 1: teletype.v1.Member
-	(*GetNetworkRequest)(nil),     // 2: teletype.v1.GetNetworkRequest
-	(*GetNetworkResponse)(nil),    // 3: teletype.v1.GetNetworkResponse
-	(*CreateInviteRequest)(nil),   // 4: teletype.v1.CreateInviteRequest
-	(*CreateInviteResponse)(nil),  // 5: teletype.v1.CreateInviteResponse
-	(*JoinNetworkRequest)(nil),    // 6: teletype.v1.JoinNetworkRequest
-	(*JoinNetworkResponse)(nil),   // 7: teletype.v1.JoinNetworkResponse
-	(*SyncNowRequest)(nil),        // 8: teletype.v1.SyncNowRequest
-	(*SyncNowResponse)(nil),       // 9: teletype.v1.SyncNowResponse
-	(*timestamppb.Timestamp)(nil), // 10: google.protobuf.Timestamp
+	(*PeerStatus)(nil),               // 0: teletype.v1.PeerStatus
+	(*Member)(nil),                   // 1: teletype.v1.Member
+	(*GetNetworkRequest)(nil),        // 2: teletype.v1.GetNetworkRequest
+	(*GetNetworkResponse)(nil),       // 3: teletype.v1.GetNetworkResponse
+	(*CreateInviteRequest)(nil),      // 4: teletype.v1.CreateInviteRequest
+	(*CreateInviteResponse)(nil),     // 5: teletype.v1.CreateInviteResponse
+	(*JoinNetworkRequest)(nil),       // 6: teletype.v1.JoinNetworkRequest
+	(*JoinNetworkResponse)(nil),      // 7: teletype.v1.JoinNetworkResponse
+	(*SyncNowRequest)(nil),           // 8: teletype.v1.SyncNowRequest
+	(*SyncNowResponse)(nil),          // 9: teletype.v1.SyncNowResponse
+	(*GetPlanRequest)(nil),           // 10: teletype.v1.GetPlanRequest
+	(*GetPlanResponse)(nil),          // 11: teletype.v1.GetPlanResponse
+	(*RelaySeat)(nil),                // 12: teletype.v1.RelaySeat
+	(*ReleaseRelaySeatRequest)(nil),  // 13: teletype.v1.ReleaseRelaySeatRequest
+	(*ReleaseRelaySeatResponse)(nil), // 14: teletype.v1.ReleaseRelaySeatResponse
+	(*timestamppb.Timestamp)(nil),    // 15: google.protobuf.Timestamp
 }
 var file_teletype_v1_network_proto_depIdxs = []int32{
-	10, // 0: teletype.v1.PeerStatus.last_seen:type_name -> google.protobuf.Timestamp
+	15, // 0: teletype.v1.PeerStatus.last_seen:type_name -> google.protobuf.Timestamp
 	0,  // 1: teletype.v1.Member.status:type_name -> teletype.v1.PeerStatus
 	1,  // 2: teletype.v1.GetNetworkResponse.members:type_name -> teletype.v1.Member
-	10, // 3: teletype.v1.CreateInviteResponse.expires_at:type_name -> google.protobuf.Timestamp
-	2,  // 4: teletype.v1.NetworkService.GetNetwork:input_type -> teletype.v1.GetNetworkRequest
-	4,  // 5: teletype.v1.NetworkService.CreateInvite:input_type -> teletype.v1.CreateInviteRequest
-	6,  // 6: teletype.v1.NetworkService.JoinNetwork:input_type -> teletype.v1.JoinNetworkRequest
-	8,  // 7: teletype.v1.NetworkService.SyncNow:input_type -> teletype.v1.SyncNowRequest
-	3,  // 8: teletype.v1.NetworkService.GetNetwork:output_type -> teletype.v1.GetNetworkResponse
-	5,  // 9: teletype.v1.NetworkService.CreateInvite:output_type -> teletype.v1.CreateInviteResponse
-	7,  // 10: teletype.v1.NetworkService.JoinNetwork:output_type -> teletype.v1.JoinNetworkResponse
-	9,  // 11: teletype.v1.NetworkService.SyncNow:output_type -> teletype.v1.SyncNowResponse
-	8,  // [8:12] is the sub-list for method output_type
-	4,  // [4:8] is the sub-list for method input_type
-	4,  // [4:4] is the sub-list for extension type_name
-	4,  // [4:4] is the sub-list for extension extendee
-	0,  // [0:4] is the sub-list for field type_name
+	15, // 3: teletype.v1.CreateInviteResponse.expires_at:type_name -> google.protobuf.Timestamp
+	12, // 4: teletype.v1.GetPlanResponse.seats:type_name -> teletype.v1.RelaySeat
+	15, // 5: teletype.v1.GetPlanResponse.registered_at:type_name -> google.protobuf.Timestamp
+	15, // 6: teletype.v1.RelaySeat.since:type_name -> google.protobuf.Timestamp
+	15, // 7: teletype.v1.RelaySeat.last_seen:type_name -> google.protobuf.Timestamp
+	2,  // 8: teletype.v1.NetworkService.GetNetwork:input_type -> teletype.v1.GetNetworkRequest
+	4,  // 9: teletype.v1.NetworkService.CreateInvite:input_type -> teletype.v1.CreateInviteRequest
+	6,  // 10: teletype.v1.NetworkService.JoinNetwork:input_type -> teletype.v1.JoinNetworkRequest
+	8,  // 11: teletype.v1.NetworkService.SyncNow:input_type -> teletype.v1.SyncNowRequest
+	10, // 12: teletype.v1.NetworkService.GetPlan:input_type -> teletype.v1.GetPlanRequest
+	13, // 13: teletype.v1.NetworkService.ReleaseRelaySeat:input_type -> teletype.v1.ReleaseRelaySeatRequest
+	3,  // 14: teletype.v1.NetworkService.GetNetwork:output_type -> teletype.v1.GetNetworkResponse
+	5,  // 15: teletype.v1.NetworkService.CreateInvite:output_type -> teletype.v1.CreateInviteResponse
+	7,  // 16: teletype.v1.NetworkService.JoinNetwork:output_type -> teletype.v1.JoinNetworkResponse
+	9,  // 17: teletype.v1.NetworkService.SyncNow:output_type -> teletype.v1.SyncNowResponse
+	11, // 18: teletype.v1.NetworkService.GetPlan:output_type -> teletype.v1.GetPlanResponse
+	14, // 19: teletype.v1.NetworkService.ReleaseRelaySeat:output_type -> teletype.v1.ReleaseRelaySeatResponse
+	14, // [14:20] is the sub-list for method output_type
+	8,  // [8:14] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_teletype_v1_network_proto_init() }
@@ -710,7 +1093,7 @@ func file_teletype_v1_network_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_teletype_v1_network_proto_rawDesc), len(file_teletype_v1_network_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -46,6 +46,7 @@ Usage:
   teletype join CODE                                               join another node's network
   teletype peers                                                   list network members and their status
   teletype sync                                                    sync with every member now
+  teletype plan [release NODE]                                     hosted relay seats, or free one
   teletype pair                                                    pair a phone or other device (prints a QR code)
   teletype devices [rm ID]                                         list paired devices, or unpair one
   teletype kb add KIND [JSON]                                      append an entry (JSON from arg or stdin)
@@ -101,6 +102,8 @@ func main() {
 		err = runJoin(ctx, args)
 	case "peers":
 		err = runPeers(ctx)
+	case "plan":
+		err = runPlan(ctx, args)
 	case "sync":
 		err = runSync(ctx)
 	case "id":

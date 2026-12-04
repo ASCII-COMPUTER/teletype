@@ -5,10 +5,12 @@ package relaytest
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -27,6 +29,32 @@ type Server struct {
 	*httptest.Server
 	mu    sync.Mutex
 	conns map[string]map[identity.NodeID]*conn
+	admit func(network string, node identity.NodeID) Admission
+	cloud http.Handler
+}
+
+// Admission is the control plane's answer about a connection: a role to let it in as,
+// or a refusal (Status set).
+type Admission struct {
+	Role    string
+	Status  int
+	Code    string
+	Message string
+}
+
+// SetAdmit makes the relay ask f about each connection, as the hosted relay asks its
+// control plane.
+func (s *Server) SetAdmit(f func(network string, node identity.NodeID) Admission) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.admit = f
+}
+
+// SetCloud serves /v1/cloud/ with h, as the hosted relay passes it to the control plane.
+func (s *Server) SetCloud(h http.Handler) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.cloud = h
 }
 
 // conn is a node's connection. It's registered before the WebSocket handshake
@@ -60,6 +88,13 @@ func (s *Server) Disconnect() {
 }
 
 func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	admit, cloud := s.admit, s.cloud
+	s.mu.Unlock()
+	if strings.HasPrefix(r.URL.Path, "/v1/cloud/") && cloud != nil {
+		cloud.ServeHTTP(w, r)
+		return
+	}
 	m := connectPath.FindStringSubmatch(r.URL.Path)
 	if m == nil {
 		http.NotFound(w, r)
@@ -82,6 +117,18 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad signature", http.StatusUnauthorized)
 		return
 	}
+	role := "member"
+	if admit != nil {
+		a := admit(network, node)
+		if a.Status != 0 {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(a.Status)
+			json.NewEncoder(w).Encode(map[string]string{"code": a.Code, "message": a.Message})
+			return
+		}
+		role = a.Role
+	}
+	w.Header().Set("X-Teletype-Role", role)
 	me := &conn{ready: make(chan struct{})}
 	s.mu.Lock()
 	if s.conns[network] == nil {
