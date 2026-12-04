@@ -23,21 +23,28 @@ type NodeService struct {
 	ID        identity.NodeID
 	Name      string
 	StartedAt time.Time
+	// Service is set when the node runs as a service.
+	Service bool
+	// UpdateAvailable, if set, returns a newer release's version ("" when current).
+	UpdateAvailable func() string
 }
 
 var _ teletypev1connect.NodeServiceHandler = (*NodeService)(nil)
 
 func (s *NodeService) GetNodeInfo(context.Context, *connect.Request[teletypev1.GetNodeInfoRequest]) (*connect.Response[teletypev1.GetNodeInfoResponse], error) {
-	return connect.NewResponse(&teletypev1.GetNodeInfoResponse{
-		Node: &teletypev1.NodeInfo{
-			NodeId:    s.ID.String(),
-			Name:      s.Name,
-			Version:   version.String(),
-			Os:        runtime.GOOS,
-			Arch:      runtime.GOARCH,
-			StartedAt: timestamppb.New(s.StartedAt),
-		},
-	}), nil
+	info := &teletypev1.NodeInfo{
+		NodeId:    s.ID.String(),
+		Name:      s.Name,
+		Version:   version.String(),
+		Os:        runtime.GOOS,
+		Arch:      runtime.GOARCH,
+		StartedAt: timestamppb.New(s.StartedAt),
+		Service:   s.Service,
+	}
+	if s.UpdateAvailable != nil {
+		info.UpdateAvailable = s.UpdateAvailable()
+	}
+	return connect.NewResponse(&teletypev1.GetNodeInfoResponse{Node: info}), nil
 }
 
 // KnowledgeService exposes the knowledge base.

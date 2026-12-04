@@ -12,6 +12,51 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design.
 > Claude Code, Codex) and delegate across the network; phones and the desktop app pair and
 > approve tool calls; the hosted relay sells seats and keeps encrypted backups.
 
+## Install
+
+macOS and Linux:
+
+```sh
+curl -fsSL https://github.com/cobysmckinney/teletype/releases/latest/download/install.sh | sh
+```
+
+Windows (PowerShell):
+
+```powershell
+irm https://github.com/cobysmckinney/teletype/releases/latest/download/install.ps1 | iex
+```
+
+The scripts check each download against the release's `checksums.txt`. They install
+`teletype` and `teletype-harness-host.mjs` into `~/.local/bin`, or
+`%LOCALAPPDATA%\Programs\teletype` on Windows, which they add to your PATH. Then:
+
+```sh
+teletype service install   # run the node in the background, started at login
+teletype harnesses         # Claude Code / Codex installed and signed in?
+teletype invite            # on this machine; `teletype join CODE` on the next one
+```
+
+A node runs in the background as the current user, with no admin rights needed:
+- Linux: a systemd user unit.
+- macOS: a launchd agent.
+- Windows: the windowless `teletypew.exe`, started at login from the `Run` registry key.
+
+`teletype service status|logs|restart|uninstall` manage it.
+
+Updates: a node installed as a service checks GitHub once a day and installs new releases
+by itself. Turn that off with `"disable_auto_update": true` in `config.json`.
+Elsewhere, `teletype update` installs the latest release, and `teletype status` says when
+one is out.
+
+Claude Code and Codex sessions need Node.js 22 or newer for the harness-host. The
+desktop app's installers are on the [releases page](https://github.com/cobysmckinney/teletype/releases).
+Nothing is code-signed yet:
+- Windows SmartScreen will ask before running the installer.
+- On macOS, clear the quarantine flag with `xattr -dr com.apple.quarantine /Applications/TELETYPE.app`.
+
+Releases are built by `.github/workflows/release.yml` when a `v*` tag is pushed. Locally,
+`mise run release -- --version v0.1.0` builds the same archives into `dist/release`.
+
 ## Repository
 
 | Path | What |
@@ -23,6 +68,8 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design.
 | `apps/mobile` | The phone app (Expo): pair by QR, follow sessions, approve tool calls, push notifications |
 | `apps/desktop` | The desktop app (Tauri) around the web UI: pairs with the network, key in the system keychain, tray, approval notifications |
 | `apps/harness-host` | Runs sessions on Claude Code (Agent SDK) and Codex (`codex app-server`) for the runtime |
+| `apps/site` | The website (static, on Cloudflare): `mise run dev:site`, `mise run deploy:site` |
+| `scripts` | `release.mjs` (release archives), `install.sh` and `install.ps1` |
 | `proto/` | Protobuf API definitions (source of truth) |
 | `packages/proto` | Generated TypeScript (`@teletype/proto`) |
 | `packages/surface` | Client side of the surface link (`@teletype/surface`), for the mobile, desktop and web apps |
@@ -286,7 +333,8 @@ After changing anything in `proto/`, run `mise run gen`. Generated code is commi
 
 > **Windows note:** Smart App Control blocks unsigned, locally built executables, which
 > includes everything `go run`/`go test` produce. Install Go inside WSL2 and use
-> `mise run test:wsl`, or turn Smart App Control off.
+> `mise run test:wsl`, or turn Smart App Control off. With it off, `go test` works natively,
+> except `TestDiscoveryOverMulticast`, which needs the firewall to let multicast through.
 
 ## License
 

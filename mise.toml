@@ -71,3 +71,17 @@ run = "wsl.exe -- bash -lc \"go test -count=1 ./apps/runtime/...\""
 [tasks.check]
 description = "Typecheck and vet everything"
 run = ["go vet ./apps/runtime/...", "pnpm -r run typecheck"]
+
+[tasks.release]
+description = "Build release archives into dist/release (pass --version vX.Y.Z; --targets os/arch,... for fewer)"
+run = "node scripts/release.mjs"
+
+[tasks."dev:site"]
+description = "Run the website's dev server"
+dir = "apps/site"
+run = "pnpm run dev"
+
+[tasks."deploy:site"]
+description = "Build the website and deploy it to Cloudflare"
+dir = "apps/site"
+run = "pnpm run deploy"

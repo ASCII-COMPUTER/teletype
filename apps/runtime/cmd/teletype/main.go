@@ -7,10 +7,13 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime"
+	"runtime/debug"
 	"sort"
 	"strings"
 	"syscall"
@@ -25,13 +28,15 @@ import (
 	"github.com/ascii-computer/teletype/apps/runtime/internal/daemon"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/identity"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/kb"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/logfile"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/service"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/version"
 )
 
 const usage = `teletype: an AI agent that runs on all your machines.
 
 Usage:
-  teletype daemon [--data-dir DIR] [--listen ADDR] [--peer-listen ADDR] [--name NAME]
+  teletype daemon [--data-dir DIR] [--listen ADDR] [--peer-listen ADDR] [--name NAME] [--log-file PATH]
                                                                    run this node
   teletype chat [@SPECIALIST] [--model PROVIDER:MODEL] [--session ID]
                                                                    chat with the agent on this node
@@ -54,6 +59,8 @@ Usage:
   teletype kb add KIND [JSON]                                      append an entry (JSON from arg or stdin)
   teletype kb ls [--kind KIND] [--limit N]                         list entries, newest first
   teletype id [--data-dir DIR]                                     print this node's ID
+  teletype service install|status|logs|restart|uninstall          run the node in the background, started at login
+  teletype update [--check]                                        install the latest release (a service updates itself)
   teletype version                                                 print the version
 
 Client commands talk to the daemon at $TELETYPE_ADDR (default http://` + config.DefaultListen + `).
@@ -110,6 +117,10 @@ func main() {
 		err = runBackup(ctx, args)
 	case "restore":
 		err = runRestore(ctx, args)
+	case "service":
+		err = runService(ctx, args)
+	case "update", "upgrade":
+		err = runUpdate(ctx, args)
 	case "sync":
 		err = runSync(ctx)
 	case "id":
@@ -143,6 +154,8 @@ func runDaemon(ctx context.Context, args []string) error {
 	peerListen := fs.String("peer-listen", "", "node-to-node listen address (default "+config.DefaultPeerListen+")")
 	name := fs.String("name", "", "node name (default hostname)")
 	relayURL := fs.String("relay", "", "relay URL for reaching peers that aren't directly reachable")
+	asService := fs.Bool("service", false, "run under a service manager (set by `teletype service install`): install updates and restart into them")
+	logFile := fs.String("log-file", "", "write logs to this file (rotated at 10 MB) instead of stderr")
 	_ = fs.Parse(args)
 
 	cfg, err := config.Load(*dataDir)
@@ -165,8 +178,38 @@ func runDaemon(ctx context.Context, args []string) error {
 	if os.Getenv("TELETYPE_LOG") == "debug" {
 		level = slog.LevelDebug
 	}
-	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
-	return daemon.Run(ctx, cfg, log)
+	var out io.Writer = os.Stderr
+	if *logFile != "" {
+		lf, err := logfile.Open(*logFile, 0)
+		if err != nil {
+			return fmt.Errorf("log file: %w", err)
+		}
+		defer lf.Close()
+		out = lf
+		// Panics bypass the logger; keep them next to the log (teletypew.exe has no
+		// console to print them to).
+		if crash, err := os.OpenFile(*logFile+".crash", os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600); err == nil {
+			_ = debug.SetCrashOutput(crash, debug.CrashOptions{})
+			_ = crash.Close()
+		}
+	}
+	log := slog.New(slog.NewTextHandler(out, &slog.HandlerOptions{Level: level}))
+	err = daemon.RunWith(ctx, cfg, log, daemon.Options{Service: *asService})
+	if errors.Is(err, daemon.ErrRestart) {
+		log.Info("starting the new release")
+		if runtime.GOOS == "windows" {
+			// Nothing restarts a program from the Run key, so start the new binary (it
+			// was swapped in under the same name) before exiting.
+			exe, xerr := os.Executable()
+			if xerr != nil {
+				return xerr
+			}
+			return service.Detach(exe, os.Args[1:])
+		}
+		// systemd (Restart=always) and launchd (KeepAlive) start it again.
+		return nil
+	}
+	return err
 }
 
 func runID(args []string) error {
@@ -222,6 +265,9 @@ func runStatus(ctx context.Context) error {
 	fmt.Fprintf(w, "name\t%s\n", n.GetName())
 	fmt.Fprintf(w, "version\t%s (%s/%s)\n", n.GetVersion(), n.GetOs(), n.GetArch())
 	fmt.Fprintf(w, "up since\t%s\n", n.GetStartedAt().AsTime().Local().Format(time.DateTime))
+	if u := n.GetUpdateAvailable(); u != "" {
+		fmt.Fprintf(w, "update\t%s is out; run `teletype update`\n", u)
+	}
 	fmt.Fprintf(w, "kb entries\t%d\n", st.Msg.GetTotalEntries())
 	authors := make([]string, 0, len(st.Msg.GetVersionVector()))
 	for a := range st.Msg.GetVersionVector() {

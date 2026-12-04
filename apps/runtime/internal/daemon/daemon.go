@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1/teletypev1connect"
@@ -30,12 +31,30 @@ import (
 	"github.com/ascii-computer/teletype/apps/runtime/internal/specialist"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/surface"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/tools"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/update"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/version"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/webui"
 )
 
+// ErrRestart is returned by RunWith when the node stopped so that a newly installed
+// release can start in its place.
+var ErrRestart = errors.New("restarting to run the new release")
+
+// Options are how the node was started.
+type Options struct {
+	// Service is set when a service manager runs the node (`teletype service`). It
+	// then installs new releases by itself (unless the config turns that off) and
+	// returns ErrRestart to have the new binary started.
+	Service bool
+}
+
 // Run starts the node and blocks until ctx is cancelled.
 func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
+	return RunWith(ctx, cfg, log, Options{})
+}
+
+// RunWith is Run with options.
+func RunWith(ctx context.Context, cfg *config.Config, log *slog.Logger, opts Options) error {
 	if err := config.CheckListen(cfg.Listen); err != nil {
 		return err
 	}
@@ -181,7 +200,27 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		return err
 	}
 
-	nodeSvc := &api.NodeService{ID: ident.ID(), Name: cfg.Name, StartedAt: time.Now()}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	// New releases: a service installs them and restarts; otherwise the node only
+	// says one is out (in GetNodeInfo and the log).
+	var restarting atomic.Bool
+	updates := &update.Checker{
+		Client:  &update.Client{Repo: updateRepo(cfg)},
+		Current: version.String(),
+		Apply:   opts.Service && !cfg.DisableAutoUpdate,
+		Restart: func() { restarting.Store(true); cancel() },
+		Log:     log.With("component", "update"),
+	}
+	if dir, err := update.InstallDir(); err == nil {
+		update.Cleanup(dir) // what a previous update on Windows couldn't delete
+	}
+	if !cfg.DisableUpdateCheck {
+		go updates.Run(ctx)
+	}
+
+	nodeSvc := &api.NodeService{ID: ident.ID(), Name: cfg.Name, StartedAt: time.Now(), Service: opts.Service, UpdateAvailable: updates.Available}
 	knowledgeSvc := &api.KnowledgeService{Store: store, OnAppend: peers.NotifyPeers}
 	// Encrypted backups of the KB on the hosted relay's control plane, when turned on.
 	backups := &backup.Service{
@@ -224,8 +263,6 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		"data", cfg.DataDir,
 	)
 
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
 	errc := make(chan error, 2)
 	go func() { errc <- srv.Serve(ln) }()
 	go func() { errc <- peers.Run(ctx) }()
@@ -244,5 +281,15 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	if errors.Is(err, http.ErrServerClosed) {
 		err = nil
 	}
+	if err == nil && restarting.Load() {
+		return ErrRestart
+	}
 	return err
+}
+
+func updateRepo(cfg *config.Config) string {
+	if r := os.Getenv("TELETYPE_REPO"); r != "" {
+		return r
+	}
+	return cfg.UpdateRepo
 }

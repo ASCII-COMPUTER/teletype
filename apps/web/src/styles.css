@@ -78,6 +78,8 @@ code, pre, .kind, .seq { font-family: var(--mono); font-size: 0.9em; }
   margin-bottom: 20px;
 }
 
+.update-note { color: var(--accent); }
+
 .grid { display: grid; grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); gap: 20px; align-items: start; }
 
 @media (max-width: 760px) {

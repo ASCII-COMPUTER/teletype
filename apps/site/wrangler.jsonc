@@ -1,0 +1,11 @@
+// The marketing site: static files only, served by Cloudflare (workers.dev until a
+// domain is attached). `pnpm --filter @teletype/site deploy` builds and uploads it.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "teletype-site",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page"
+  }
+}

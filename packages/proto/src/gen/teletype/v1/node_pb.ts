@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file teletype/v1/node.proto.
  */
 export const file_teletype_v1_node: GenFile = /*@__PURE__*/
-  fileDesc("ChZ0ZWxldHlwZS92MS9ub2RlLnByb3RvEgt0ZWxldHlwZS52MSKEAQoITm9kZUluZm8SDwoHbm9kZV9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEg8KB3ZlcnNpb24YAyABKAkSCgoCb3MYBCABKAkSDAoEYXJjaBgFIAEoCRIuCgpzdGFydGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIUChJHZXROb2RlSW5mb1JlcXVlc3QiOgoTR2V0Tm9kZUluZm9SZXNwb25zZRIjCgRub2RlGAEgASgLMhUudGVsZXR5cGUudjEuTm9kZUluZm8yZAoLTm9kZVNlcnZpY2USVQoLR2V0Tm9kZUluZm8SHy50ZWxldHlwZS52MS5HZXROb2RlSW5mb1JlcXVlc3QaIC50ZWxldHlwZS52MS5HZXROb2RlSW5mb1Jlc3BvbnNlIgOQAgFCTFpKZ2l0aHViLmNvbS9hc2NpaS1jb21wdXRlci90ZWxldHlwZS9hcHBzL3J1bnRpbWUvZ2VuL3RlbGV0eXBlL3YxO3RlbGV0eXBldjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("ChZ0ZWxldHlwZS92MS9ub2RlLnByb3RvEgt0ZWxldHlwZS52MSKvAQoITm9kZUluZm8SDwoHbm9kZV9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEg8KB3ZlcnNpb24YAyABKAkSCgoCb3MYBCABKAkSDAoEYXJjaBgFIAEoCRIuCgpzdGFydGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIYChB1cGRhdGVfYXZhaWxhYmxlGAcgASgJEg8KB3NlcnZpY2UYCCABKAgiFAoSR2V0Tm9kZUluZm9SZXF1ZXN0IjoKE0dldE5vZGVJbmZvUmVzcG9uc2USIwoEbm9kZRgBIAEoCzIVLnRlbGV0eXBlLnYxLk5vZGVJbmZvMmQKC05vZGVTZXJ2aWNlElUKC0dldE5vZGVJbmZvEh8udGVsZXR5cGUudjEuR2V0Tm9kZUluZm9SZXF1ZXN0GiAudGVsZXR5cGUudjEuR2V0Tm9kZUluZm9SZXNwb25zZSIDkAIBQkxaSmdpdGh1Yi5jb20vYXNjaWktY29tcHV0ZXIvdGVsZXR5cGUvYXBwcy9ydW50aW1lL2dlbi90ZWxldHlwZS92MTt0ZWxldHlwZXYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message teletype.v1.NodeInfo
@@ -51,6 +51,21 @@ export type NodeInfo = Message<"teletype.v1.NodeInfo"> & {
    * @generated from field: google.protobuf.Timestamp started_at = 6;
    */
   startedAt?: Timestamp | undefined;
+
+  /**
+   * A newer release's version (e.g. "v0.4.0") when one is out; empty otherwise.
+   *
+   * @generated from field: string update_available = 7;
+   */
+  updateAvailable: string;
+
+  /**
+   * Whether the node runs as a service (`teletype service install`), which also means
+   * it installs updates by itself unless disable_auto_update is set.
+   *
+   * @generated from field: bool service = 8;
+   */
+  service: boolean;
 };
 
 /**

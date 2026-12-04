@@ -27,11 +27,16 @@ type NodeInfo struct {
 	// Node ID: the node's Ed25519 public key, rendered as "tt1" + lowercase base32.
 	NodeId string `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
 	// Human-friendly name, defaults to the hostname.
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Version       string                 `protobuf:"bytes,3,opt,name=version,proto3" json:"version,omitempty"`
-	Os            string                 `protobuf:"bytes,4,opt,name=os,proto3" json:"os,omitempty"`
-	Arch          string                 `protobuf:"bytes,5,opt,name=arch,proto3" json:"arch,omitempty"`
-	StartedAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	Name      string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Version   string                 `protobuf:"bytes,3,opt,name=version,proto3" json:"version,omitempty"`
+	Os        string                 `protobuf:"bytes,4,opt,name=os,proto3" json:"os,omitempty"`
+	Arch      string                 `protobuf:"bytes,5,opt,name=arch,proto3" json:"arch,omitempty"`
+	StartedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	// A newer release's version (e.g. "v0.4.0") when one is out; empty otherwise.
+	UpdateAvailable string `protobuf:"bytes,7,opt,name=update_available,json=updateAvailable,proto3" json:"update_available,omitempty"`
+	// Whether the node runs as a service (`teletype service install`), which also means
+	// it installs updates by itself unless disable_auto_update is set.
+	Service       bool `protobuf:"varint,8,opt,name=service,proto3" json:"service,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -106,6 +111,20 @@ func (x *NodeInfo) GetStartedAt() *timestamppb.Timestamp {
 		return x.StartedAt
 	}
 	return nil
+}
+
+func (x *NodeInfo) GetUpdateAvailable() string {
+	if x != nil {
+		return x.UpdateAvailable
+	}
+	return ""
+}
+
+func (x *NodeInfo) GetService() bool {
+	if x != nil {
+		return x.Service
+	}
+	return false
 }
 
 type GetNodeInfoRequest struct {
@@ -192,7 +211,7 @@ var File_teletype_v1_node_proto protoreflect.FileDescriptor
 
 const file_teletype_v1_node_proto_rawDesc = "" +
 	"\n" +
-	"\x16teletype/v1/node.proto\x12\vteletype.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb0\x01\n" +
+	"\x16teletype/v1/node.proto\x12\vteletype.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf5\x01\n" +
 	"\bNodeInfo\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
@@ -200,7 +219,9 @@ const file_teletype_v1_node_proto_rawDesc = "" +
 	"\x02os\x18\x04 \x01(\tR\x02os\x12\x12\n" +
 	"\x04arch\x18\x05 \x01(\tR\x04arch\x129\n" +
 	"\n" +
-	"started_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\"\x14\n" +
+	"started_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x12)\n" +
+	"\x10update_available\x18\a \x01(\tR\x0fupdateAvailable\x12\x18\n" +
+	"\aservice\x18\b \x01(\bR\aservice\"\x14\n" +
 	"\x12GetNodeInfoRequest\"@\n" +
 	"\x13GetNodeInfoResponse\x12)\n" +
 	"\x04node\x18\x01 \x01(\v2\x15.teletype.v1.NodeInfoR\x04node2d\n" +

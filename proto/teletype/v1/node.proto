@@ -22,6 +22,11 @@ message NodeInfo {
   string os = 4;
   string arch = 5;
   google.protobuf.Timestamp started_at = 6;
+  // A newer release's version (e.g. "v0.4.0") when one is out; empty otherwise.
+  string update_available = 7;
+  // Whether the node runs as a service (`teletype service install`), which also means
+  // it installs updates by itself unless disable_auto_update is set.
+  bool service = 8;
 }
 
 message GetNodeInfoRequest {}

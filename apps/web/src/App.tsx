@@ -111,6 +111,17 @@ export function App({ bar }: { bar?: ReactNode } = {}) {
               <dd>{node.name}</dd>
               <dt>Version</dt>
               <dd>{node.version} · {node.os}/{node.arch}</dd>
+              <dt>Runs</dt>
+              <dd>{node.service ? "in the background (service)" : <>in a terminal · <code>teletype service install</code> keeps it running</>}</dd>
+              {node.updateAvailable && (
+                <>
+                  <dt>Update</dt>
+                  <dd className="update-note">
+                    {node.updateAvailable} is out ·{" "}
+                    {node.service ? "this node installs it by itself shortly" : <>run <code>teletype update</code></>}
+                  </dd>
+                </>
+              )}
               <dt>Up since</dt>
               <dd>{node.startedAt ? new Date(Number(node.startedAt.seconds) * 1000).toLocaleString() : "—"}</dd>
             </dl>

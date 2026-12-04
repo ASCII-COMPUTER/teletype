@@ -37,7 +37,9 @@ teletype/
 │   ├── cloud/          TS: control plane (Worker + D1 + R2): membership, relay seats, billing, backups
 │   ├── harness-host/   TS: runs sessions on external harnesses (Claude Agent SDK, codex app-server)
 │   ├── desktop/        Rust/TS: Tauri app around apps/web (keychain, tray, notifications)
-│   └── mobile/         TS: Expo app (pair by QR, sessions, push approvals)
+│   ├── mobile/         TS: Expo app (pair by QR, sessions, push approvals)
+│   └── site/           TS: the website (static, Cloudflare)
+├── scripts/            release.mjs (release archives), install.sh, install.ps1
 ├── proto/              Protobuf definitions, the source of truth for every API
 ├── packages/
 │   ├── proto/          Generated TS (@teletype/proto)
@@ -74,8 +76,56 @@ teletype
 ├── tools/      fs, shell, kb, memory, delegate
 ├── policy/     allow / ask / deny per tool call
 ├── mcp/        MCP server (Streamable HTTP) and stdio proxy
-└── harness/    external harnesses through harness-host
+├── harness/    external harnesses through harness-host
+├── service/    running as a background service (systemd user unit, launchd agent, Windows Run key)
+├── update/     releases from GitHub: check, verify, install in place, auto-update
+└── logfile/    the daemon's self-rotating log file
 ```
+
+### 3.0 Distribution
+
+Every release has:
+- One archive per platform: linux, darwin and windows, each on amd64 and arm64.
+- `checksums.txt`, listing each archive's SHA-256.
+- The two install scripts.
+
+The release workflow (`.github/workflows/release.yml`) builds them on a `v*` tag, using
+`scripts/release.mjs`.
+
+An archive is flat. It holds:
+- The `teletype` binary, with the web UI embedded and cgo off.
+- On Windows, `teletypew.exe`: the same program built with `-H=windowsgui`, so running it
+  in the background opens no console.
+- `teletype-harness-host.mjs`: harness-host bundled into one file with esbuild. It runs
+  with the user's `node`. The runtime looks for it on the PATH and next to its own binary.
+
+Desktop installers come from `tauri build` on each OS. Nothing is code-signed yet, and the
+phone apps aren't in the stores yet.
+
+`teletype service install` registers `teletype daemon --service --data-dir … --log-file …`
+for the current user, so it needs no admin rights:
+- Linux: a systemd user unit with `Restart=always`. It captures the installing shell's
+  PATH so the daemon finds `node`, `claude` and `codex`.
+- macOS: a launchd agent with `KeepAlive`.
+- Windows: a `Run` registry value that starts `teletypew.exe` at login. `service stop`
+  ends it with `taskkill /IM teletypew.exe`, which never touches a node running in a
+  terminal, since that one is `teletype.exe`.
+
+The daemon logs to `<data dir>/logs/daemon.log`, which rotates at 10 MB. Panics go to
+`daemon.log.crash`.
+
+Updates:
+- The daemon asks GitHub for the latest release once a day. Dev builds don't ask.
+  `GetNodeInfo` reports a newer release in `update_available`.
+- With `--service` (and `disable_auto_update` unset), the daemon:
+  1. Downloads this platform's archive and checks its checksum.
+  2. Swaps the files in next to the running binary. Each old file is renamed to
+     `name.old` first, because Windows can't overwrite a running program, and is cleaned
+     up on the next start.
+  3. Returns `ErrRestart`. systemd and launchd start the new binary. On Windows, the old
+     process starts it before exiting.
+- `teletype update` does the same from the command line, then restarts the service if
+  there is one.
 
 ### 3.1 Identity
 
@@ -720,6 +770,9 @@ and which member uploaded each. It doesn't learn their contents.
    - ✅ Part 1: the control plane (`apps/cloud`): the network as the account, membership proved by signed KB entries, relay seats (2 free), the relay asking before it accepts a node, `teletype plan`.
    - ✅ Part 2: billing with Polar: paid relay seats (checkout, or a change to the subscription), webhooks into entitlements, the customer portal, `teletype plan buy|billing`.
    - ✅ Part 3: encrypted backups to R2: a recovery code that alone restores, sealed snapshots on every node with the key, a free quota, `teletype backup|restore`.
+7. **Distribution:**
+   - ✅ Part 1: the website (`apps/site`), CI, release archives and unsigned desktop installers, install scripts, `teletype service`, `teletype update` and auto-update.
+   - Part 2: code signing (Windows, macOS), and the phone apps in the App Store and Play Store.
 
 ✅ **First end-to-end demo:** a node that just joined the network can correctly answer "how is
 project X deployed?" using knowledge another node recorded while deploying it.

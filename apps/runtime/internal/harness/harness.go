@@ -235,6 +235,10 @@ func Detect(hostPath string, cliPaths map[string]string, log *slog.Logger) *Host
 	if cmd == nil {
 		return nil
 	}
+	if cmd[0] == "" {
+		log.Warn("Claude Code and Codex sessions need Node.js on the PATH; install it and restart the node", "harness_host", cmd[1])
+		return nil
+	}
 	h := &Host{Command: cmd, CLIs: map[string]string{}, Log: log}
 	for _, n := range Names {
 		p := cliPaths[n]
@@ -251,6 +255,8 @@ func Detect(hostPath string, cliPaths map[string]string, log *slog.Logger) *Host
 	return h
 }
 
+// hostCommand returns the command that runs harness-host, nil if there's none, or
+// {"", script} for a script when node isn't installed.
 func hostCommand(path string) []string {
 	if path == "" {
 		path = os.Getenv("TELETYPE_HARNESS_HOST")
@@ -259,7 +265,7 @@ func hostCommand(path string) []string {
 		if p, err := exec.LookPath("teletype-harness-host"); err == nil {
 			path = p
 		} else if exe, err := os.Executable(); err == nil {
-			for _, name := range []string{"teletype-harness-host", "teletype-harness-host.exe"} {
+			for _, name := range []string{"teletype-harness-host", "teletype-harness-host.exe", "teletype-harness-host.mjs"} {
 				if p := filepath.Join(filepath.Dir(exe), name); fileExists(p) {
 					path = p
 					break
@@ -272,10 +278,8 @@ func hostCommand(path string) []string {
 	}
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".ts", ".js", ".mjs":
-		node, err := exec.LookPath("node")
-		if err != nil {
-			return nil
-		}
+		// Without node the script can't run: an empty command says so.
+		node, _ := exec.LookPath("node")
 		return []string{node, path}
 	}
 	return []string{path}

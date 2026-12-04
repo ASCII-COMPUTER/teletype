@@ -87,6 +87,14 @@ type Config struct {
 	DisablePush bool `json:"disable_push,omitempty"`
 	// PushURL overrides the Expo push endpoint the notifications go to.
 	PushURL string `json:"push_url,omitempty"`
+	// DisableAutoUpdate stops a node that runs as a service (`teletype service
+	// install`) from installing new releases by itself. It still says when one is out.
+	DisableAutoUpdate bool `json:"disable_auto_update,omitempty"`
+	// DisableUpdateCheck stops checking for new releases at all.
+	DisableUpdateCheck bool `json:"disable_update_check,omitempty"`
+	// UpdateRepo is the GitHub repository releases come from, as owner/name
+	// (default cobysmckinney/teletype; TELETYPE_REPO overrides).
+	UpdateRepo string `json:"update_repo,omitempty"`
 }
 
 // Provider configures a model provider.
