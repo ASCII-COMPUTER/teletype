@@ -148,6 +148,8 @@ func infoFromProto(p *teletypev1.Session) agent.Info {
 		Origin:     p.GetOriginNode(),
 		Delegation: delegationFromProto(p.GetDelegation()),
 		WorkDir:    p.GetWorkdir(),
+		Thread:     p.GetThreadId(),
+		Activity:   p.GetActivity(),
 		Status:     statusFromProto[p.GetStatus()],
 		CreatedAt:  p.GetCreatedAt().AsTime(),
 		UpdatedAt:  p.GetUpdatedAt().AsTime(),

@@ -1,11 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ConnectError } from "@connectrpc/connect";
 import type { Memory, Specialist } from "@teletype/proto";
 import { agentClient } from "./api.ts";
-
-function errorText(err: unknown): string {
-  return err instanceof ConnectError ? err.rawMessage : String(err);
-}
+import { Avatar, Icon, errorText, initials } from "./ui.tsx";
 
 const list = (s: string) =>
   s
@@ -47,12 +43,14 @@ export function SpecialistPanel({
   existing,
   onSaved,
   onDeleted,
-  onChat,
+  onSend,
+  onBack,
 }: {
   existing?: Specialist;
   onSaved: (s: Specialist) => void;
   onDeleted: () => void;
-  onChat: (id: string) => void;
+  onSend: (to: string) => void;
+  onBack: () => void;
 }) {
   const [draft, setDraft] = useState<Draft>(() => draftOf(existing));
   const [memories, setMemories] = useState<Memory[]>([]);
@@ -101,7 +99,7 @@ export function SpecialistPanel({
   }
 
   async function remove() {
-    if (!existing || !window.confirm(`Delete @${existing.id}? Its sessions stay readable but can't continue.`)) return;
+    if (!existing || !window.confirm(`Delete @${existing.id}? Its threads stay readable.`)) return;
     try {
       await agentClient.deleteSpecialist({ id: existing.id });
       onDeleted();
@@ -111,17 +109,36 @@ export function SpecialistPanel({
   }
 
   return (
-    <div className="spec">
-      <header className="chat-head">
-        <div className="chat-title">{existing ? `@${existing.id}` : "New specialist"}</div>
-        <div className="muted chat-sub">
-          {existing
-            ? existing.runsHere
-              ? `Can run on: ${existing.runsOn.join(", ")}`
-              : `Can't run here (${existing.placementNote})${existing.runsOn.length ? `; can run on ${existing.runsOn.join(", ")}` : ""}`
-            : "A permanent agent with its own instructions, tools, permissions and memory, shared by all your nodes."}
+    <div className="detail">
+      <header className="pane-head">
+        <button type="button" className="ghost icon-only back" onClick={onBack} aria-label="Back to the list">
+          <Icon name="back" />
+        </button>
+        {existing && <Avatar text={initials(existing.id)} size="xl" online={existing.runsHere || existing.runsOn.length > 0} />}
+        <div className="pane-title">
+          <h1>{existing ? `@${existing.id}` : "New specialist"}</h1>
+          <p className="sub">
+            {existing
+              ? [
+                  existing.name,
+                  existing.runsHere
+                    ? `runs on ${existing.runsOn.join(", ")}`
+                    : `can't run here (${existing.placementNote})${existing.runsOn.length ? `; runs on ${existing.runsOn.join(", ")}` : ""}`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+              : "A permanent agent with its own instructions, tools, permissions and memory, shared by all your machines."}
+          </p>
         </div>
+        {existing && (
+          <div className="tools">
+            <button type="button" className="pri" disabled={existing.runsOn.length === 0} onClick={() => onSend(`@${existing.id}`)}>
+              Send work
+            </button>
+          </div>
+        )}
       </header>
+      <div className="pane-body">
       <form className="spec-form" onSubmit={save}>
         <div className="spec-row">
           <label>
@@ -176,29 +193,24 @@ export function SpecialistPanel({
             <input value={draft.deny} onChange={set("deny")} placeholder="fs_write" spellCheck={false} />
           </label>
         </div>
-        <p className="muted hint">
+        <p className="hint">
           A specialist's permissions can only be stricter than the node's own policy, never looser.
         </p>
         {error && <p className="error">{error}</p>}
         <div className="actions">
-          <button type="submit" disabled={busy}>
-            {busy ? "Saving…" : saved ? "Saved" : "Save"}
+          <button type="submit" className="pri" disabled={busy}>
+            {busy ? "Saving…" : saved ? "Saved" : existing ? "Save" : "Create"}
           </button>
           {existing && (
-            <>
-              <button type="button" className="secondary" disabled={!existing.runsHere} onClick={() => onChat(existing.id)}>
-                Chat with @{existing.id}
-              </button>
-              <button type="button" className="secondary danger" onClick={() => void remove()}>
-                Delete
-              </button>
-            </>
+            <button type="button" className="ghost danger" onClick={() => void remove()}>
+              Delete
+            </button>
           )}
         </div>
       </form>
       {existing && (
         <section className="memories">
-          <h2>Memory</h2>
+          <h3>Memory</h3>
           {memories.length === 0 ? (
             <p className="muted">Nothing remembered yet. The specialist saves notes with memory_save.</p>
           ) : (
@@ -212,6 +224,7 @@ export function SpecialistPanel({
           )}
         </section>
       )}
+      </div>
     </div>
   );
 }

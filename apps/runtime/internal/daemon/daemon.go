@@ -245,8 +245,9 @@ func RunWith(ctx context.Context, cfg *config.Config, log *slog.Logger, opts Opt
 		Relays:        peers.AdvertisedRelays,
 		EnsureNetwork: peers.EnsureNetwork,
 	}
-	surfaceLinks.Handler = api.NewSurfaceHandler(nodeSvc, knowledgeSvc, networkSvc, agentSvc, surfaceSvc)
-	handler := api.NewHandler(nodeSvc, knowledgeSvc, networkSvc, agentSvc, surfaceSvc, webui.Handler())
+	threadSvc := &api.ThreadService{Agents: agentSvc, KB: store, OnAppend: peers.NotifyPeers}
+	surfaceLinks.Handler = api.NewSurfaceHandler(nodeSvc, knowledgeSvc, networkSvc, agentSvc, threadSvc, surfaceSvc)
+	handler := api.NewHandler(nodeSvc, knowledgeSvc, networkSvc, agentSvc, threadSvc, surfaceSvc, webui.Handler())
 	srv := &http.Server{
 		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,

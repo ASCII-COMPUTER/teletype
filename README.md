@@ -101,14 +101,25 @@ teletype kb add service.deployed '{"service":"api","host":"server","via":"docker
 teletype kb ls
 ```
 
-Talk to the agent on a node, from the CLI or the web UI's Chat tab:
+Send work to an agent and move on; its reply lands in your inbox (the web UI, the desktop
+and phone apps, or the CLI):
+
+```sh
+teletype send "@ops why is staging slow?"     # or --to server for the general agent there
+teletype send --wait "what's using port 8080?"  # follow the work and print the reply
+teletype inbox                                # needs you · working · inbox, newest first
+teletype open 3f9a                            # read a thread (any unique prefix of its ID)
+teletype reply --wait 3f9a "prune the old images"
+teletype done 3f9a
+```
+
+Or chat with the agent on a node directly, in the terminal:
 
 ```sh
 ant auth login                        # or set ANTHROPIC_API_KEY
 teletype chat                         # REPL; Ctrl-C stops a turn
-teletype ask "what's using port 8080?"
 teletype chat --model ollama:qwen3    # any provider:model
-teletype sessions                     # resume one with `teletype chat --session ID`
+teletype chat --session ID            # resume a chat (it prints its ID when it starts)
 ```
 
 The agent can read, list, write and edit files, run shell commands, and search or record
@@ -139,7 +150,7 @@ Create them in the web UI or from JSON:
 echo '{"id":"netadmin","name":"Net Admin","description":"Home server, VPN and network",
        "instructions":"Prefer docker compose.","requires":["docker"]}' | teletype specialist put -
 teletype specialist ls                  # and where each one can run
-teletype ask "@netadmin is the VPN up?"
+teletype send --wait "@netadmin is the VPN up?"
 teletype chat @netadmin                 # or switch mid-chat with "@netadmin ..."
 teletype specialist memory netadmin     # what it has remembered
 ```
@@ -150,8 +161,8 @@ in `config.json`. Set `"router_model"` (a small, fast model) to have new chats w
 `@mention` routed to the best specialist automatically.
 
 In a network of nodes, `@netadmin ...` on a laptop that can't run netadmin starts the
-session on a node that can. You follow and approve it from the laptop as usual, and
-`teletype sessions` shows where each one runs. The node running a session applies its own
+session on a node that can. You follow and approve it from the laptop as usual, and the
+inbox shows where each one runs. The node running a session applies its own
 policy. Add `"remote_policy": {"deny": ["shell"]}` to tighten it for sessions other
 nodes start, or `"disable_remote_sessions": true` to refuse them.
 
@@ -184,7 +195,8 @@ claude mcp add teletype -- teletype mcp @netadmin                     # stdio, a
 ```
 
 A client's calls run in a session of their own (model `mcp:<client>`). The node's policy
-applies to them, and calls that need approval wait for it in the web UI's Chat tab.
+applies to them, and calls that need approval wait for it under *Needs you* in the inbox
+(web, desktop and phone).
 
 Sessions and specialists can also run on **Claude Code** or **Codex**: use `claude-code`
 or `codex` (or `claude-code:<model>`, `codex:<model>`) as the model. TELETYPE wraps the
@@ -203,7 +215,7 @@ teletype chat --model codex
 echo '{"id":"coder","description":"Writes and ships code","model":"claude-code:opus"}' | teletype specialist put -
 ```
 
-`teletype harnesses` (and the web UI's Node tab) shows whether each CLI is installed and
+`teletype harnesses` (and the web UI's *Machines* page) shows whether each CLI is installed and
 what it's signed in with. Nothing is sent to a model to check. By default the CLIs use
 their own sign-in, and TELETYPE hides `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` from them,
 because a key in the environment would win over the subscription. Set
@@ -294,7 +306,7 @@ teletype devices             # paired devices
 teletype devices rm ID       # unpair one, everywhere
 ```
 
-The web UI's Node tab does the same under *Devices*. Devices reach the node on its peer
+The web UI's *Machines* page does the same under *Devices*. Devices reach the node on its peer
 port, or through its relay, over an end-to-end encrypted link (Noise); see
 [ARCHITECTURE.md](ARCHITECTURE.md#51-surfaces).
 

@@ -173,7 +173,7 @@ func surfaceProto(s surface.Surface) *teletypev1.Surface {
 // NewSurfaceHandler serves the node's API to surfaces over surface links: the same
 // services as the local API, to paired surfaces only. An unpaired surface may only
 // call Pair.
-func NewSurfaceHandler(node *NodeService, knowledge *KnowledgeService, network *NetworkService, agents *AgentService, surfaces *SurfaceService) http.Handler {
+func NewSurfaceHandler(node *NodeService, knowledge *KnowledgeService, network *NetworkService, agents *AgentService, threads *ThreadService, surfaces *SurfaceService) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle(teletypev1connect.NewNodeServiceHandler(node))
 	mux.Handle(teletypev1connect.NewKnowledgeServiceHandler(knowledge))
@@ -182,6 +182,9 @@ func NewSurfaceHandler(node *NodeService, knowledge *KnowledgeService, network *
 	}
 	if agents != nil {
 		mux.Handle(teletypev1connect.NewAgentServiceHandler(agents))
+	}
+	if threads != nil {
+		mux.Handle(teletypev1connect.NewThreadServiceHandler(threads))
 	}
 	mux.Handle(teletypev1connect.NewSurfaceServiceHandler(surfaces))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

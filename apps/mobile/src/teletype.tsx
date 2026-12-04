@@ -4,11 +4,10 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AppState, Platform } from "react-native";
 import { type Client, Code, ConnectError, createClient } from "@connectrpc/connect";
-import { AgentService, SurfaceService } from "@teletype/proto";
+import { AgentService, SurfaceService, ThreadService } from "@teletype/proto";
 import { type Connection, Fleet, newSeed, pair as pairWith, type SurfaceKeys, surfaceKeys } from "@teletype/surface";
 
 import { disablePush, enablePush, type PushState } from "./push.ts";
-import { type Listed, mergeSessions } from "./sessions.ts";
 import * as storage from "./storage.ts";
 
 type State =
@@ -63,6 +62,20 @@ export function agentClient(conn: Connection): Client<typeof AgentService> {
   return createClient(AgentService, conn.transport);
 }
 
+export function threadClient(conn: Connection): Client<typeof ThreadService> {
+  return createClient(ThreadService, conn.transport);
+}
+
+/**
+ * The inbox, from any node (threads are in the shared knowledge base, so every node
+ * has them), and the node it came from: thread actions and the threads' sessions go
+ * through it, since it knows where each session runs.
+ */
+export async function inboxOn(fleet: Fleet, nodeId?: string): Promise<{ inbox: Client<typeof ThreadService>; agent: Client<typeof AgentService>; via: string }> {
+  const conn = nodeId && fleet.node(nodeId) ? await fleet.connection(nodeId, { retry: true }) : await fleet.any();
+  return { inbox: threadClient(conn), agent: agentClient(conn), via: conn.node.nodeId };
+}
+
 /** The agent API on a node. */
 export async function agentOn(fleet: Fleet, nodeId: string): Promise<Client<typeof AgentService>> {
   return agentClient(await fleet.connection(nodeId, { retry: true }));
@@ -75,22 +88,6 @@ export function errorText(err: unknown): string {
 /** Whether the network refused the device: it was unpaired. */
 export function isUnpaired(err: unknown): boolean {
   return err instanceof ConnectError && err.code === Code.PermissionDenied && /pair/.test(err.rawMessage);
-}
-
-/** Every node's sessions, merged; and why the nodes that didn't answer didn't. */
-export async function listSessions(fleet: Fleet, limit = 50): Promise<{ items: Listed[]; errors: Map<string, Error> }> {
-  const { connections, errors } = await fleet.all();
-  const lists = await Promise.all(
-    connections.map(async (c) => {
-      try {
-        return { nodeId: c.node.nodeId, sessions: (await agentClient(c).listSessions({ limit })).sessions };
-      } catch (e) {
-        errors.set(c.node.nodeId, e instanceof Error ? e : new Error(String(e)));
-        return null;
-      }
-    }),
-  );
-  return { items: mergeSessions(lists.filter((l) => l !== null)), errors };
 }
 
 export function TeletypeProvider({ children }: { children: ReactNode }) {

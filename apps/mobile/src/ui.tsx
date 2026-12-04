@@ -1,55 +1,47 @@
-// Shared look: colors for light and dark, and the small components screens are built from.
+// Shared look ("Studio": white on near-black) and the small components screens are built from.
 
 import { type ReactNode, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, type TextStyle, useColorScheme, View, type ViewStyle } from "react-native";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, type TextStyle, View, type ViewStyle } from "react-native";
 import { Decision, type SessionEvent } from "@teletype/proto";
 
 import { pretty, summarize, type ToolCall, viaLabel } from "./sessions.ts";
 
 export interface Theme {
   bg: string;
+  /** Panels and cards. */
   card: string;
+  /** Raised surfaces inside a card: approval cards, selected rows. */
+  raise: string;
   text: string;
+  /** Body text a step below the foreground. */
+  mid: string;
   muted: string;
   border: string;
+  border2: string;
   accent: string;
   accentText: string;
   danger: string;
-  warn: string;
-  ok: string;
   code: string;
 }
 
-const light: Theme = {
-  bg: "#f6f6f4",
-  card: "#ffffff",
-  text: "#1b1b1a",
-  muted: "#6e6e69",
-  border: "#e2e2dd",
-  accent: "#1b1b1a",
-  accentText: "#ffffff",
-  danger: "#c4362c",
-  warn: "#b7791f",
-  ok: "#2f855a",
-  code: "#efefeb",
+const studio: Theme = {
+  bg: "#09090b",
+  card: "#0f0f12",
+  raise: "#16161a",
+  text: "#fafafa",
+  mid: "#b4b4bb",
+  muted: "#71717a",
+  border: "#1f1f24",
+  border2: "#2a2a30",
+  accent: "#fafafa",
+  accentText: "#000000",
+  danger: "#f87171",
+  code: "#09090b",
 };
 
-const dark: Theme = {
-  bg: "#111110",
-  card: "#1c1c1a",
-  text: "#ededea",
-  muted: "#9a9a94",
-  border: "#2e2e2b",
-  accent: "#ededea",
-  accentText: "#111110",
-  danger: "#f07167",
-  warn: "#f6ad55",
-  ok: "#68d391",
-  code: "#262624",
-};
-
+/** The app is dark only, like the web UI. */
 export function useTheme(): Theme {
-  return useColorScheme() === "dark" ? dark : light;
+  return studio;
 }
 
 export const mono = Platform.select({ ios: "Menlo", default: "monospace" });
@@ -61,6 +53,7 @@ export function Button({
   disabled,
   busy,
   style,
+  small,
 }: {
   title: string;
   onPress: () => void;
@@ -68,10 +61,12 @@ export function Button({
   disabled?: boolean;
   busy?: boolean;
   style?: ViewStyle;
+  small?: boolean;
 }) {
   const t = useTheme();
-  const bg = kind === "primary" ? t.accent : kind === "danger" ? t.danger : "transparent";
-  const fg = kind === "secondary" ? t.text : t.accentText;
+  const bg = kind === "primary" ? t.accent : "transparent";
+  const fg = kind === "primary" ? t.accentText : kind === "danger" ? t.danger : t.mid;
+  const border = kind === "secondary" ? t.border2 : bg;
   return (
     <Pressable
       accessibilityRole="button"
@@ -79,11 +74,12 @@ export function Button({
       disabled={disabled || busy}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: bg, borderColor: kind === "secondary" ? t.border : bg, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 },
+        small && styles.buttonSmall,
+        { backgroundColor: bg, borderColor: border, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 },
         style,
       ]}
     >
-      {busy ? <ActivityIndicator color={fg} /> : <Text style={[styles.buttonText, { color: fg }]}>{title}</Text>}
+      {busy ? <ActivityIndicator color={fg} /> : <Text style={[styles.buttonText, small && { fontSize: 13.5 }, { color: fg }]}>{title}</Text>}
     </Pressable>
   );
 }
@@ -93,9 +89,13 @@ export function Card({ children, style }: { children: ReactNode; style?: ViewSty
   return <View style={[styles.card, { backgroundColor: t.card, borderColor: t.border }, style]}>{children}</View>;
 }
 
-export function Muted({ children, style }: { children: ReactNode; style?: TextStyle }) {
+export function Muted({ children, style, numberOfLines }: { children: ReactNode; style?: TextStyle; numberOfLines?: number }) {
   const t = useTheme();
-  return <Text style={[{ color: t.muted, fontSize: 13 }, style]}>{children}</Text>;
+  return (
+    <Text style={[{ color: t.muted, fontSize: 13 }, style]} numberOfLines={numberOfLines}>
+      {children}
+    </Text>
+  );
 }
 
 export function ErrorText({ children }: { children: ReactNode }) {
@@ -105,6 +105,65 @@ export function ErrorText({ children }: { children: ReactNode }) {
 
 export function Dot({ color }: { color: string }) {
   return <View style={[styles.dot, { backgroundColor: color }]} />;
+}
+
+/** A round avatar with initials; a white dot when the agent's machine is online. */
+export function Avatar({ text, online, size = 34 }: { text: string; online?: boolean; size?: number }) {
+  const t = useTheme();
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: t.raise,
+        borderWidth: 1,
+        borderColor: t.border2,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Text style={{ color: t.mid, fontSize: Math.round(size * 0.32), fontWeight: "600" }}>{text}</Text>
+      {online ? (
+        <View
+          style={{
+            position: "absolute",
+            right: -2,
+            bottom: -2,
+            width: 10,
+            height: 10,
+            borderRadius: 5,
+            backgroundColor: t.text,
+            borderWidth: 2,
+            borderColor: t.bg,
+          }}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+/** A small state label: solid white for what needs you, outlined otherwise. */
+export function Pill({ label }: { label: string }) {
+  const t = useTheme();
+  const solid = label === "Approve" || label === "Needs you";
+  const bad = label === "Failed";
+  return (
+    <View
+      style={{
+        borderRadius: 99,
+        paddingHorizontal: 8,
+        paddingVertical: 1,
+        marginRight: 6,
+        backgroundColor: solid ? t.text : "transparent",
+        borderWidth: solid ? 0 : 1,
+        borderColor: bad ? t.danger : t.border2,
+        alignSelf: "flex-start",
+      }}
+    >
+      <Text style={{ color: solid ? t.accentText : bad ? t.danger : t.mid, fontSize: 11.5, fontWeight: "600" }}>{label}</Text>
+    </View>
+  );
 }
 
 export function Section({ title, children, right }: { title: string; children: ReactNode; right?: ReactNode }) {
@@ -121,18 +180,20 @@ export function Section({ title, children, right }: { title: string; children: R
 }
 
 /**
- * A tool call: what it runs, its input (tap to expand), its result, and, while it waits,
- * buttons to answer it.
+ * A tool call: what it runs, its input (tap to expand), its result. While it waits,
+ * it's an approval card: the exact command, then Allow once, Always, or Deny.
  */
 export function ToolCallCard({
   tool,
   pending,
   onAnswer,
+  who,
   expanded: startExpanded = false,
 }: {
   tool: ToolCall;
   pending: boolean;
   onAnswer?: (approve: boolean, always: boolean) => Promise<void>;
+  who?: string;
   expanded?: boolean;
 }) {
   const t = useTheme();
@@ -141,13 +202,6 @@ export function ToolCallCard({
   const [error, setError] = useState<string>();
   const { call, approval, result } = tool;
   const via = viaLabel(call);
-  const state = pending
-    ? { label: "waiting for you", color: t.warn }
-    : approval?.decision === Decision.DENY || (call.decision === Decision.DENY && !approval)
-      ? { label: "denied", color: t.danger }
-      : result
-        ? { label: result.isError ? "failed" : "done", color: result.isError ? t.danger : t.ok }
-        : { label: "running", color: t.muted };
 
   const answer = async (key: string, approve: boolean, always: boolean) => {
     if (!onAnswer) return;
@@ -162,33 +216,57 @@ export function ToolCallCard({
     }
   };
 
-  return (
-    <Card style={pending ? { borderColor: t.warn } : undefined}>
-      <Pressable onPress={() => setExpanded((x) => !x)}>
-        <View style={styles.row}>
-          <Text style={[styles.toolName, { color: t.text }]}>{call.tool}</Text>
-          <Text style={{ color: state.color, fontSize: 12 }}>{state.label}</Text>
-        </View>
-        {via ? <Muted>{via}</Muted> : null}
-        <Text style={[styles.code, { color: t.text, fontFamily: mono }]} numberOfLines={expanded ? undefined : 3}>
-          {expanded ? pretty(call.inputJson) : summarize(call.inputJson)}
+  if (pending) {
+    return (
+      <View style={[styles.card, { backgroundColor: t.raise, borderColor: t.border2, padding: 14 }]}>
+        <Text style={{ color: t.mid, fontSize: 13.5 }}>
+          <Text style={{ color: t.text, fontWeight: "600" }}>{via || who || "The agent"}</Text> wants to run{" "}
+          <Text style={{ color: t.text, fontWeight: "600" }}>{call.tool}</Text>
         </Text>
-        {call.text && !pending ? <Muted>{call.text}</Muted> : null}
-      </Pressable>
+        <Pressable onPress={() => setExpanded((x) => !x)}>
+          <Text style={[styles.code, { color: t.text, fontFamily: mono, backgroundColor: t.code, borderColor: t.border }]} numberOfLines={expanded ? undefined : 4}>
+            {expanded ? pretty(call.inputJson) : summarize(call.inputJson)}
+          </Text>
+        </Pressable>
+        {onAnswer ? (
+          <View style={[styles.row, { marginTop: 10, gap: 8, justifyContent: "flex-start" }]}>
+            <Button title="Allow once" small onPress={() => void answer("approve", true, false)} busy={busy === "approve"} disabled={!!busy} />
+            <Button title="Always" small kind="secondary" onPress={() => void answer("always", true, true)} busy={busy === "always"} disabled={!!busy} />
+            <View style={{ flex: 1 }} />
+            <Button title="Deny" small kind="danger" onPress={() => void answer("deny", false, false)} busy={busy === "deny"} disabled={!!busy} />
+          </View>
+        ) : null}
+        {error ? <ErrorText>{error}</ErrorText> : null}
+      </View>
+    );
+  }
+
+  const state =
+    approval?.decision === Decision.DENY || (call.decision === Decision.DENY && !approval)
+      ? { label: "denied", color: t.danger }
+      : result
+        ? { label: result.isError ? "failed" : "", color: result.isError ? t.danger : t.muted }
+        : { label: "running", color: t.muted };
+
+  return (
+    <Pressable onPress={() => setExpanded((x) => !x)} style={[styles.tool, { borderColor: t.border, backgroundColor: t.bg }]}>
+      <View style={[styles.row, { gap: 8 }]}>
+        <Text style={{ color: t.text, fontFamily: mono, fontSize: 12.5, fontWeight: "600" }}>{call.tool}</Text>
+        <Text style={{ color: t.muted, fontFamily: mono, fontSize: 12.5, flex: 1 }} numberOfLines={1}>
+          {summarize(call.inputJson)}
+        </Text>
+        {state.label ? <Text style={{ color: state.color, fontSize: 11.5 }}>{state.label}</Text> : null}
+      </View>
+      {via ? <Muted style={{ fontSize: 12 }}>{via}</Muted> : null}
+      {expanded ? (
+        <Text style={[styles.code, { color: t.mid, fontFamily: mono, backgroundColor: t.card, borderColor: t.border }]}>{pretty(call.inputJson)}</Text>
+      ) : null}
       {expanded && result ? (
-        <Text style={[styles.code, { color: result.isError ? t.danger : t.muted, fontFamily: mono, backgroundColor: t.code }]} numberOfLines={40}>
+        <Text style={[styles.code, { color: result.isError ? t.danger : t.mid, fontFamily: mono, backgroundColor: t.card, borderColor: t.border }]} numberOfLines={40}>
           {result.text}
         </Text>
       ) : null}
-      {pending && onAnswer ? (
-        <View style={[styles.row, { marginTop: 10, gap: 8 }]}>
-          <Button title="Approve" onPress={() => void answer("approve", true, false)} busy={busy === "approve"} disabled={!!busy} style={{ flex: 1 }} />
-          <Button title="Always" kind="secondary" onPress={() => void answer("always", true, true)} busy={busy === "always"} disabled={!!busy} />
-          <Button title="Deny" kind="danger" onPress={() => void answer("deny", false, false)} busy={busy === "deny"} disabled={!!busy} />
-        </View>
-      ) : null}
-      {error ? <ErrorText>{error}</ErrorText> : null}
-    </Card>
+    </Pressable>
   );
 }
 
@@ -197,16 +275,16 @@ export function EventView({ ev, kind }: { ev: SessionEvent; kind: "user" | "assi
   const t = useTheme();
   if (kind === "user") {
     return (
-      <View style={[styles.bubble, { backgroundColor: t.accent, alignSelf: "flex-end" }]}>
-        <Text style={{ color: t.accentText, fontSize: 15 }}>{ev.text}</Text>
+      <View style={[styles.bubble, { backgroundColor: t.raise, alignSelf: "flex-end" }]}>
+        <Text style={{ color: t.text, fontSize: 15 }}>{ev.text}</Text>
       </View>
     );
   }
   if (kind === "assistant") {
     return (
-      <View style={{ marginVertical: 6 }}>
+      <View style={{ marginVertical: 4 }}>
         {ev.viaSpecialist ? <Muted>{viaLabel(ev)}</Muted> : null}
-        <Text style={{ color: t.text, fontSize: 15, lineHeight: 21 }} selectable>
+        <Text style={{ color: t.mid, fontSize: 14, lineHeight: 20 }} selectable>
           {ev.text}
         </Text>
       </View>
@@ -220,7 +298,7 @@ export function EventView({ ev, kind }: { ev: SessionEvent; kind: "user" | "assi
     );
   }
   if (kind === "error") return <ErrorText>{ev.text}</ErrorText>;
-  return <Muted style={{ marginVertical: 4, textAlign: "center" }}>{ev.text}</Muted>;
+  return <Muted style={{ marginVertical: 4 }}>{ev.text}</Muted>;
 }
 
 export const styles = StyleSheet.create({
@@ -234,14 +312,15 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  buttonSmall: { minHeight: 34, paddingHorizontal: 12, borderRadius: 8 },
   buttonText: { fontSize: 15, fontWeight: "600" },
   card: { borderWidth: 1, borderRadius: 12, padding: 12, marginVertical: 5 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
+  tool: { borderWidth: 1, borderRadius: 9, paddingVertical: 8, paddingHorizontal: 10, marginVertical: 3 },
+  dot: { width: 7, height: 7, borderRadius: 4 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   sectionHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 6 },
-  sectionTitle: { fontSize: 12, fontWeight: "700", letterSpacing: 0.8, textTransform: "uppercase" },
-  toolName: { fontSize: 15, fontWeight: "600" },
-  code: { fontSize: 12.5, marginTop: 6, padding: 6, borderRadius: 6 },
+  sectionTitle: { fontSize: 12.5, fontWeight: "500" },
+  code: { fontSize: 12.5, marginTop: 8, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, overflow: "hidden" },
   bubble: { borderRadius: 14, paddingVertical: 8, paddingHorizontal: 12, marginVertical: 6, maxWidth: "85%" },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
 });

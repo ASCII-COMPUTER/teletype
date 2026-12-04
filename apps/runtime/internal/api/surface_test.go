@@ -50,7 +50,7 @@ func newSurfaceNode(t *testing.T) *surfaceNode {
 		Static: key,
 		Handler: NewSurfaceHandler(
 			&NodeService{ID: ident.ID(), Name: "box", StartedAt: time.Now()},
-			&KnowledgeService{Store: store}, nil, nil, svc,
+			&KnowledgeService{Store: store}, nil, nil, nil, svc,
 		),
 	}
 	mux := http.NewServeMux()

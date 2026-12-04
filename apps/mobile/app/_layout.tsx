@@ -11,7 +11,7 @@ import { useTheme } from "../src/ui.tsx";
 
 configureNotifications();
 
-/** Opens the session a tapped notification is about. */
+/** Opens the thread a tapped notification is about. */
 function NotificationRouter() {
   const { state } = useTeletype();
   const response = Notifications.useLastNotificationResponse();
@@ -22,7 +22,8 @@ function NotificationRouter() {
     if (handled.current === id) return;
     handled.current = id;
     const d = approvalData(response.notification.request.content.data);
-    if (d) router.push({ pathname: "/session/[id]", params: { id: d.session, node: d.node } });
+    // An approval outside a thread (an MCP client's, a CLI chat) shows at the top of the inbox.
+    if (d?.thread) router.push({ pathname: "/thread/[id]", params: { id: d.thread, node: d.node } });
   }, [response, state.phase]);
   return null;
 }
@@ -31,21 +32,22 @@ export default function Layout() {
   const t = useTheme();
   return (
     <TeletypeProvider>
-      <StatusBar style="auto" />
+      <StatusBar style="light" />
       <NotificationRouter />
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: t.bg },
           headerTintColor: t.text,
+          headerTitleStyle: { fontWeight: "600" },
           headerShadowVisible: false,
           contentStyle: { backgroundColor: t.bg },
         }}
       >
-        <Stack.Screen name="index" options={{ title: "TELETYPE" }} />
+        <Stack.Screen name="index" options={{ title: "Inbox" }} />
+        <Stack.Screen name="compose" options={{ title: "New thread", presentation: "modal" }} />
+        <Stack.Screen name="thread/[id]" options={{ title: "Thread" }} />
         <Stack.Screen name="pair" options={{ title: "Pair", headerBackVisible: false }} />
-        <Stack.Screen name="new" options={{ title: "New session", presentation: "modal" }} />
         <Stack.Screen name="settings" options={{ title: "Settings" }} />
-        <Stack.Screen name="session/[id]" options={{ title: "Session" }} />
       </Stack>
     </TeletypeProvider>
   );

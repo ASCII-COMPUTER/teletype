@@ -27,16 +27,18 @@ export interface ApprovalData {
   node: string;
   session: string;
   call: string;
+  /** The thread the session works on; empty if it isn't a thread's. */
+  thread: string;
 }
 
 export function approvalData(data: unknown): ApprovalData | null {
   const d = data as Partial<ApprovalData> | null;
   return d && d.kind === "approval" && typeof d.node === "string" && typeof d.session === "string"
-    ? { kind: "approval", node: d.node, session: d.session, call: typeof d.call === "string" ? d.call : "" }
+    ? { kind: "approval", node: d.node, session: d.session, call: typeof d.call === "string" ? d.call : "", thread: typeof d.thread === "string" ? d.thread : "" }
     : null;
 }
 
-/** Shows notifications while the app is open too (the session screen may not be). */
+/** Shows notifications while the app is open too (the thread may not be). */
 export function configureNotifications(): void {
   Notifications.setNotificationHandler({
     handleNotification: async () => ({

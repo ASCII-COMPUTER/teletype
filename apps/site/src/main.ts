@@ -86,13 +86,13 @@ if (reducedMotion || !("IntersectionObserver" in window)) {
 // classes from styles.css: p = prompt, m = muted, a = accent, w = warning.
 type Line = { cmd: string } | { out: string };
 const script: Line[] = [
-  { cmd: "teletype sessions" },
-  { out: `<span class="w">●</span> billing-migration  <span class="m">workstation · claude code</span>  <span class="w">needs approval</span>` },
-  { out: `<span class="a">●</span> e2e-suite          <span class="m">server · codex</span>             running` },
-  { out: `<span class="m">○</span> cache-headers      <span class="m">laptop · claude code</span>       done 2h ago` },
-  { cmd: `teletype ask "@ops where does the staging api run?"` },
+  { cmd: "teletype inbox" },
+  { out: `<span class="w">▲</span> 3f2a91  <span class="m">@coder · workstation</span>  billing migration   <span class="w">needs approval</span>` },
+  { out: `<span class="a">◌</span> 8c01d4  <span class="m">general · server</span>      e2e suite           working` },
+  { out: `<span class="a">●</span> 51be07  <span class="m">@ops · laptop</span>         cache headers       done 2h ago` },
+  { cmd: `teletype send --wait "@ops where does the staging api run?"` },
   { out: `<span class="a">@ops</span> On <b>server</b>, via docker compose, port 8080.` },
-  { out: `<span class="m">     workstation deployed it 3h ago (billing-migration).</span>` },
+  { out: `<span class="m">     workstation deployed it 3h ago (billing migration).</span>` },
   { cmd: "teletype peers" },
   { out: `workstation  <span class="a">online</span>  <span class="m">direct</span>` },
   { out: `server       <span class="a">online</span>  <span class="m">relay</span>` },

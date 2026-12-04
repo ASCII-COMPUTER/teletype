@@ -178,6 +178,8 @@ type StartOptions struct {
 	Delegation *Delegation
 	// Approved means the requesting user already approved this exact tool call.
 	Approved bool
+	// Thread is the inbox thread the session works on.
+	Thread string
 }
 
 // Start creates a session for a first message and sends it. "@id ..." runs it as that
@@ -195,7 +197,7 @@ func (m *Manager) Start(ctx context.Context, o StartOptions) (Info, error) {
 			id = m.route(ctx, rest, o.Origin != "")
 		}
 	}
-	in, err := m.Create(ctx, CreateOptions{Model: o.Model, WorkDir: o.WorkDir, Specialist: id, Origin: o.Origin, Delegation: o.Delegation})
+	in, err := m.Create(ctx, CreateOptions{Model: o.Model, WorkDir: o.WorkDir, Specialist: id, Origin: o.Origin, Delegation: o.Delegation, Thread: o.Thread})
 	if err != nil {
 		return Info{}, err
 	}

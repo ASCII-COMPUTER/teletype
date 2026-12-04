@@ -79,6 +79,11 @@ type Info struct {
 	Status     Status
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
+	// Thread is the inbox thread the session works on ("" for none). Its replies are
+	// recorded in the knowledge base, and any member node may follow it.
+	Thread string
+	// Activity says what a running turn is doing ("shell: pnpm test"). Live only.
+	Activity string
 }
 
 // Store persists sessions in SQLite.
@@ -109,7 +114,7 @@ func OpenStore(path string) (*Store, error) {
 
 // migrate brings databases created by older versions up to the current schema.
 func migrate(db *sql.DB) error {
-	for _, col := range []string{"specialist", "origin", "delegation", "harness_session"} {
+	for _, col := range []string{"specialist", "origin", "delegation", "harness_session", "thread"} {
 		var n int
 		if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('sessions') WHERE name = ?`, col).Scan(&n); err != nil {
 			return err
@@ -123,7 +128,7 @@ func migrate(db *sql.DB) error {
 	return nil
 }
 
-const infoColumns = `id, title, model, workdir, status, created_at, updated_at, specialist, origin, delegation`
+const infoColumns = `id, title, model, workdir, status, created_at, updated_at, specialist, origin, delegation, thread`
 
 func (s *Store) Close() error { return s.db.Close() }
 
@@ -137,8 +142,8 @@ func (s *Store) create(ctx context.Context, in Info) error {
 		deleg = string(b)
 	}
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO sessions (`+infoColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		in.ID, in.Title, in.Model, in.WorkDir, string(in.Status), in.CreatedAt.UnixMilli(), in.UpdatedAt.UnixMilli(), in.Specialist, in.Origin, deleg)
+		`INSERT INTO sessions (`+infoColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		in.ID, in.Title, in.Model, in.WorkDir, string(in.Status), in.CreatedAt.UnixMilli(), in.UpdatedAt.UnixMilli(), in.Specialist, in.Origin, deleg, in.Thread)
 	return err
 }
 
@@ -172,7 +177,7 @@ func scanInfo(row interface{ Scan(...any) error }) (Info, error) {
 	var status string
 	var created, updated int64
 	var deleg string
-	if err := row.Scan(&in.ID, &in.Title, &in.Model, &in.WorkDir, &status, &created, &updated, &in.Specialist, &in.Origin, &deleg); err != nil {
+	if err := row.Scan(&in.ID, &in.Title, &in.Model, &in.WorkDir, &status, &created, &updated, &in.Specialist, &in.Origin, &deleg, &in.Thread); err != nil {
 		return in, err
 	}
 	if deleg != "" {
@@ -217,6 +222,22 @@ func (s *Store) list(ctx context.Context, origin string, limit int) ([]Info, err
 		out = append(out, in)
 	}
 	return out, rows.Err()
+}
+
+// byIDs returns the sessions with these IDs that exist here.
+func (s *Store) byIDs(ctx context.Context, ids []string) ([]Info, error) {
+	var out []Info
+	for _, id := range ids {
+		in, err := s.get(ctx, id)
+		if errors.Is(err, ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, in)
+	}
+	return out, nil
 }
 
 // unfinished returns sessions left running or waiting (e.g. by a crash).

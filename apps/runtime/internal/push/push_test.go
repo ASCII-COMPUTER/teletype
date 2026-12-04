@@ -218,7 +218,7 @@ func TestApprovals(t *testing.T) {
 	// A delegated session's call shows in the session that delegated it, which
 	// notifies; the delegated one doesn't.
 	hook(agent.Info{ID: "child", Delegation: &agent.Delegation{ParentSession: "s1"}}, agent.Event{CallID: "c1", Tool: "shell"})
-	hook(agent.Info{ID: "s1", Specialist: "ops"}, agent.Event{CallID: "child/c1", Tool: "shell", Via: &agent.Via{Session: "child", Specialist: "gpu", Node: "server"}})
+	hook(agent.Info{ID: "s1", Specialist: "ops", Thread: "t1"}, agent.Event{CallID: "child/c1", Tool: "shell", Via: &agent.Via{Session: "child", Specialist: "gpu", Node: "server"}})
 	select {
 	case <-expo.hits:
 	case <-time.After(5 * time.Second):
@@ -237,7 +237,7 @@ func TestApprovals(t *testing.T) {
 	if m.Title != "Approval needed" || m.Body != "@gpu wants to use shell on server" || m.ChannelID != "approvals" {
 		t.Fatalf("message = %+v", m)
 	}
-	if m.Data["kind"] != "approval" || m.Data["node"] != "node-1" || m.Data["session"] != "s1" || m.Data["call"] != "child/c1" {
+	if m.Data["kind"] != "approval" || m.Data["node"] != "node-1" || m.Data["session"] != "s1" || m.Data["call"] != "child/c1" || m.Data["thread"] != "t1" {
 		t.Fatalf("data = %v", m.Data)
 	}
 }

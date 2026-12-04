@@ -501,40 +501,6 @@ func runChat(ctx context.Context, args []string) error {
 	}
 }
 
-func runAsk(ctx context.Context, args []string) error {
-	fs := flag.NewFlagSet("ask", flag.ExitOnError)
-	model := fs.String("model", "", "model as provider:model (default: the specialist's or node's)")
-	_ = fs.Parse(args)
-	prompt := strings.TrimSpace(strings.Join(fs.Args(), " "))
-	if prompt == "" {
-		return errors.New(`usage: teletype ask [@specialist] "question"`)
-	}
-	_, err := newChatUI().start(ctx, prompt, *model)
-	return err
-}
-
-func runSessions(ctx context.Context) error {
-	res, err := agentClient().ListSessions(ctx, connect.NewRequest(&teletypev1.ListSessionsRequest{Limit: 30}))
-	if err != nil {
-		return err
-	}
-	if len(res.Msg.GetSessions()) == 0 {
-		fmt.Println("No sessions yet. Start one with `teletype chat`.")
-		return nil
-	}
-	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "ID\tSTATUS\tAGENT\tNODE\tMODEL\tTITLE")
-	for _, s := range res.Msg.GetSessions() {
-		status := strings.ToLower(strings.TrimPrefix(s.GetStatus().String(), "SESSION_STATUS_"))
-		who := "-"
-		if s.GetSpecialist() != "" {
-			who = "@" + s.GetSpecialist()
-		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", s.GetId(), status, who, cmp.Or(s.GetNodeName(), "-"), s.GetModel(), s.GetTitle())
-	}
-	return tw.Flush()
-}
-
 // runHarnesses shows whether each external harness is installed and signed in here.
 func runHarnesses(ctx context.Context) error {
 	res, err := agentClient().ListHarnesses(ctx, connect.NewRequest(&teletypev1.ListHarnessesRequest{}))

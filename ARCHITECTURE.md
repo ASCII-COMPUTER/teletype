@@ -16,6 +16,7 @@ CLI) can drive any node.
 | **Surface** | A client (web, desktop, mobile, CLI) that connects to a node. Surfaces aren't part of the network; they're windows. Unlimited and free. |
 | **Specialist** | A permanent, named agent definition, e.g. *Coding* or *Net Admin*: instructions, harness and model, tools, policy, and which parts of the knowledge base it can read and write. Specialists are stored in the knowledge base, so they exist on every node. |
 | **Session** | A specialist running on a particular node. |
+| **Thread** | A piece of work you send to an agent, like an email: it lives in the KB, its work runs in sessions, and the agent's reply comes back to your inbox. |
 | **Harness** | The engine that runs a session: TELETYPE's own `native` loop, or an external one (`claude-code`, `codex`). |
 | **Knowledge base (KB)** | Signed, replicated, local-first store of facts, procedures, specialists and memory, shared by every node. |
 | **Network** | The set of nodes you've paired. Identity comes from keypairs, not accounts. Single-user by design. |
@@ -289,11 +290,12 @@ and React Native can't), and they aren't members, so they talk to a node over th
 
 `apps/mobile` is an Expo (React Native) app on `@teletype/surface`. It pairs from the QR
 code (or a pasted code), keeps its key seed and the member list in the platform keystore,
-and follows the whole network: sessions from every member, merged (a node lists the
-sessions it started elsewhere too; the running node's copy wins and calls go to it), with
-the tool calls waiting for approval on top. A session view streams `Watch`, answers
-approvals (once, always for the session, or deny) and sends messages. Tapping a push
-notification opens its session. Links are dropped when the app goes to the background
+and follows the whole network. It opens on the inbox (§6.5): threads in boxes, Needs you
+first, with the tool calls waiting for approval answerable from the list, a thread view
+and compose. Approvals outside threads (an MCP client's session, a CLI chat) on the node
+it talks to show at the top of *Needs you*. A thread view streams its session's `Watch`,
+answers approvals (once, always, or deny) and sends replies. Tapping a push notification
+opens its thread. Links are dropped when the app goes to the background
 and reconnected when it returns. The app needs a development or EAS build (not Expo Go)
 for push; `EAS_PROJECT_ID` sets the project its tokens belong to.
 
@@ -379,7 +381,7 @@ once per turn and talks JSON lines with it over stdin and stdout:
   the harness asks about, `tool_use` for one it ran without asking, `tool_result`, and
   finally `result` or `error`.
 - **Sign-in checks** are one `status` line each way. `ListHarnesses` (`teletype
-  harnesses`, the web UI's Node tab) runs them, in parallel, and reuses answers for a
+  harnesses`, the web UI's *Machines* page) runs them, in parallel, and reuses answers for a
   minute. Nothing is sent to a model.
 
 Each harness is the user's own CLI, wrapped:
@@ -471,9 +473,9 @@ Each harness is the user's own CLI, wrapped:
     ones, including text and thinking deltas, which aren't stored.
   - A turn interrupted by a restart is closed with an error event. Its dangling tool calls
     are answered when the next turn starts.
-- **Surfaces:** `teletype chat`, `teletype ask` and `teletype sessions` in the CLI, and the
-  Chat tab in the web UI. Both show tool calls inline, with Allow / Always / Deny for calls
-  that need approval.
+- **Surfaces:** `teletype chat` in the CLI, which shows tool calls inline with Allow /
+  Always / Deny. The web, desktop and phone apps follow sessions through their threads
+  (§6.5); approvals in sessions that aren't a thread's show under *Needs you*.
 
 ### 6.2 Specialists
 
@@ -626,6 +628,61 @@ so a node that never did the job can follow how another node did it.
     runtime's own kinds (`agent.`, `network.`, `node.`, `specialist.`) unless asked, so
     the audit log of a deployment doesn't bury the facts recorded about it.
 
+### 6.5 The inbox
+
+You send work and move on; the work comes back to you. Each piece of work is a
+**thread**, addressed like an email to a specialist, a machine, or neither (the general
+agent on the node you're connected to). The design, with the board and secrets still to
+come, is in [docs/design/inbox-board-secrets.md](docs/design/inbox-board-secrets.md).
+
+- **Mail in the KB, work in sessions.** A thread is four entry kinds, so every node and
+  surface sees the same inbox, offline too:
+  - `thread.open`: id, subject, `to` (specialist and/or node), folder, model, and where it
+    was sent from;
+  - `thread.message`: the user's messages and the agents' replies (body, one-line
+    summary, outcome, and the session, node and specialist behind a reply);
+  - `thread.assign`: a session taking the thread on (`send` or `forward`);
+  - `thread.state`: read-through and done-through HLCs, and pinned. Last writer wins.
+
+  The work log (tool calls, results, thinking) stays in the session on the node that ran
+  it, fetched live when a thread is opened.
+- **Replies.** A session knows its thread. When a turn ends, the node that ran it
+  appends the agent's reply (or the failure, or "cancelled"), so the reply lands even if
+  the node it was sent from is asleep. The prompt asks the agent to end with a
+  `Summary:` line; that line (or else the reply's first sentence) is what the inbox
+  shows.
+- **Boxes** follow from state, never filed by hand: **Needs you** (a tool call waits for
+  approval, or the last turn failed), **Working** (running; the line shows what it's
+  doing, e.g. `shell: pnpm test`), **Inbox** (replied, not done; unread if a reply is
+  newer than read-through) and **Done** (done-through covers the latest message; a new
+  message reopens it).
+- **ThreadService** (local API and surface links): `ListThreads` (with box counts),
+  `GetThread`, `SendThread`, `ReplyThread`, `ForwardThread`, `SetThreadState`.
+  - Send writes the open and the message, then starts the session: on the addressed node
+    over the peer link, or wherever the specialist can run (the usual placement). If no
+    node can take it, the failure is written as the reply and the thread needs you.
+  - Reply continues the thread's session, so the agent keeps its context. While the agent
+    works, replies are refused (stop it, or wait).
+  - Forward starts a session for another agent with the thread's messages as data and
+    the user's note.
+  - Live state comes from the sessions' nodes (one `ListSessions{ids}` per node, briefly);
+    a node that doesn't answer gives the last known state. Remote thread sessions are
+    kept as remote references, so the usual proxies (`Watch`, `Respond`, `Cancel`) work
+    from any node.
+- **Access.** Over the peer link, a node may follow and drive the sessions it started
+  *and* any session working on a thread: threads are shared by the whole network.
+- **Surfaces.**
+  - Web and desktop: white on black. A sidebar (New thread; the boxes with counts; the
+    agents, each a shortcut to a new thread to it; Machines and Runbooks), a thread list
+    with search, and the open thread: messages, a bar of steps before each reply that opens
+    the work log, approval cards, and a reply dock. Compose suggests specialists and
+    machines. *Agents* edits specialists; *Machines* is the node, the network, devices,
+    harnesses and the KB. Keys: `c` new thread, `j`/`k` move, `r` reply, `f` forward,
+    `e` done, `/` search. `#inbox/<id>` links to a thread.
+  - Mobile: the same boxes as pills, opening on Needs you while anything needs you, with
+    approvals answerable from the list.
+  - CLI: `teletype inbox|send|open|reply|forward|done`; `teletype chat` for a direct chat.
+
 ## 7. Hosted service (Cloudflare)
 
 | Part | Built on |
@@ -773,6 +830,10 @@ and which member uploaded each. It doesn't learn their contents.
 7. **Distribution:**
    - ✅ Part 1: the website (`apps/site`), CI, release archives and unsigned desktop installers, install scripts, `teletype service`, `teletype update` and auto-update.
    - Part 2: code signing (Windows, macOS), and the phone apps in the App Store and Play Store.
+8. **The inbox:**
+   - ✅ Part 1: threads in the KB, replies with summaries, the inbox on web, desktop, mobile and the CLI.
+   - Part 2: the board (unaddressed work, and a dispatcher that picks the best free agent).
+   - Part 3: secrets (a vault sealed to chosen nodes, used through injection behind a gate).
 
 ✅ **First end-to-end demo:** a node that just joined the network can correctly answer "how is
 project X deployed?" using knowledge another node recorded while deploying it.

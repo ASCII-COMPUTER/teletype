@@ -1,45 +1,7 @@
-// Session logic with no React Native in it, so it runs under node --test: merging the
-// session lists of several nodes, finding tool calls that wait for approval, and
-// folding events into a timeline.
+// Session logic with no React Native in it, so it runs under node --test: finding tool
+// calls that wait for approval, and folding a session's events into a timeline.
 
-import { Decision, EventKind, type Session, type SessionEvent, SessionStatus } from "@teletype/proto";
-
-/** A session, and the node to call about it. */
-export interface Listed {
-  session: Session;
-  /** The node to send its RPCs to: the one running it when we can reach it. */
-  via: string;
-}
-
-function millis(s: Session): number {
-  const t = s.updatedAt ?? s.createdAt;
-  return t ? Number(t.seconds) * 1000 + Math.floor(t.nanos / 1e6) : 0;
-}
-
-/**
- * Merges the session lists of several nodes. A node lists its own sessions and the
- * ones it started elsewhere, so a session can show up twice; the running node's
- * copy wins, and calls go to it if it answered.
- */
-export function mergeSessions(lists: { nodeId: string; sessions: Session[] }[]): Listed[] {
-  const answered = new Set(lists.map((l) => l.nodeId));
-  const best = new Map<string, { s: Session; from: string; own: boolean }>();
-  for (const { nodeId, sessions } of lists) {
-    for (const s of sessions) {
-      const own = s.nodeId === nodeId;
-      const prev = best.get(s.id);
-      if (!prev || (own && !prev.own) || (own === prev.own && millis(s) > millis(prev.s))) best.set(s.id, { s, from: nodeId, own });
-    }
-  }
-  return [...best.values()]
-    .map(({ s, from, own }) => ({ session: s, via: own || !answered.has(s.nodeId) ? from : s.nodeId }))
-    .sort((a, b) => millis(b.session) - millis(a.session));
-}
-
-/** Whether a session is waiting for the user. */
-export function isWaiting(s: Session): boolean {
-  return s.status === SessionStatus.WAITING;
-}
+import { Decision, EventKind, type SessionEvent } from "@teletype/proto";
 
 /**
  * The tool calls in a session's history that still wait for approval: asked in the
@@ -118,33 +80,8 @@ export function pretty(input: string): string {
   }
 }
 
-export function statusLabel(s: SessionStatus | undefined): string {
-  switch (s) {
-    case SessionStatus.RUNNING:
-      return "working";
-    case SessionStatus.WAITING:
-      return "needs approval";
-    default:
-      return "idle";
-  }
-}
-
 /** "@gpu on server" for an event mirrored from a delegated session. */
 export function viaLabel(ev: SessionEvent): string {
   if (!ev.viaSpecialist) return "";
   return ev.viaNode ? `@${ev.viaSpecialist} on ${ev.viaNode}` : `@${ev.viaSpecialist}`;
-}
-
-/** Who a session runs as. */
-export function who(s: Session): string {
-  return s.specialist ? `@${s.specialist}` : "agent";
-}
-
-/** "now", "5m", "3h", "2d". */
-export function ago(s: Session, now = Date.now()): string {
-  const secs = Math.max(0, Math.round((now - millis(s)) / 1000));
-  if (secs < 60) return "now";
-  if (secs < 3600) return `${Math.floor(secs / 60)}m`;
-  if (secs < 86400) return `${Math.floor(secs / 3600)}h`;
-  return `${Math.floor(secs / 86400)}d`;
 }

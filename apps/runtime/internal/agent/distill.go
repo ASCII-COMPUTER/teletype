@@ -244,6 +244,7 @@ func (m *Manager) DistillRunbook(ctx context.Context, id string) (*runbook.Entry
 
 // afterTurn distills a runbook in the background when a turn changed something.
 func (m *Manager) afterTurn(s *session) {
+	m.recordReply(s)
 	s.mu.Lock()
 	changed, ok := s.changed, s.lastKind == EventDone && s.lastText != "cancelled"
 	s.changed = false

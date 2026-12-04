@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/ascii-computer/teletype/apps/runtime/internal/specialist"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/thread"
 )
 
 // systemPrompt is the native harness's instructions. It must stay byte-stable within a
@@ -54,6 +55,9 @@ Work carefully: inspect before you change, prefer small reversible steps, and ve
 	}
 
 	writeMemory(&b, memory)
+	if in.Thread != "" {
+		b.WriteString("\n\n" + thread.SummaryInstruction)
+	}
 	return b.String()
 }
 

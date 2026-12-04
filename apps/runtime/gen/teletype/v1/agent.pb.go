@@ -234,7 +234,11 @@ type Session struct {
 	// The node that started it, when that was another node.
 	OriginNode string `protobuf:"bytes,11,opt,name=origin_node,json=originNode,proto3" json:"origin_node,omitempty"`
 	// Set when another session delegated this one.
-	Delegation    *Delegation `protobuf:"bytes,12,opt,name=delegation,proto3" json:"delegation,omitempty"`
+	Delegation *Delegation `protobuf:"bytes,12,opt,name=delegation,proto3" json:"delegation,omitempty"`
+	// The inbox thread the session works on, if any.
+	ThreadId string `protobuf:"bytes,13,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	// What a running turn is doing, e.g. "shell: pnpm test". Empty when idle.
+	Activity      string `protobuf:"bytes,14,opt,name=activity,proto3" json:"activity,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -351,6 +355,20 @@ func (x *Session) GetDelegation() *Delegation {
 		return x.Delegation
 	}
 	return nil
+}
+
+func (x *Session) GetThreadId() string {
+	if x != nil {
+		return x.ThreadId
+	}
+	return ""
+}
+
+func (x *Session) GetActivity() string {
+	if x != nil {
+		return x.Activity
+	}
+	return ""
 }
 
 // Delegation marks a session started by another session's delegate tool. It runs with
@@ -1062,7 +1080,9 @@ type StartSessionRequest struct {
 	ToolInputJson string      `protobuf:"bytes,6,opt,name=tool_input_json,json=toolInputJson,proto3" json:"tool_input_json,omitempty"`
 	Delegation    *Delegation `protobuf:"bytes,7,opt,name=delegation,proto3" json:"delegation,omitempty"`
 	// The requesting user already approved this exact tool call.
-	Approved      bool `protobuf:"varint,8,opt,name=approved,proto3" json:"approved,omitempty"`
+	Approved bool `protobuf:"varint,8,opt,name=approved,proto3" json:"approved,omitempty"`
+	// The inbox thread the session works on.
+	ThreadId      string `protobuf:"bytes,9,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1153,6 +1173,13 @@ func (x *StartSessionRequest) GetApproved() bool {
 	return false
 }
 
+func (x *StartSessionRequest) GetThreadId() string {
+	if x != nil {
+		return x.ThreadId
+	}
+	return ""
+}
+
 type StartSessionResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Session       *Session               `protobuf:"bytes,1,opt,name=session,proto3" json:"session,omitempty"`
@@ -1198,8 +1225,10 @@ func (x *StartSessionResponse) GetSession() *Session {
 }
 
 type ListSessionsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Limit         uint32                 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Limit uint32                 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
+	// Only these sessions (those that exist here and the caller may see).
+	Ids           []string `protobuf:"bytes,2,rep,name=ids,proto3" json:"ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1239,6 +1268,13 @@ func (x *ListSessionsRequest) GetLimit() uint32 {
 		return x.Limit
 	}
 	return 0
+}
+
+func (x *ListSessionsRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
 }
 
 type ListSessionsResponse struct {
@@ -2888,7 +2924,7 @@ var File_teletype_v1_agent_proto protoreflect.FileDescriptor
 
 const file_teletype_v1_agent_proto_rawDesc = "" +
 	"\n" +
-	"\x17teletype/v1/agent.proto\x12\vteletype.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb9\x03\n" +
+	"\x17teletype/v1/agent.proto\x12\vteletype.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf2\x03\n" +
 	"\aSession\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x14\n" +
@@ -2909,7 +2945,9 @@ const file_teletype_v1_agent_proto_rawDesc = "" +
 	"originNode\x127\n" +
 	"\n" +
 	"delegation\x18\f \x01(\v2\x17.teletype.v1.DelegationR\n" +
-	"delegation\"\xe4\x01\n" +
+	"delegation\x12\x1b\n" +
+	"\tthread_id\x18\r \x01(\tR\bthreadId\x12\x1a\n" +
+	"\bactivity\x18\x0e \x01(\tR\bactivity\"\xe4\x01\n" +
 	"\n" +
 	"Delegation\x12%\n" +
 	"\x0eparent_session\x18\x01 \x01(\tR\rparentSession\x12\x1f\n" +
@@ -2965,7 +3003,7 @@ const file_teletype_v1_agent_proto_rawDesc = "" +
 	"specialist\x18\x04 \x01(\tR\n" +
 	"specialist\"G\n" +
 	"\x15CreateSessionResponse\x12.\n" +
-	"\asession\x18\x01 \x01(\v2\x14.teletype.v1.SessionR\asession\"\x8a\x02\n" +
+	"\asession\x18\x01 \x01(\v2\x14.teletype.v1.SessionR\asession\"\xa7\x02\n" +
 	"\x13StartSessionRequest\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x14\n" +
 	"\x05model\x18\x02 \x01(\tR\x05model\x12\x18\n" +
@@ -2978,11 +3016,13 @@ const file_teletype_v1_agent_proto_rawDesc = "" +
 	"\n" +
 	"delegation\x18\a \x01(\v2\x17.teletype.v1.DelegationR\n" +
 	"delegation\x12\x1a\n" +
-	"\bapproved\x18\b \x01(\bR\bapproved\"F\n" +
+	"\bapproved\x18\b \x01(\bR\bapproved\x12\x1b\n" +
+	"\tthread_id\x18\t \x01(\tR\bthreadId\"F\n" +
 	"\x14StartSessionResponse\x12.\n" +
-	"\asession\x18\x01 \x01(\v2\x14.teletype.v1.SessionR\asession\"+\n" +
+	"\asession\x18\x01 \x01(\v2\x14.teletype.v1.SessionR\asession\"=\n" +
 	"\x13ListSessionsRequest\x12\x14\n" +
-	"\x05limit\x18\x01 \x01(\rR\x05limit\"H\n" +
+	"\x05limit\x18\x01 \x01(\rR\x05limit\x12\x10\n" +
+	"\x03ids\x18\x02 \x03(\tR\x03ids\"H\n" +
 	"\x14ListSessionsResponse\x120\n" +
 	"\bsessions\x18\x01 \x03(\v2\x14.teletype.v1.SessionR\bsessions\"#\n" +
 	"\x11GetSessionRequest\x12\x0e\n" +

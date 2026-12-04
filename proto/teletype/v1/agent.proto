@@ -92,6 +92,10 @@ message Session {
   string origin_node = 11;
   // Set when another session delegated this one.
   Delegation delegation = 12;
+  // The inbox thread the session works on, if any.
+  string thread_id = 13;
+  // What a running turn is doing, e.g. "shell: pnpm test". Empty when idle.
+  string activity = 14;
 }
 
 // Delegation marks a session started by another session's delegate tool. It runs with
@@ -231,6 +235,8 @@ message StartSessionRequest {
   Delegation delegation = 7;
   // The requesting user already approved this exact tool call.
   bool approved = 8;
+  // The inbox thread the session works on.
+  string thread_id = 9;
 }
 
 message StartSessionResponse {
@@ -239,6 +245,8 @@ message StartSessionResponse {
 
 message ListSessionsRequest {
   uint32 limit = 1;
+  // Only these sessions (those that exist here and the caller may see).
+  repeated string ids = 2;
 }
 
 message ListSessionsResponse {

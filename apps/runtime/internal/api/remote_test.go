@@ -58,6 +58,7 @@ type meshNode struct {
 	peers  *peer.Manager
 	agents *agent.Manager
 	api    teletypev1connect.AgentServiceClient
+	inbox  teletypev1connect.ThreadServiceClient
 	// url is the node's local API (with the MCP bridge at MCPPath).
 	url string
 }
@@ -143,7 +144,9 @@ func startMeshNodeWith(t *testing.T, o meshOpts) *meshNode {
 	done := make(chan struct{})
 	go func() { _ = peers.Run(ctx); close(done) }()
 
-	mux.Handle(teletypev1connect.NewAgentServiceHandler(&AgentService{Agents: agents, Self: ident.ID(), SelfName: name, Peers: peers}))
+	agentSvc := &AgentService{Agents: agents, Self: ident.ID(), SelfName: name, Peers: peers}
+	mux.Handle(teletypev1connect.NewAgentServiceHandler(agentSvc))
+	mux.Handle(teletypev1connect.NewThreadServiceHandler(&ThreadService{Agents: agentSvc, KB: store, OnAppend: peers.NotifyPeers}))
 	mux.Handle(MCPPath, NewMCP(agents))
 	t.Cleanup(func() {
 		srv.Close()
@@ -153,7 +156,7 @@ func startMeshNodeWith(t *testing.T, o meshOpts) *meshNode {
 		sessions.Close()
 		store.Close()
 	})
-	return &meshNode{id: ident.ID(), kb: store, peers: peers, agents: agents, api: teletypev1connect.NewAgentServiceClient(srv.Client(), srv.URL), url: srv.URL}
+	return &meshNode{id: ident.ID(), kb: store, peers: peers, agents: agents, api: teletypev1connect.NewAgentServiceClient(srv.Client(), srv.URL), inbox: teletypev1connect.NewThreadServiceClient(srv.Client(), srv.URL), url: srv.URL}
 }
 
 func waitUntil(t *testing.T, what string, cond func() bool) {

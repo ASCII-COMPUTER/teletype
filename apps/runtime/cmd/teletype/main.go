@@ -36,12 +36,16 @@ import (
 const usage = `teletype: an AI agent that runs on all your machines.
 
 Usage:
+  teletype inbox [--all | --box inbox|needs|working|done]          your threads with agents, newest first
+  teletype send [--to NODE] [--wait] [@SPECIALIST] "MESSAGE"       send work to an agent; the reply lands in the inbox
+  teletype open THREAD                                             read a thread (marks it read)
+  teletype reply [--wait] THREAD "MESSAGE"                         continue a thread
+  teletype forward [--to NODE] THREAD [@SPECIALIST] ["NOTE"]       hand a thread to another agent
+  teletype done [--undo] THREAD...                                 mark threads done
   teletype daemon [--data-dir DIR] [--listen ADDR] [--peer-listen ADDR] [--name NAME] [--log-file PATH]
                                                                    run this node
   teletype chat [@SPECIALIST] [--model PROVIDER:MODEL] [--session ID]
-                                                                   chat with the agent on this node
-  teletype ask [--model PROVIDER:MODEL] "[@SPECIALIST] QUESTION"   one-shot question
-  teletype sessions                                                list recent agent sessions
+                                                                   chat with the agent on this node, outside the inbox
   teletype harnesses                                               Claude Code and Codex: installed and signed in?
   teletype specialist ls|show|put|rm|memory                        manage specialists (permanent agents)
   teletype runbook ls|show|distill|rm                              runbooks distilled from sessions
@@ -81,18 +85,26 @@ func main() {
 
 	var err error
 	switch cmd, args := os.Args[1], os.Args[2:]; cmd {
+	case "inbox":
+		err = runInbox(ctx, args)
+	case "send":
+		err = runSend(ctx, args)
+	case "open":
+		err = runOpen(ctx, args)
+	case "reply":
+		err = runReply(ctx, args)
+	case "forward":
+		err = runForward(ctx, args)
+	case "done":
+		err = runDone(ctx, args)
 	case "chat":
 		err = runChat(ctx, args)
-	case "ask":
-		err = runAsk(ctx, args)
 	case "specialist", "specialists":
 		err = runSpecialist(ctx, args)
 	case "runbook", "runbooks":
 		err = runRunbook(ctx, args)
 	case "mcp":
 		err = runMCP(ctx, args)
-	case "sessions":
-		err = runSessions(ctx)
 	case "harnesses":
 		err = runHarnesses(ctx)
 	case "daemon":

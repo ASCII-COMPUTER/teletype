@@ -14,6 +14,7 @@ import (
 	"github.com/ascii-computer/teletype/apps/runtime/internal/harness"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/llm"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/policy"
+	"github.com/ascii-computer/teletype/apps/runtime/internal/thread"
 	"github.com/ascii-computer/teletype/apps/runtime/internal/tools"
 )
 
@@ -350,6 +351,9 @@ func (s *session) harnessPrompt(rt *turnSetup, bridged bool) string {
 			from = "@" + d.ParentSpecialist
 		}
 		fmt.Fprintf(&b, "\n\nThis session was delegated to you by %s. Its request is the user's message; your final answer goes back to it. You run with its permissions, so some tools may be unavailable or need approval.", from)
+	}
+	if s.info.Thread != "" {
+		b.WriteString("\n\n" + thread.SummaryInstruction)
 	}
 	if bridged {
 		s.mu.Lock()

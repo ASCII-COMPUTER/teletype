@@ -1,6 +1,6 @@
 import { createClient, type Transport } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
-import { AgentService, KnowledgeService, NetworkService, NodeService, SurfaceService } from "@teletype/proto";
+import { AgentService, KnowledgeService, NetworkService, NodeService, SurfaceService, ThreadService } from "@teletype/proto";
 
 // Served by the runtime itself (or proxied to it by Vite in dev), the UI calls the API
 // same-origin. As a surface (the desktop app) it calls a node over the surface link
@@ -21,6 +21,7 @@ export const kbClient = createClient(KnowledgeService, transport);
 export const networkClient = createClient(NetworkService, transport);
 export const agentClient = createClient(AgentService, transport);
 export const surfaceClient = createClient(SurfaceService, transport);
+export const threadClient = createClient(ThreadService, transport);
 
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();

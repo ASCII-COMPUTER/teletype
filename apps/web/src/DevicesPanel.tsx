@@ -110,7 +110,7 @@ export function DevicesPanel() {
       {!devices ? (
         <p className="muted">—</p>
       ) : devices.length === 0 ? (
-        <p className="muted">No devices paired. Pair your phone to follow sessions and approve tool calls from it.</p>
+        <p className="muted">No devices paired. Pair your phone to send work, follow threads and approve tool calls from it.</p>
       ) : (
         <ul className="members">
           {devices.map((d) => (

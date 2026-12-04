@@ -37,6 +37,7 @@ func startNode(t *testing.T, seed byte) testNode {
 		nil,
 		nil,
 		nil,
+		nil,
 	)
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)

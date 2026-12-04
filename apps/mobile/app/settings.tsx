@@ -80,7 +80,7 @@ export default function Settings() {
       <Section title="Nodes" right={<Button title={checking ? "Checking…" : "Check"} kind="secondary" onPress={() => void check()} disabled={checking} />}>
         {fleet.nodes.map((n) => {
           const s = fleet.state(n.nodeId);
-          const color = s.state === "connected" ? t.ok : s.state === "offline" ? t.danger : s.state === "connecting" ? t.warn : t.muted;
+          const color = s.state === "connected" ? t.text : s.state === "offline" ? t.danger : t.muted;
           const detail =
             s.state === "connected"
               ? s.conn.route.kind === "direct"

@@ -77,8 +77,8 @@
             </div>
             <pre class="term-body" id="term" aria-hidden="true"></pre>
             <noscript>
-              <pre class="term-body">$ teletype sessions
-● billing-migration  workstation  claude code  needs approval</pre>
+              <pre class="term-body">$ teletype inbox
+▲ 3f2a91  @coder · workstation  billing migration  needs approval</pre>
             </noscript>
           </div>
         </div>
@@ -119,8 +119,8 @@
               <div class="tl-card">
                 <p class="where"><span class="chip">workstation</span></p>
                 <h3>Start the big job where the repo lives</h3>
-                <p>Kick off a Claude Code session to move billing onto the new API. It runs on your Claude subscription, on the machine with the code and the database.</p>
-                <pre><code>teletype chat --model claude-code</code></pre>
+                <p>Send a Claude Code agent to move billing onto the new API. It runs on your Claude subscription, on the machine with the code and the database.</p>
+                <pre><code>teletype send --model claude-code "move billing onto the v2 API"</code></pre>
               </div>
             </li>
             <li class="reveal">
@@ -140,8 +140,8 @@
               <div class="tl-card">
                 <p class="where"><span class="chip">laptop</span></p>
                 <h3>Pick it up somewhere else</h3>
-                <p>From the café, open the session in the web UI or desktop app and read along. Ask your ops specialist where staging runs; it answers from what the network already knows.</p>
-                <pre><code>teletype ask "@ops where does the staging api run?"</code></pre>
+                <p>From the café, open the thread in the web UI or desktop app and read along. Ask your ops specialist where staging runs; it answers from what the network already knows.</p>
+                <pre><code>teletype send --wait "@ops where does the staging api run?"</code></pre>
               </div>
             </li>
             <li class="reveal">
@@ -328,12 +328,12 @@
             <div class="surface reveal">
               <p class="s-tag">CLI</p>
               <h3>Terminal</h3>
-              <p>Chat, ask, list sessions, manage specialists and the network. Scriptable, and fast over SSH.</p>
+              <p>Send work, check the inbox, chat, manage specialists and the network. Scriptable, and fast over SSH.</p>
             </div>
             <div class="surface reveal">
               <p class="s-tag">Web</p>
               <h3>Built into every node</h3>
-              <p>Sessions, chat, knowledge base, specialists and network settings, served by the runtime itself.</p>
+              <p>The inbox, agents, machines and runbooks, served by the runtime itself.</p>
             </div>
             <div class="surface reveal">
               <p class="s-tag">Desktop</p>
@@ -343,7 +343,7 @@
             <div class="surface reveal">
               <p class="s-tag">Phone</p>
               <h3>iOS &amp; Android</h3>
-              <p>Pair by QR code, follow sessions as they run, and approve tool calls from push notifications.</p>
+              <p>Pair by QR code, send work, follow threads as they run, and approve tool calls from push notifications.</p>
             </div>
           </div>
         </div>

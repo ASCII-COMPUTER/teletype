@@ -1,0 +1,181 @@
+syntax = "proto3";
+
+package teletype.v1;
+
+import "google/protobuf/timestamp.proto";
+import "teletype/v1/agent.proto";
+
+option go_package = "github.com/ascii-computer/teletype/apps/runtime/gen/teletype/v1;teletypev1";
+
+// ThreadService is the inbox. Work is addressed to an agent as a thread; the agent's
+// replies come back to it. Threads live in the shared knowledge base, so every node
+// and surface sees the same inbox. Each thread's work runs in an agent session (on
+// any node), which AgentService follows and drives (Watch, Respond, Cancel).
+service ThreadService {
+  // ListThreads returns threads with the box each is in, newest first.
+  rpc ListThreads(ListThreadsRequest) returns (ListThreadsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetThread(GetThreadRequest) returns (GetThreadResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // SendThread starts a thread: its first message goes to the addressee.
+  rpc SendThread(SendThreadRequest) returns (SendThreadResponse);
+  // ReplyThread continues the thread with the agent working on it.
+  rpc ReplyThread(ReplyThreadRequest) returns (ReplyThreadResponse);
+  // ForwardThread hands the thread to another agent, with its messages as context.
+  rpc ForwardThread(ForwardThreadRequest) returns (ForwardThreadResponse);
+  // SetThreadState marks a thread read, done or pinned (or undoes that).
+  rpc SetThreadState(SetThreadStateRequest) returns (SetThreadStateResponse);
+}
+
+// Box is where a thread shows up. It follows from the thread's state.
+enum Box {
+  BOX_UNSPECIFIED = 0;
+  // Replied (or new) and not done.
+  BOX_INBOX = 1;
+  // Blocked on the user: a tool call waits for approval, or the last turn failed.
+  BOX_NEEDS_YOU = 2;
+  // An agent is working on it.
+  BOX_WORKING = 3;
+  // Marked done, with nothing new since.
+  BOX_DONE = 4;
+}
+
+message ThreadAddress {
+  // A specialist ID; empty for the general agent.
+  string specialist = 1;
+  // A node to run on; empty for wherever fits.
+  string node_id = 2;
+  string node_name = 3;
+}
+
+message Thread {
+  string id = 1;
+  string subject = 2;
+  ThreadAddress to = 3;
+  Box box = 4;
+  // An agent replied since the user last read it.
+  bool unread = 5;
+  bool pinned = 6;
+  // The line a list shows: what the agent is doing while it works, else the latest
+  // reply's summary.
+  string summary = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+  // The session working on the thread now. Its status is live when its node answered
+  // (live), else the last known.
+  Session session = 10;
+  bool live = 11;
+  // The latest reply's outcome: "done", "error" or "cancelled".
+  string outcome = 12;
+  uint32 message_count = 13;
+  string workdir = 14;
+  // Where the user sent it from.
+  string from = 15;
+}
+
+message ThreadMessage {
+  // "user" or "agent".
+  string role = 1;
+  string body = 2;
+  string summary = 3;
+  string outcome = 4;
+  string session_id = 5;
+  string node_id = 6;
+  string node_name = 7;
+  string specialist = 8;
+  google.protobuf.Timestamp time = 9;
+  string from = 10;
+}
+
+// ThreadAssignment records a session taking the thread on.
+message ThreadAssignment {
+  string session_id = 1;
+  string node_id = 2;
+  string node_name = 3;
+  string specialist = 4;
+  // "send" or "forward".
+  string by = 5;
+  string reason = 6;
+  google.protobuf.Timestamp time = 7;
+}
+
+message BoxCounts {
+  uint32 inbox = 1;
+  uint32 unread = 2;
+  uint32 needs_you = 3;
+  uint32 working = 4;
+  uint32 done = 5;
+}
+
+message ListThreadsRequest {
+  // Only this box; unspecified for every box.
+  Box box = 1;
+  uint32 limit = 2;
+}
+
+message ListThreadsResponse {
+  repeated Thread threads = 1;
+  BoxCounts counts = 2;
+}
+
+message GetThreadRequest {
+  string id = 1;
+}
+
+message GetThreadResponse {
+  Thread thread = 1;
+  repeated ThreadMessage messages = 2;
+  // Every session that worked on the thread, oldest first.
+  repeated ThreadAssignment assignments = 3;
+}
+
+message SendThreadRequest {
+  string text = 1;
+  // Who it's for (both empty: the general agent, or a specialist the router picks).
+  string specialist = 2;
+  string node_id = 3;
+  string workdir = 4;
+  string model = 5;
+  // Defaults to the text's first line.
+  string subject = 6;
+  // Where it's sent from, e.g. "web" or a device name.
+  string from = 7;
+}
+
+message SendThreadResponse {
+  Thread thread = 1;
+}
+
+message ReplyThreadRequest {
+  string id = 1;
+  string text = 2;
+  string from = 3;
+}
+
+message ReplyThreadResponse {
+  Thread thread = 1;
+}
+
+message ForwardThreadRequest {
+  string id = 1;
+  string specialist = 2;
+  string node_id = 3;
+  // What the user adds for the new agent.
+  string note = 4;
+  string from = 5;
+}
+
+message ForwardThreadResponse {
+  Thread thread = 1;
+}
+
+message SetThreadStateRequest {
+  string id = 1;
+  optional bool read = 2;
+  optional bool done = 3;
+  optional bool pinned = 4;
+}
+
+message SetThreadStateResponse {}

@@ -1,63 +1,79 @@
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ConnectError } from "@connectrpc/connect";
-import type { Entry, GetNetworkResponse, GetStatusResponse, NodeInfo } from "@teletype/proto";
-import { decodePayload, encodePayload, hlcToDate, kbClient, networkClient, nodeClient, shortId } from "./api.ts";
-import { DevicesPanel } from "./DevicesPanel.tsx";
-import { HarnessPanel } from "./HarnessPanel.tsx";
-import { NetworkPanel } from "./NetworkPanel.tsx";
-import { ChatPanel } from "./ChatPanel.tsx";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import type { GetNetworkResponse, NodeInfo } from "@teletype/proto";
+import { agentClient, networkClient, nodeClient } from "./api.ts";
+import { Agents } from "./Agents.tsx";
+import { FOLDERS, Inbox, useInbox, useLooseApprovals, type Directory, type Folder } from "./Inbox.tsx";
+import { Machines } from "./Machines.tsx";
 import { RunbookPanel } from "./RunbookPanel.tsx";
+import { Avatar, Icon, errorText, initials } from "./ui.tsx";
 
-const POLL_MS = 3000;
+const POLL_MS = 5000;
 
-type View = "chat" | "runbooks" | "node";
+type Route = { view: "inbox"; folder: Folder; thread?: string } | { view: "agents"; id?: string } | { view: "machines" } | { view: "runbooks" };
 
-function initialView(): View {
-  const h = window.location.hash.slice(1);
-  return h === "node" || h === "runbooks" ? h : "chat";
-}
-
-function errorText(err: unknown): string {
-  return err instanceof ConnectError ? err.rawMessage : String(err);
-}
-
-/** bar: shown above the UI, e.g. the desktop app's node picker. */
-export function App({ bar }: { bar?: ReactNode } = {}) {
-  const [node, setNode] = useState<NodeInfo>();
-  const [status, setStatus] = useState<GetStatusResponse>();
-  const [entries, setEntries] = useState<Entry[]>([]);
-  const [network, setNetwork] = useState<GetNetworkResponse>();
-  const [error, setError] = useState<string>();
-  const [view, setView] = useState<View>(initialView);
-
-  function show(v: View) {
-    setView(v);
-    history.replaceState(null, "", v === "chat" ? window.location.pathname : "#" + v);
+/** parseRoute reads the view from the URL: "#needs", "#inbox/<thread>", "#agents/ops", "#machines"… */
+function parseRoute(): Route {
+  const [head = "", ...rest] = window.location.hash.replace(/^#/, "").split("/");
+  const tail = rest.join("/");
+  switch (head) {
+    case "inbox":
+    case "needs":
+    case "working":
+    case "done":
+      return { view: "inbox", folder: head, thread: /^[0-9a-f]+$/.test(tail) ? tail : undefined };
+    case "agents":
+      return { view: "agents", id: tail ? decodeURIComponent(tail) : undefined };
+    case "machines":
+    case "node":
+      return { view: "machines" };
+    case "runbooks":
+      return { view: "runbooks" };
+    default:
+      return { view: "inbox", folder: "inbox" };
   }
+}
 
-  const refresh = useCallback(async () => {
-    try {
-      const [info, st, list, net] = await Promise.all([
-        nodeClient.getNodeInfo({}),
-        kbClient.getStatus({}),
-        kbClient.list({ limit: 50 }),
-        networkClient.getNetwork({}),
-      ]);
-      setNode(info.node);
-      setNetwork(net);
-      setStatus(st);
-      setEntries(list.entries);
-      setError(undefined);
-    } catch (err) {
-      setError(`Can't reach the runtime: ${errorText(err)}`);
-    }
+function routeHash(r: Route): string {
+  switch (r.view) {
+    case "inbox":
+      return r.thread ? `#${r.folder}/${r.thread}` : r.folder === "inbox" ? "" : `#${r.folder}`;
+    case "agents":
+      return r.id ? `#agents/${encodeURIComponent(r.id)}` : "#agents";
+    default:
+      return `#${r.view}`;
+  }
+}
+
+/** bar: the desktop app's node picker, shown at the foot of the sidebar. */
+export function App({ bar }: { bar?: ReactNode } = {}) {
+  const [route, setRoute] = useState<Route>(parseRoute);
+  const [compose, setCompose] = useState<{ to: string; n: number }>();
+  const [node, setNode] = useState<NodeInfo>();
+  const [network, setNetwork] = useState<GetNetworkResponse>();
+  const [dir, setDir] = useState<Directory>({ specialists: [], members: [] });
+  const [error, setError] = useState<string>();
+  const inbox = useInbox();
+  const loose = useLooseApprovals();
+
+  const go = useCallback((r: Route) => {
+    setRoute(r);
+    const h = routeHash(r);
+    if (window.location.hash !== h) history.replaceState(null, "", h || window.location.pathname + window.location.search);
   }, []);
 
-  // Links such as "#runbooks" switch views.
-  useEffect(() => {
-    const onHash = () => setView(initialView());
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
+  const refresh = useCallback(async () => {
+    const [info, net, specs] = await Promise.allSettled([nodeClient.getNodeInfo({}), networkClient.getNetwork({}), agentClient.listSpecialists({})]);
+    if (info.status === "fulfilled") {
+      setNode(info.value.node);
+      setError(undefined);
+    } else {
+      setError(`Can't reach the runtime: ${errorText(info.reason)}`);
+    }
+    if (net.status === "fulfilled") setNetwork(net.value);
+    setDir((d) => ({
+      specialists: specs.status === "fulfilled" ? specs.value.specialists : d.specialists,
+      members: net.status === "fulfilled" ? net.value.members : d.members,
+    }));
   }, []);
 
   useEffect(() => {
@@ -66,163 +82,173 @@ export function App({ bar }: { bar?: ReactNode } = {}) {
     return () => clearInterval(timer);
   }, [refresh]);
 
-  return (
-    <div className="shell">
-      {bar}
-      <header className="topbar">
-        <div className="brand">
-          <img src="/icon.svg" alt="" width={24} height={24} />
-          <span>TELETYPE</span>
-        </div>
-        <nav className="tabs">
-          <button type="button" className={view === "chat" ? "tab active" : "tab"} onClick={() => show("chat")}>
-            Chat
-          </button>
-          <button type="button" className={view === "runbooks" ? "tab active" : "tab"} onClick={() => show("runbooks")}>
-            Runbooks
-          </button>
-          <button type="button" className={view === "node" ? "tab active" : "tab"} onClick={() => show("node")}>
-            Node
-          </button>
-        </nav>
-        {node && (
-          <div className="node-chip" title={node.nodeId}>
-            <span className={error ? "dot dot-down" : "dot"} />
-            {node.name} · <code>{shortId(node.nodeId)}</code>
-          </div>
-        )}
-      </header>
+  // Links such as "#runbooks" switch views.
+  useEffect(() => {
+    const onHash = () => setRoute(parseRoute());
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
 
-      {error && <div className="banner">{error}</div>}
-
-      {view === "chat" ? (
-        <ChatPanel />
-      ) : view === "runbooks" ? (
-        <RunbookPanel />
-      ) : (
-      <main className="grid">
-        <section className="panel">
-          <h2>Node</h2>
-          {node ? (
-            <dl className="facts">
-              <dt>ID</dt>
-              <dd><code className="wrap">{node.nodeId}</code></dd>
-              <dt>Name</dt>
-              <dd>{node.name}</dd>
-              <dt>Version</dt>
-              <dd>{node.version} · {node.os}/{node.arch}</dd>
-              <dt>Runs</dt>
-              <dd>{node.service ? "in the background (service)" : <>in a terminal · <code>teletype service install</code> keeps it running</>}</dd>
-              {node.updateAvailable && (
-                <>
-                  <dt>Update</dt>
-                  <dd className="update-note">
-                    {node.updateAvailable} is out ·{" "}
-                    {node.service ? "this node installs it by itself shortly" : <>run <code>teletype update</code></>}
-                  </dd>
-                </>
-              )}
-              <dt>Up since</dt>
-              <dd>{node.startedAt ? new Date(Number(node.startedAt.seconds) * 1000).toLocaleString() : "—"}</dd>
-            </dl>
-          ) : (
-            <p className="muted">Connecting…</p>
-          )}
-
-          <NetworkPanel network={network} onChange={refresh} />
-
-          <DevicesPanel />
-
-          <HarnessPanel />
-
-          <h2>Knowledge base</h2>
-          {status ? (
-            <>
-              <p className="muted">{status.totalEntries.toString()} entries across {Object.keys(status.versionVector).length} log(s)</p>
-              <ul className="logs">
-                {Object.entries(status.versionVector).map(([author, seq]) => (
-                  <li key={author}>
-                    <code title={author}>{shortId(author)}</code>
-                    {author === node?.nodeId && <span className="tag">this node</span>}
-                    <span className="seq">@{seq.toString()}</span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : (
-            <p className="muted">—</p>
-          )}
-
-          <AppendForm onAppended={refresh} />
-        </section>
-
-        <section className="panel">
-          <h2>Recent entries</h2>
-          {entries.length === 0 ? (
-            <p className="muted">No entries yet. Add one to start the knowledge base.</p>
-          ) : (
-            <ol className="entries">
-              {entries.map((e) => (
-                <li key={`${e.author}/${e.seq}`}>
-                  <div className="entry-head">
-                    <span className="kind">{e.kind}</span>
-                    <span className="muted">
-                      <code title={e.author}>{shortId(e.author)}</code> #{e.seq.toString()} · {hlcToDate(e.hlc).toLocaleString()}
-                    </span>
-                  </div>
-                  {e.payload.length > 0 && <pre>{decodePayload(e.payload)}</pre>}
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
-      </main>
-      )}
-    </div>
+  const startCompose = useCallback(
+    (to = "") => {
+      setCompose((c) => ({ to, n: (c?.n ?? 0) + 1 }));
+      go({ view: "inbox", folder: route.view === "inbox" ? route.folder : "inbox" });
+    },
+    [go, route],
   );
-}
 
-function AppendForm({ onAppended }: { onAppended: () => Promise<void> }) {
-  const [kind, setKind] = useState("note");
-  const [payload, setPayload] = useState('{\n  "text": "hello from the web UI"\n}');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
+  // C starts a new thread from anywhere.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const el = e.target as HTMLElement | null;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.key !== "c") return;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;
+      e.preventDefault();
+      startCompose();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [startCompose]);
 
-  async function submit(ev: FormEvent) {
-    ev.preventDefault();
-    if (payload.trim()) {
-      try {
-        JSON.parse(payload);
-      } catch {
-        setError("Payload must be valid JSON.");
-        return;
-      }
-    }
-    setBusy(true);
-    try {
-      await kbClient.append({ kind: kind.trim(), payload: encodePayload(payload.trim()) });
-      setError(undefined);
-      await onAppended();
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setBusy(false);
-    }
+  // The tab says what's waiting.
+  const counts = inbox.counts;
+  useEffect(() => {
+    const n = (counts?.needsYou ?? 0) + loose.items.length + (counts?.unread ?? 0);
+    document.title = n > 0 ? `(${n}) Teletype` : "Teletype";
+  }, [counts, loose.items.length]);
+
+  const members = network?.members ?? [];
+  const up = members.filter((m) => m.isSelf || m.status?.online).length;
+  const self = members.find((m) => m.isSelf);
+
+  function count(f: Folder): number {
+    if (f === "needs") return (counts?.needsYou ?? 0) + loose.items.length;
+    if (f === "inbox") return counts?.unread ?? 0;
+    if (f === "working") return counts?.working ?? 0;
+    return 0;
   }
 
+  const onSelectThread = useCallback(
+    (id?: string) => {
+      setCompose(undefined);
+      go({ view: "inbox", folder: route.view === "inbox" ? route.folder : "inbox", thread: id });
+    },
+    [go, route],
+  );
+  const closeCompose = useCallback(() => setCompose(undefined), []);
+
   return (
-    <form className="append" onSubmit={submit}>
-      <h3>Add entry</h3>
-      <label>
-        Kind
-        <input value={kind} onChange={(e) => setKind(e.target.value)} placeholder="service.deployed" required />
-      </label>
-      <label>
-        Payload (JSON)
-        <textarea value={payload} onChange={(e) => setPayload(e.target.value)} rows={5} spellCheck={false} />
-      </label>
-      {error && <p className="error">{error}</p>}
-      <button type="submit" disabled={busy}>{busy ? "Appending…" : "Append"}</button>
-    </form>
+    <div className="app">
+      <aside className="side">
+        <div className="brand">
+          <span className="mark">T</span>
+          <span>Teletype</span>
+        </div>
+        <button type="button" className="new" onClick={() => startCompose()} title="New thread (C)">
+          <Icon name="plus" />
+          <span>New thread</span>
+          <kbd>C</kbd>
+        </button>
+        <nav className="navs" aria-label="Threads">
+          {FOLDERS.map((f) => {
+            const n = count(f.id);
+            const sel = route.view === "inbox" && route.folder === f.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                className={"nav" + (sel ? " sel" : "")}
+                aria-current={sel ? "page" : undefined}
+                onClick={() => {
+                  setCompose(undefined);
+                  go({ view: "inbox", folder: f.id });
+                }}
+              >
+                <Icon name={f.icon} />
+                <span>{f.label}</span>
+                {n > 0 && <span className={"c" + (f.id === "needs" ? " hot" : "")}>{n}</span>}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="sec">
+          <span>Agents</span>
+          <button type="button" className={"sec-act" + (route.view === "agents" ? " sel" : "")} onClick={() => go({ view: "agents" })}>
+            Manage
+          </button>
+        </div>
+        <div className="agents">
+          {dir.specialists.map((s) => (
+            <button key={s.id} type="button" className="agent" onClick={() => startCompose(`@${s.id}`)} title={`New thread to @${s.id}${s.description ? ": " + s.description : ""}`}>
+              <Avatar text={initials(s.id)} size="sm" online={s.runsHere || s.runsOn.length > 0} />
+              <span>@{s.id}</span>
+              <i>{s.runsHere ? "here" : (s.runsOn[0] ?? "nowhere")}</i>
+            </button>
+          ))}
+          <button type="button" className="agent" onClick={() => startCompose()} title="New thread to the general agent on this machine">
+            <Avatar text="G" size="sm" online={!error} />
+            <span>General</span>
+            <i>{self?.name ?? node?.name ?? ""}</i>
+          </button>
+        </div>
+
+        <div className="sec">
+          <span>Network</span>
+        </div>
+        <nav className="navs" aria-label="Network">
+          <button type="button" className={"nav narrow" + (route.view === "agents" ? " sel" : "")} onClick={() => go({ view: "agents" })}>
+            <Icon name="agents" />
+            <span>Agents</span>
+          </button>
+          <button type="button" className={"nav" + (route.view === "machines" ? " sel" : "")} onClick={() => go({ view: "machines" })}>
+            <Icon name="machines" />
+            <span>Machines</span>
+            {members.length > 1 && <span className="c">{members.length}</span>}
+          </button>
+          <button type="button" className={"nav" + (route.view === "runbooks" ? " sel" : "")} onClick={() => go({ view: "runbooks" })}>
+            <Icon name="runbooks" />
+            <span>Runbooks</span>
+          </button>
+        </nav>
+
+        <div className="foot">
+          {bar}
+          <div className="status" title={node?.nodeId}>
+            <span className={error ? "dot dot-down" : "dot"} />
+            {node ? (
+              <span>
+                {node.name} · {error ? "unreachable" : members.length > 1 ? `${up} of ${members.length} online` : "online"}
+              </span>
+            ) : (
+              <span>{error ? "unreachable" : "connecting…"}</span>
+            )}
+          </div>
+        </div>
+      </aside>
+
+      <main className="work">
+        {error && <div className="banner">{error}</div>}
+        {route.view === "inbox" ? (
+          <Inbox
+            folder={route.folder}
+            data={inbox}
+            loose={loose}
+            dir={dir}
+            selected={route.thread}
+            onSelect={onSelectThread}
+            compose={compose}
+            onCompose={startCompose}
+            onCloseCompose={closeCompose}
+          />
+        ) : route.view === "agents" ? (
+          <Agents dir={dir} selected={route.id} onSelect={(id) => go({ view: "agents", id })} onSend={startCompose} onChanged={() => void refresh()} />
+        ) : route.view === "runbooks" ? (
+          <RunbookPanel />
+        ) : (
+          <Machines node={node} network={network} onChange={refresh} />
+        )}
+      </main>
+    </div>
   );
 }

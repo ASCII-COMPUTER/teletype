@@ -10,7 +10,7 @@ const config: ExpoConfig = {
   scheme: "teletype",
   version: "0.1.0",
   orientation: "portrait",
-  userInterfaceStyle: "automatic",
+  userInterfaceStyle: "dark",
   ios: {
     bundleIdentifier: process.env.TELETYPE_IOS_BUNDLE_ID ?? "computer.ascii.teletype",
     supportsTablet: true,

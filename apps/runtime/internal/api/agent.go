@@ -80,6 +80,8 @@ func (s *AgentService) sessionToProto(in agent.Info) *teletypev1.Session {
 		NodeName:   s.SelfName,
 		OriginNode: in.Origin,
 		Delegation: delegationToProto(in.Delegation),
+		ThreadId:   in.Thread,
+		Activity:   in.Activity,
 	}
 }
 
@@ -171,8 +173,15 @@ func (s *AgentService) origin(ctx context.Context) (string, error) {
 	return id.String(), nil
 }
 
-// local returns a local session the caller may use. Other nodes only see sessions
-// they started; anything else looks like it doesn't exist.
+// visible reports whether a caller may use a local session. Other nodes may use the
+// sessions they started, and sessions working on inbox threads: threads are shared by
+// every node, so any of them may follow and drive a thread's session.
+func (s *AgentService) visible(in agent.Info, origin string) bool {
+	return !s.ForPeers || in.Origin == origin || in.Thread != ""
+}
+
+// local returns a local session the caller may use; anything else looks like it
+// doesn't exist.
 func (s *AgentService) local(ctx context.Context, id string) (agent.Info, error) {
 	origin, err := s.origin(ctx)
 	if err != nil {
@@ -182,7 +191,7 @@ func (s *AgentService) local(ctx context.Context, id string) (agent.Info, error)
 	if err != nil {
 		return in, agentError(err)
 	}
-	if s.ForPeers && in.Origin != origin {
+	if !s.visible(in, origin) {
 		return in, connect.NewError(connect.CodeNotFound, agent.ErrNotFound)
 	}
 	return in, nil
@@ -265,6 +274,7 @@ func (s *AgentService) StartSession(ctx context.Context, req *connect.Request[te
 		Input:      json.RawMessage(req.Msg.GetToolInputJson()),
 		Delegation: delegationFromProto(req.Msg.GetDelegation()),
 		Approved:   req.Msg.GetApproved(),
+		Thread:     req.Msg.GetThreadId(),
 	})
 	var pe *agent.PlacementError
 	if errors.As(err, &pe) {
@@ -302,6 +312,20 @@ func (s *AgentService) ListSessions(ctx context.Context, req *connect.Request[te
 	origin, err := s.origin(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if ids := req.Msg.GetIds(); len(ids) > 0 {
+		// Specific sessions on this node (e.g. an inbox checking its threads' sessions).
+		list, err := s.Agents.Lookup(ctx, ids)
+		if err != nil {
+			return nil, agentError(err)
+		}
+		res := &teletypev1.ListSessionsResponse{}
+		for _, in := range list {
+			if s.visible(in, origin) {
+				res.Sessions = append(res.Sessions, s.sessionToProto(in))
+			}
+		}
+		return connect.NewResponse(res), nil
 	}
 	limit := int(req.Msg.GetLimit())
 	if limit <= 0 || limit > 500 {

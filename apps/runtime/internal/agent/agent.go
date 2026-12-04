@@ -175,6 +175,8 @@ type session struct {
 	changed  bool
 	lastKind EventKind
 	lastText string
+	// reply is the turn's latest assistant text (its final answer once it ends).
+	reply string
 }
 
 // NewManager creates a Manager. Sessions a previous run left mid-turn are marked
@@ -240,6 +242,8 @@ type CreateOptions struct {
 	Origin string
 	// Delegation is set when another session delegates this one.
 	Delegation *Delegation
+	// Thread is the inbox thread the session works on.
+	Thread string
 	// client: the session is for an MCP client (see OpenClient).
 	client bool
 }
@@ -281,7 +285,7 @@ func (m *Manager) Create(ctx context.Context, o CreateOptions) (Info, error) {
 		workdir = m.cfg.WorkDir
 	}
 	now := time.Now()
-	in := Info{ID: newID(), Title: o.Title, Model: model, WorkDir: workdir, Specialist: o.Specialist, Origin: o.Origin, Delegation: o.Delegation, Status: StatusIdle, CreatedAt: now, UpdatedAt: now}
+	in := Info{ID: newID(), Title: o.Title, Model: model, WorkDir: workdir, Specialist: o.Specialist, Origin: o.Origin, Delegation: o.Delegation, Thread: o.Thread, Status: StatusIdle, CreatedAt: now, UpdatedAt: now}
 	if err := m.cfg.Store.create(ctx, in); err != nil {
 		return Info{}, err
 	}
@@ -310,6 +314,29 @@ func (m *Manager) Info(id string) (Info, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.info, nil
+}
+
+// Lookup returns the sessions with these IDs that exist on this node, with live status
+// for sessions in memory. Unknown IDs are skipped.
+func (m *Manager) Lookup(ctx context.Context, ids []string) ([]Info, error) {
+	var stored []string
+	var out []Info
+	m.mu.Lock()
+	for _, id := range ids {
+		if s, ok := m.live[id]; ok {
+			s.mu.Lock()
+			out = append(out, s.info)
+			s.mu.Unlock()
+		} else {
+			stored = append(stored, id)
+		}
+	}
+	m.mu.Unlock()
+	rest, err := m.cfg.Store.byIDs(ctx, stored)
+	if err != nil {
+		return nil, err
+	}
+	return append(out, rest...), nil
 }
 
 // Sessions is the session store, which also keeps references to remote sessions.
@@ -544,6 +571,17 @@ func (s *session) emit(ev Event) {
 		s.seq++
 		ev.Seq = s.seq
 		s.lastKind, s.lastText = ev.Kind, ev.Text
+		if ev.Via == nil {
+			switch ev.Kind {
+			case EventUser:
+				s.reply = ""
+			case EventAssistant:
+				s.reply = ev.Text
+				s.info.Activity = ""
+			case EventToolCall:
+				s.info.Activity = activity(ev.Tool, ev.Input)
+			}
+		}
 		if err := s.m.cfg.Store.appendEvent(context.Background(), s.info.ID, ev); err != nil {
 			s.m.log.Error("storing session event", "session", s.info.ID, "err", err)
 		}
@@ -562,6 +600,9 @@ func (s *session) setStatus(st Status) {
 	defer s.mu.Unlock()
 	s.info.Status = st
 	s.info.UpdatedAt = time.Now()
+	if st == StatusIdle {
+		s.info.Activity = ""
+	}
 	info := s.info
 	s.broadcast(Update{Info: &info})
 }

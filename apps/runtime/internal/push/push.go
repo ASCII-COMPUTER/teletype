@@ -218,6 +218,6 @@ func ApprovalMessage(nodeID, nodeName string, in agent.Info, ev agent.Event) Mes
 		Title:   "Approval needed",
 		Body:    body,
 		Channel: channelApprovals,
-		Data:    map[string]string{"kind": "approval", "node": nodeID, "session": in.ID, "call": ev.CallID},
+		Data:    map[string]string{"kind": "approval", "node": nodeID, "session": in.ID, "call": ev.CallID, "thread": in.Thread},
 	}
 }

@@ -65,8 +65,8 @@ export function PairScreen() {
     <div className="shell">
       <header className="topbar">
         <div className="brand">
-          <img src="/icon.svg" alt="" width={24} height={24} />
-          <span>TELETYPE</span>
+          <span className="mark">T</span>
+          <span>Teletype</span>
         </div>
       </header>
       <main className="pair-screen">
@@ -110,7 +110,7 @@ export function PairScreen() {
           <form className="pair-code" onSubmit={submit}>
             <h3>Pairing code</h3>
             <p className="muted small">
-              On any node of the network, run <code>teletype pair</code> or open Node → Devices in its web UI.
+              On any node of the network, run <code>teletype pair</code> or open Machines → Devices in its web UI.
             </p>
             <textarea value={code} onChange={(e) => setCode(e.target.value)} placeholder="tt-pair-…" rows={3} spellCheck={false} />
             <button type="submit" disabled={!!busy || !code.trim()}>
