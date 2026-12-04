@@ -1,6 +1,6 @@
 # Installs TELETYPE on Windows:
 #
-#   irm https://github.com/cobysmckinney/teletype/releases/latest/download/install.ps1 | iex
+#   irm https://github.com/ascii-computer/teletype/releases/latest/download/install.ps1 | iex
 #
 # Environment:
 #   TELETYPE_VERSION      a release tag like v0.1.0 (default: the latest release)
@@ -16,7 +16,7 @@ function Install-Teletype {
   $ProgressPreference = 'SilentlyContinue' # Invoke-WebRequest is far slower with it
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-  $repo = if ($env:TELETYPE_REPO) { $env:TELETYPE_REPO } else { 'cobysmckinney/teletype' }
+  $repo = if ($env:TELETYPE_REPO) { $env:TELETYPE_REPO } else { 'ascii-computer/teletype' }
   $version = if ($env:TELETYPE_VERSION) { $env:TELETYPE_VERSION } else { 'latest' }
   $dir = if ($env:TELETYPE_INSTALL_DIR) { $env:TELETYPE_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA 'Programs\teletype' }
 

@@ -17,13 +17,13 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design.
 macOS and Linux:
 
 ```sh
-curl -fsSL https://github.com/cobysmckinney/teletype/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/ascii-computer/teletype/releases/latest/download/install.sh | sh
 ```
 
 Windows (PowerShell):
 
 ```powershell
-irm https://github.com/cobysmckinney/teletype/releases/latest/download/install.ps1 | iex
+irm https://github.com/ascii-computer/teletype/releases/latest/download/install.ps1 | iex
 ```
 
 The scripts check each download against the release's `checksums.txt`. They install
@@ -49,7 +49,7 @@ Elsewhere, `teletype update` installs the latest release, and `teletype status` 
 one is out.
 
 Claude Code and Codex sessions need Node.js 22 or newer for the harness-host. The
-desktop app's installers are on the [releases page](https://github.com/cobysmckinney/teletype/releases).
+desktop app's installers are on the [releases page](https://github.com/ascii-computer/teletype/releases).
 Nothing is code-signed yet:
 - Windows SmartScreen will ask before running the installer.
 - On macOS, clear the quarantine flag with `xattr -dr com.apple.quarantine /Applications/TELETYPE.app`.
@@ -358,6 +358,12 @@ After changing anything in `proto/`, run `mise run gen`. Generated code is commi
 > includes everything `go run`/`go test` produce. Install Go inside WSL2 and use
 > `mise run test:wsl`, or turn Smart App Control off. With it off, `go test` works natively,
 > except `TestDiscoveryOverMulticast`, which needs the firewall to let multicast through.
+
+## Contributing
+
+Work lands on `next` (the default branch) and is promoted to `main` for releases. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for the branch flow and [SECURITY.md](SECURITY.md) to
+report a vulnerability.
 
 ## License
 

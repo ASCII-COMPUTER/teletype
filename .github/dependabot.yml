@@ -1,0 +1,31 @@
+# Dependency updates, opened against `next` and grouped to keep the noise down.
+# JavaScript packages aren't listed: Dependabot doesn't handle this repo's pnpm version
+# yet. Security alerts still cover them.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: next
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: gomod
+    directory: /apps/runtime
+    target-branch: next
+    schedule:
+      interval: monthly
+    groups:
+      go:
+        patterns: ["*"]
+
+  - package-ecosystem: cargo
+    directory: /apps/desktop/src-tauri
+    target-branch: next
+    schedule:
+      interval: monthly
+    groups:
+      cargo:
+        patterns: ["*"]

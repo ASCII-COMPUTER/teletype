@@ -97,7 +97,7 @@ type Config struct {
 	// DisableUpdateCheck stops checking for new releases at all.
 	DisableUpdateCheck bool `json:"disable_update_check,omitempty"`
 	// UpdateRepo is the GitHub repository releases come from, as owner/name
-	// (default cobysmckinney/teletype; TELETYPE_REPO overrides).
+	// (default ascii-computer/teletype; TELETYPE_REPO overrides).
 	UpdateRepo string `json:"update_repo,omitempty"`
 }
 

@@ -28,7 +28,7 @@ import (
 )
 
 // DefaultRepo is where releases are published.
-const DefaultRepo = "cobysmckinney/teletype"
+const DefaultRepo = "ascii-computer/teletype"
 
 // MaxArchive bounds a download.
 const MaxArchive = 200 << 20

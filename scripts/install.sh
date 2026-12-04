@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs TELETYPE on Linux or macOS:
 #
-#   curl -fsSL https://github.com/cobysmckinney/teletype/releases/latest/download/install.sh | sh
+#   curl -fsSL https://github.com/ascii-computer/teletype/releases/latest/download/install.sh | sh
 #
 # Environment:
 #   TELETYPE_VERSION      a release tag like v0.1.0 (default: the latest release)
@@ -10,7 +10,7 @@
 #   TELETYPE_BASE_URL     download from here instead (a mirror holding checksums.txt and the archives)
 set -eu
 
-REPO="${TELETYPE_REPO:-cobysmckinney/teletype}"
+REPO="${TELETYPE_REPO:-ascii-computer/teletype}"
 VERSION="${TELETYPE_VERSION:-latest}"
 BIN_DIR="${TELETYPE_INSTALL_DIR:-$HOME/.local/bin}"
 
