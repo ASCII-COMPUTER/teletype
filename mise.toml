@@ -45,6 +45,11 @@ description = "Run the web UI dev server (proxies the API to the dev node)"
 dir = "apps/web"
 run = "pnpm run dev"
 
+[tasks."dev:desktop"]
+description = "Run the desktop app (Tauri) against the web UI's dev server; needs Rust"
+dir = "apps/desktop"
+run = "pnpm run dev"
+
 [tasks."dev:mobile"]
 description = "Run the mobile app's dev server (for a development build on a device)"
 dir = "apps/mobile"

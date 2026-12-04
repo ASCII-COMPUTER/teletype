@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ConnectError } from "@connectrpc/connect";
 import type { Entry, GetNetworkResponse, GetStatusResponse, NodeInfo } from "@teletype/proto";
 import { decodePayload, encodePayload, hlcToDate, kbClient, networkClient, nodeClient, shortId } from "./api.ts";
@@ -21,7 +21,8 @@ function errorText(err: unknown): string {
   return err instanceof ConnectError ? err.rawMessage : String(err);
 }
 
-export function App() {
+/** bar: shown above the UI, e.g. the desktop app's node picker. */
+export function App({ bar }: { bar?: ReactNode } = {}) {
   const [node, setNode] = useState<NodeInfo>();
   const [status, setStatus] = useState<GetStatusResponse>();
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -67,6 +68,7 @@ export function App() {
 
   return (
     <div className="shell">
+      {bar}
       <header className="topbar">
         <div className="brand">
           <img src="/icon.svg" alt="" width={24} height={24} />

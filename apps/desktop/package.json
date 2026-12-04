@@ -1,0 +1,16 @@
+{
+  "name": "@teletype/desktop",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "TELETYPE desktop app (Tauri): the web UI as a surface, in the tray.",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "icons": "tauri icon ../../assets/icon.svg",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0"
+  }
+}

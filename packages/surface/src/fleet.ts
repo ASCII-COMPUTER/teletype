@@ -3,7 +3,7 @@
 // record for every member, connects to each as it needs to, and learns new members
 // from the network itself.
 
-import { createClient } from "@connectrpc/connect";
+import { createClient, type Transport } from "@connectrpc/connect";
 import { NetworkService } from "@teletype/proto/network";
 
 import { connect, type Connection, type ConnectOptions, type NodeRecord } from "./connect.ts";
@@ -252,4 +252,21 @@ export class Fleet {
 function dedupe(nodes: NodeRecord[]): NodeRecord[] {
   const seen = new Set<string>();
   return nodes.filter((n) => !seen.has(n.nodeId) && seen.add(n.nodeId));
+}
+
+/**
+ * A Connect transport for one node of a fleet: each call goes over the fleet's current
+ * connection to it, so calls keep working across reconnects. A node that just failed
+ * to answer fails fast until the fleet's retry wait is over.
+ */
+export function nodeTransport(fleet: Fleet, nodeId: string): Transport {
+  const conn = () => fleet.connection(nodeId);
+  return {
+    async unary(...args) {
+      return (await conn()).transport.unary(...args);
+    },
+    async stream(...args) {
+      return (await conn()).transport.stream(...args);
+    },
+  };
 }

@@ -1,10 +1,20 @@
-import { createClient } from "@connectrpc/connect";
+import { createClient, type Transport } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { AgentService, KnowledgeService, NetworkService, NodeService, SurfaceService } from "@teletype/proto";
 
-// The UI is served by the runtime itself (or proxied to it by Vite in dev), so the API is
-// always same-origin.
-const transport = createConnectTransport({ baseUrl: window.location.origin });
+// Served by the runtime itself (or proxied to it by Vite in dev), the UI calls the API
+// same-origin. As a surface (the desktop app) it calls a node over the surface link
+// instead: setTransport switches where every client below sends.
+let current: Transport = createConnectTransport({ baseUrl: window.location.origin });
+
+export function setTransport(t: Transport): void {
+  current = t;
+}
+
+const transport: Transport = {
+  unary: (...args) => current.unary(...args),
+  stream: (...args) => current.stream(...args),
+};
 
 export const nodeClient = createClient(NodeService, transport);
 export const kbClient = createClient(KnowledgeService, transport);

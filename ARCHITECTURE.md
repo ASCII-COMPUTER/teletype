@@ -36,7 +36,7 @@ teletype/
 │   ├── web/            TS: React web UI (also embedded into the runtime)
 │   ├── cloud/          TS: control plane (accounts, node registry, entitlements)   (planned)
 │   ├── harness-host/   TS: runs sessions on external harnesses (Claude Agent SDK, codex app-server)
-│   ├── desktop/        Tauri shell around apps/web                                  (planned)
+│   ├── desktop/        Rust/TS: Tauri app around apps/web (keychain, tray, notifications)
 │   └── mobile/         TS: Expo app (pair by QR, sessions, push approvals)
 ├── proto/              Protobuf definitions, the source of truth for every API
 ├── packages/
@@ -244,6 +244,30 @@ approvals (once, always for the session, or deny) and sends messages. Tapping a 
 notification opens its session. Links are dropped when the app goes to the background
 and reconnected when it returns. The app needs a development or EAS build (not Expo Go)
 for push; `EAS_PROJECT_ID` sets the project its tokens belong to.
+
+#### The desktop app
+
+`apps/desktop` is a Tauri 2 app around the same web UI (`apps/web/dist`). Inside Tauri the
+UI runs in *surface mode* (`apps/web/src/surface/`): rather than calling the page's own
+origin, it pairs like the phone and sends every call over the surface link, through a
+`Fleet` and a per-node transport (`nodeTransport`), with a bar to switch between the
+network's nodes. The same mode works in a plain browser built with
+`VITE_TELETYPE_SURFACE=1` (key in localStorage; relay only when served over https).
+
+The Rust side does what a page can't:
+
+- **Keychain:** the key seed lives in the OS keychain (Credential Manager, Keychain,
+  Secret Service), not in web storage. The member list isn't secret and stays in
+  localStorage.
+- **This computer's node:** it finds the local API (`$TELETYPE_ADDR`, else `listen` in
+  the data dir's `config.json`, else `127.0.0.1:7340`), and pairs by asking it for a
+  code, since the loopback API is trusted. If no node runs, it can start `teletype
+  daemon` (`$TELETYPE_BIN`, beside the app, or on `PATH`), logging to the app's log dir.
+  The node then outlives the app.
+- **Tray and notifications:** closing the window hides it to the tray. While the window
+  is in the background, the app polls each node for sessions that start waiting for
+  approval and shows a native notification, so it covers the same moments as phone
+  push, without a push service.
 
 ## 6. Agents
 
@@ -586,7 +610,7 @@ exists only in the cloud code.
 5. **Surfaces:**
    - ✅ Part 1: the surface link (Noise over WebSocket or the relay), pairing, devices in the KB, `@teletype/surface`.
    - ✅ Part 2: mobile (Expo): pair by QR, sessions across the network, push approvals.
-   - Part 3: desktop (Tauri) around the web UI.
+   - ✅ Part 3: desktop (Tauri) around the web UI: pairs like the phone, key in the system keychain, tray, approval notifications.
 6. **Cloud:** control plane, entitlements, billing, encrypted backups.
 
 ✅ **First end-to-end demo:** a node that just joined the network can correctly answer "how is

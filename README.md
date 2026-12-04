@@ -9,7 +9,8 @@ app (web, desktop, mobile, CLI) can drive any of them.
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the design.
 
 > **Status:** early development. Nodes share a knowledge base, run agent sessions (native,
-> Claude Code, Codex) and delegate across the network; phones pair and approve tool calls.
+> Claude Code, Codex) and delegate across the network; phones and the desktop app pair and
+> approve tool calls.
 
 ## Repository
 
@@ -19,6 +20,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design.
 | `apps/web` | React web UI, embedded into the runtime |
 | `apps/relay` | Cloudflare Worker + Durable Object WebSocket relay |
 | `apps/mobile` | The phone app (Expo): pair by QR, follow sessions, approve tool calls, push notifications |
+| `apps/desktop` | The desktop app (Tauri) around the web UI: pairs with the network, key in the system keychain, tray, approval notifications |
 | `apps/harness-host` | Runs sessions on Claude Code (Agent SDK) and Codex (`codex app-server`) for the runtime |
 | `proto/` | Protobuf API definitions (source of truth) |
 | `packages/proto` | Generated TypeScript (`@teletype/proto`) |
@@ -221,6 +223,22 @@ Nodes notify paired phones when a tool call waits for approval (through Expo's p
 service; set `"disable_push": true` in config.json to stop). The notification names the
 tool, never its input. `pnpm run bundle` checks the app bundles for both platforms
 without a device.
+
+The desktop app is `apps/desktop` (Tauri 2) around the web UI. It needs
+[Rust](https://rustup.rs) and Tauri's
+[system prerequisites](https://v2.tauri.app/start/prerequisites/) (WebView2 on Windows,
+WebKitGTK on Linux):
+
+```sh
+mise run dev:desktop                     # the app against Vite's dev server
+cd apps/desktop && pnpm run build        # installers for this platform
+cd apps/desktop/src-tauri && cargo test  # the Rust side's tests
+```
+
+It pairs like the phone: with the node on the same computer in one click (it asks the
+local API for a code, and can start `teletype daemon` if none runs), or with a pasted code.
+The device key stays in the system keychain. Closing the window keeps it in the tray,
+where it notifies when a tool call waits for approval.
 
 After changing anything in `proto/`, run `mise run gen`. Generated code is committed.
 

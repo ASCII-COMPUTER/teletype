@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
 import { type Attempt, type Connection, firstToConnect, type NodeRecord } from "./connect.ts";
-import { Fleet } from "./fleet.ts";
+import { Fleet, nodeTransport } from "./fleet.ts";
 import { newSeed, surfaceKeys } from "./keys.ts";
 import { requestPath } from "./transport.ts";
 
@@ -229,4 +229,22 @@ describe("firstToConnect", () => {
     );
     await assert.rejects(firstToConnect([]), /no addresses or relays/);
   });
+});
+
+test("nodeTransport follows the fleet's connection", async () => {
+  const d = dialer();
+  // Each connection's transport answers with the connection's number.
+  const connect = async (node: NodeRecord) => {
+    const c = await d.connect(node);
+    const n = d.made.length;
+    (c as { transport: unknown }).transport = { unary: async () => `unary ${n}`, stream: async () => `stream ${n}` };
+    return c;
+  };
+  const fleet = new Fleet(keys, [rec("a")], { connect });
+  const t = nodeTransport(fleet, "a");
+  const call = (k: "unary" | "stream") => (t[k] as unknown as () => Promise<string>)();
+  assert.equal(await call("unary"), "unary 1");
+  assert.equal(await call("stream"), "stream 1");
+  d.made[0]!.drop();
+  assert.equal(await call("unary"), "unary 2");
 });

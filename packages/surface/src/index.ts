@@ -24,7 +24,7 @@ export {
   type PairOptions,
   type Route,
 } from "./connect.ts";
-export { Fleet, type FleetOptions, networkMembers, type NodeState } from "./fleet.ts";
+export { Fleet, type FleetOptions, networkMembers, nodeTransport, type NodeState } from "./fleet.ts";
 export { newSeed, nodeIdFromKey, nodeKey, nodeLinkKey, type SurfaceKeys, surfaceKeys } from "./keys.ts";
 export { Link, LinkClosedError, type MsgConn, PROLOGUE } from "./link.ts";
 export { connectUrl, relayConn } from "./relay.ts";
