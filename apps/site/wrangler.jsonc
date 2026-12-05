@@ -7,6 +7,10 @@
   "name": "teletype-site",
   "compatibility_date": "2026-11-01",
   "routes": [{ "pattern": "tty.ascii.computer", "custom_domain": true }],
+  // Serve only on the custom domain; no duplicate *.workers.dev or public preview URLs.
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
   "assets": {
     "directory": "./dist",
     "not_found_handling": "404-page"
