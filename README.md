@@ -10,7 +10,8 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design.
 
 > **Status:** early development. Nodes share a knowledge base, run agent sessions (native,
 > Claude Code, Codex) and delegate across the network; phones and the desktop app pair and
-> approve tool calls; the hosted relay sells seats and keeps encrypted backups.
+> approve tool calls. A hosted relay with paid seats and encrypted backups is in development
+> and not yet available; run your own relay in the meantime.
 
 ## Install
 
