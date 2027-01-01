@@ -5,8 +5,8 @@ go 1.27.4
 require (
 	connectrpc.com/connect v1.21.1
 	filippo.io/edwards25519 v1.2.0
-	github.com/anthropics/anthropic-sdk-go/v2 v2.17.0
-	github.com/coder/websocket v1.8.15
+	github.com/anthropics/anthropic-sdk-go/v2 v2.27.0
+	github.com/coder/websocket v1.8.17
 	github.com/flynn/noise v1.1.0
 	google.golang.org/protobuf v1.36.12
 	modernc.org/sqlite v1.64.0
@@ -38,6 +38,7 @@ require (
 	golang.org/x/crypto v0.40.0 // indirect
 	golang.org/x/sync v0.24.0 // indirect
 	golang.org/x/sys v0.49.0 // indirect
+	golang.org/x/text v0.27.0 // indirect
 	modernc.org/libc v1.80.1 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
